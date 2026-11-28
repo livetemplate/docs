@@ -144,10 +144,13 @@ func TestAnchors(t *testing.T) {
 		for _, l := range byPage[page] {
 			key := page + "#" + l.frag
 			upstream, known := knownBroken[key]
+			hidden, exists := ids[l.frag]
 			switch {
-			case !ids[l.frag] && known:
+			case exists && hidden:
+				t.Errorf("%s links to %s, which is inside a closed <details>; move it out, or to the page's appendix", l.src, key)
+			case !exists && known:
 				t.Logf("known broken, fix upstream: %s links to %s (%s)", l.src, key, upstream)
-			case !ids[l.frag]:
+			case !exists:
 				t.Errorf("%s links to %s, but the page has no element with that id", l.src, key)
 			case known:
 				t.Errorf("%s now resolves; remove it from knownBroken", key)
@@ -156,26 +159,34 @@ func TestAnchors(t *testing.T) {
 	}
 }
 
-// pageIDs loads url in a fresh tab and returns the set of element ids and
-// a[name] values on the rendered page.
+// pageIDs loads url in a fresh tab and returns the element ids and a[name]
+// values on the rendered page. The value is true when the element sits inside
+// a closed <details>: a link to it lands on nothing visible in browsers that
+// don't open the accordion for a fragment.
 func pageIDs(browserCtx context.Context, url string) (map[string]bool, error) {
 	tabCtx, tabCancel := chromedp.NewContext(browserCtx)
 	defer tabCancel()
 	ctx, cancel := context.WithTimeout(tabCtx, 30*time.Second)
 	defer cancel()
 
-	var got []string
+	var got []struct {
+		ID     string `json:"id"`
+		Hidden bool   `json:"hidden"`
+	}
 	err := chromedp.Run(ctx,
 		chromedp.Navigate(url),
 		chromedp.WaitReady("body", chromedp.ByQuery),
-		chromedp.Evaluate(`[...document.querySelectorAll('[id], a[name]')].map(e => e.id || e.getAttribute('name'))`, &got),
+		chromedp.Evaluate(`[...document.querySelectorAll('[id], a[name]')].map(e => ({
+			id: e.id || e.getAttribute('name'),
+			hidden: e.closest('details:not([open])') !== null && e.tagName !== 'DETAILS',
+		}))`, &got),
 	)
 	if err != nil {
 		return nil, err
 	}
 	ids := make(map[string]bool, len(got))
-	for _, id := range got {
-		ids[id] = true
+	for _, e := range got {
+		ids[e.ID] = e.Hidden
 	}
 	return ids, nil
 }

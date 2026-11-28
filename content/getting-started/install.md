@@ -5,47 +5,31 @@ description: "Add LiveTemplate to a Go project with one go get, and load the bro
 
 # Install
 
-Add LiveTemplate to a Go module with one command. The browser client loads from a CDN, so there's no npm step.
-
-## Add the library
+Add LiveTemplate to a Go module:
 
 ```bash
 go get github.com/livetemplate/livetemplate
 ```
 
-## Load the browser client
-
-Add these two tags to your template. Every template gets the functions `lvtClientScriptURL` and `lvtClientStyleURL`:
+Then load the browser client in your template:
 
 ```html
 <link rel="stylesheet" href="{{lvtClientStyleURL}}">
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-They return a pinned CDN URL: the client version that matches your server version, not `@latest`. Because the server and client don't check each other's version at runtime, an unpinned client could send messages an older server doesn't understand. The pinned version changes only when you upgrade the library with `go get -u github.com/livetemplate/livetemplate`. Every example in these docs loads the client this way.
+The client loads from a CDN, so there's no npm step.
 
-The URLs are also exported as constants, `livetemplate.ClientVersion`, `livetemplate.ClientScriptURL` and `livetemplate.ClientStyleURL`, if you need them outside a template.
+<details class="more">
+<summary>Why the client URL names a version</summary>
 
-### Host the client yourself
+`lvtClientScriptURL` and `lvtClientStyleURL` return the CDN URL of the client version that matches your server version, not `@latest`. Because the server and client don't check each other's version at runtime, an unpinned client could send messages an older server doesn't understand. The pinned version changes only when you upgrade the library with `go get -u`.
 
-If your servers can't reach a public CDN, or your Content-Security-Policy blocks scripts from other origins, install the client at the matching version and serve it from your own origin:
+The library also exports the same URLs as constants, `livetemplate.ClientVersion`, `livetemplate.ClientScriptURL` and `livetemplate.ClientStyleURL`, for use outside a template. To serve the client from your own origin, see [Host the client yourself](#host-the-client-yourself).
 
-```bash
-npm install @livetemplate/client@<version>   # match livetemplate.ClientVersion
-```
-
-Then point the template functions at your copies with `Funcs`. Your functions replace the built-in ones by name, so you don't need to edit any template:
-
-```go
-tmpl.Funcs(template.FuncMap{
-    "lvtClientScriptURL": func() string { return "/assets/livetemplate-client.browser.js" },
-    "lvtClientStyleURL":  func() string { return "/assets/livetemplate.css" },
-})
-```
+</details>
 
 ## Install the lvt CLI (optional)
-
-The `lvt` CLI generates new LiveTemplate apps with a database, authentication and routing already set up. You don't need it to use the library.
 
 ```bash
 go install github.com/livetemplate/lvt/cmd/lvt@latest
@@ -53,11 +37,29 @@ lvt new myapp
 cd myapp && lvt serve
 ```
 
-The [CLI guide](/cli) lists every command.
+`lvt` generates new apps with a database, login and routing already set up. The [CLI guide](/cli) lists every command.
 
 ## Next steps
 
-- **[Your First App](/getting-started/your-first-app)** — build a counter in about ten minutes, from a plain HTML form to sync across tabs.
+- **[Your First App](/getting-started/your-first-app)** — build a counter in about ten minutes.
 - [Progressive Complexity](/guides/progressive-complexity) — when plain HTML is enough and when to add an `lvt-*` attribute.
-- [How a LiveTemplate Update Flows](/recipes/architecture-flow) — what happens between a click and a DOM patch.
 - [Server API reference](/reference/api) — `New`, `Handle`, `Context` and action dispatch.
+
+## Appendix
+
+### Host the client yourself
+
+If your servers can't reach a public CDN, or your Content-Security-Policy blocks scripts from other origins, install the client at the matching version:
+
+```bash
+npm install @livetemplate/client@<version>   # match livetemplate.ClientVersion
+```
+
+Serve the files from your own origin, and point the template functions at them. Your functions replace the built-in ones by name, so no template changes:
+
+```go
+tmpl.Funcs(template.FuncMap{
+    "lvtClientScriptURL": func() string { return "/assets/livetemplate-client.browser.js" },
+    "lvtClientStyleURL":  func() string { return "/assets/livetemplate.css" },
+})
+```
