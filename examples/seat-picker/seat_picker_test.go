@@ -169,12 +169,7 @@ func TestSeatPickerE2E(t *testing.T) {
 		t.Fatalf("free port (server): %v", err)
 	}
 
-	serverCmd := e2etest.StartTestServer(t, "./cmd", serverPort)
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	}()
+	e2etest.StartTestServer(t, "./cmd", serverPort)
 	t.Logf("✅ server on :%d", serverPort)
 
 	// Alice and Bob are two *separate* Chrome containers, not two tabs of

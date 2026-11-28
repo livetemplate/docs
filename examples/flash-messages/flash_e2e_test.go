@@ -34,12 +34,7 @@ func TestFlashMessagesE2E(t *testing.T) {
 		t.Fatalf("Failed to get free port for Chrome: %v", err)
 	}
 
-	serverCmd := e2etest.StartTestServer(t, "main.go", serverPort)
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	}()
+	e2etest.StartTestServer(t, "main.go", serverPort)
 
 	if err := e2etest.StartDockerChrome(t, debugPort); err != nil {
 		t.Fatalf("Failed to start Docker Chrome: %v", err)

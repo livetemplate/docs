@@ -37,12 +37,7 @@ func TestAvatarUploadE2E(t *testing.T) {
 	}
 
 	// Start avatar-upload server
-	serverCmd := e2etest.StartTestServer(t, "main.go", serverPort)
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	}()
+	e2etest.StartTestServer(t, "main.go", serverPort)
 
 	// Start Docker Chrome container
 	chromeCmd := e2etest.StartDockerChrome(t, debugPort)

@@ -1,5 +1,5 @@
 // External (blackbox) e2e test for the patterns recipe. The test
-// spawns the recipe as a subprocess via `go run ./cmd` and drives a
+// spawns the recipe as a subprocess by building `./cmd` and drives a
 // real browser against the running process.
 package patterns_test
 
@@ -42,12 +42,7 @@ func setupTest(t *testing.T) (context.Context, context.CancelFunc, int) {
 		t.Fatalf("Failed to get free port for Chrome: %v", err)
 	}
 
-	serverCmd := e2etest.StartTestServer(t, "./cmd", serverPort)
-	t.Cleanup(func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	})
+	e2etest.StartTestServer(t, "./cmd", serverPort)
 
 	e2etest.StartDockerChrome(t, debugPort)
 	t.Cleanup(func() {

@@ -1,18 +1,16 @@
 // External (blackbox) e2e test for the todos recipe. The test spawns
-// the recipe as a subprocess via `go run ./cmd` so chromedp drives a
+// the recipe as a subprocess by building `./cmd` so chromedp drives a
 // real process, captures real stdio, and validates the same code path
 // that production runs.
 package todos_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -52,73 +50,13 @@ func TestTodosE2E(t *testing.T) {
 		t.Fatalf("Failed to get free port for Chrome: %v", err)
 	}
 
-	// Start todo server with both main.go and db_manager.go
-	portStr := fmt.Sprintf("%d", serverPort)
-	serverURL := fmt.Sprintf("http://localhost:%d", serverPort)
-
-	t.Logf("Starting test server on port %s", portStr)
-	serverCmd := exec.Command("go", "run", "./cmd")
-	// LVT_DEV_MODE=true so the spawned process uses the local client library
-	serverCmd.Env = append(os.Environ(), "PORT="+portStr, "TEST_MODE=1", "LVT_DEV_MODE=true")
-
-	// Capture server stdout/stderr so failures (panic, port conflict,
-	// db init) leave a breadcrumb. exec.Cmd defaults stdio to /dev/null,
-	// so without this a crashed server is silent.
-	var serverLog bytes.Buffer
-	serverCmd.Stdout = &serverLog
-	serverCmd.Stderr = &serverLog
-
-	if err := serverCmd.Start(); err != nil {
-		t.Fatalf("Failed to start server: %v", err)
-	}
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	}()
-
-	// Cap individual readiness probes at 1s so a hung server (accepts
-	// the connection but never responds) can't stall the loop.
-	readyClient := &http.Client{Timeout: 1 * time.Second}
-
-	// Wait for server to be ready with consecutive successful responses
-	ready := false
-	consecutiveSuccesses := 0
-	const requiredSuccesses = 2
-	var lastErr error
-
-	for i := 0; i < 50; i++ { // 10 seconds max (50 * 200ms)
-		req, _ := http.NewRequest("GET", serverURL, nil)
-		req.SetBasicAuth("alice", "password")
-		resp, err := readyClient.Do(req)
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == 200 {
-				consecutiveSuccesses++
-				if consecutiveSuccesses >= requiredSuccesses {
-					// Extra time for WebSocket handler initialization
-					time.Sleep(100 * time.Millisecond)
-					ready = true
-					break
-				}
-			} else {
-				lastErr = fmt.Errorf("status %d", resp.StatusCode)
-				consecutiveSuccesses = 0
-			}
-		} else {
-			lastErr = err
-			consecutiveSuccesses = 0
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-
-	if !ready {
-		serverCmd.Process.Kill()
-		t.Logf("--- server stdout/stderr ---\n%s\n--- end server output ---", serverLog.String())
-		t.Fatalf("Server failed to start within 10 seconds. Last error: %v", lastErr)
-	}
-
-	t.Logf("✅ Test server ready at %s", serverURL)
+	// Without credentials the server answers 401, which means it is up.
+	e2etest.StartServer(t, e2etest.ServerOptions{
+		Package:     "./cmd",
+		Port:        serverPort,
+		Env:         []string{"TEST_MODE=1"},
+		ReadyStatus: http.StatusUnauthorized,
+	})
 
 	// Start Docker Chrome container
 	chromeCmd := e2etest.StartDockerChrome(t, debugPort)
@@ -1204,36 +1142,15 @@ func TestWebSocketBasic(t *testing.T) {
 	}
 
 	portStr := fmt.Sprintf("%d", port)
-	serverURL := fmt.Sprintf("http://localhost:%s", portStr)
 	wsURL := fmt.Sprintf("ws://localhost:%s/", portStr)
 
-	// Start server on dynamic port
-	cmd := exec.Command("go", "run", "./cmd")
-	cmd.Env = append(os.Environ(), "PORT="+portStr, "TEST_MODE=1")
-
-	serverLogs := e2etest.NewSafeBuffer()
-	cmd.Stdout = serverLogs
-	cmd.Stderr = serverLogs
-
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Failed to start server: %v", err)
-	}
-	defer func() {
-		cmd.Process.Kill()
-		t.Logf("=== SERVER LOGS ===\n%s", serverLogs.String())
-	}()
-
-	// Wait for server
-	time.Sleep(2 * time.Second)
-	for i := 0; i < 30; i++ {
-		req, _ := http.NewRequest("GET", serverURL, nil)
-		req.SetBasicAuth("alice", "password")
-		if resp, err := http.DefaultClient.Do(req); err == nil {
-			resp.Body.Close()
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	srv := e2etest.StartServer(t, e2etest.ServerOptions{
+		Package:     "./cmd",
+		Port:        port,
+		Env:         []string{"TEST_MODE=1"},
+		ReadyStatus: http.StatusUnauthorized,
+	})
+	serverLogs := srv.Logs
 
 	t.Log("Server is up, trying to connect WebSocket...")
 

@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -23,60 +21,12 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// startServer starts the live-preview server on a free port and registers
-// cleanup via t.Cleanup. Returns the port and a log buffer for debugging.
+// startServer runs the live-preview server on a free port until the test
+// ends. Returns the port and the server's log buffer.
 func startServer(t *testing.T) (int, *e2etest.SafeBuffer) {
 	t.Helper()
-
-	port, err := e2etest.GetFreePort()
-	if err != nil {
-		t.Fatalf("Failed to get free port: %v", err)
-	}
-
-	portStr := fmt.Sprintf("%d", port)
-	cmd := exec.Command("go", "run", "main.go")
-	cmd.Env = append(os.Environ(), "PORT="+portStr)
-
-	logs := e2etest.NewSafeBuffer()
-	cmd.Stdout = logs
-	cmd.Stderr = logs
-
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Failed to start server: %v", err)
-	}
-
-	t.Cleanup(func() {
-		if cmd.Process != nil {
-			cmd.Process.Kill()
-		}
-		t.Logf("=== SERVER LOGS ===\n%s", logs.String())
-	})
-
-	serverURL := fmt.Sprintf("http://localhost:%s", portStr)
-
-	client := &http.Client{
-		Timeout: 200 * time.Millisecond,
-	}
-
-	serverReady := false
-	for i := 0; i < 50; i++ {
-		resp, err := client.Get(serverURL)
-		if err == nil {
-			resp.Body.Close()
-			serverReady = true
-			break
-		}
-		if resp != nil && resp.Body != nil {
-			resp.Body.Close()
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-
-	if !serverReady {
-		t.Fatalf("server did not become reachable at %s within timeout; logs:\n%s", serverURL, logs.String())
-	}
-
-	return port, logs
+	srv := e2etest.StartServer(t, e2etest.ServerOptions{Package: "main.go"})
+	return srv.Port, srv.Logs
 }
 
 // dialWebSocket connects to the server's WebSocket endpoint and registers cleanup.
@@ -186,12 +136,7 @@ func TestLivePreviewE2E(t *testing.T) {
 		t.Fatalf("Failed to get free port for Chrome: %v", err)
 	}
 
-	serverCmd := e2etest.StartTestServer(t, "main.go", serverPort)
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	}()
+	e2etest.StartTestServer(t, "main.go", serverPort)
 
 	chromeCmd := e2etest.StartDockerChrome(t, debugPort)
 	defer e2etest.StopDockerChrome(t, debugPort)

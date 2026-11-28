@@ -83,14 +83,9 @@ func TestAutoUploadSSRBindsOnConnect(t *testing.T) {
 		t.Fatalf("Failed to get free port for server: %v", err)
 	}
 
-	// StartTestServer runs `go run main.go` inheriting our env, so the spawned
+	// StartTestServer builds and runs main.go with our env, so the
 	// server picks up LVT_LOCAL_CLIENT_JS and serves the bundle under test.
-	serverCmd := e2etest.StartTestServer(t, "main.go", serverPort)
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			_ = serverCmd.Process.Kill()
-		}
-	}()
+	e2etest.StartTestServer(t, "main.go", serverPort)
 
 	chromeCtx, cleanup := e2etest.SetupDockerChrome(t, 120*time.Second)
 	defer cleanup()

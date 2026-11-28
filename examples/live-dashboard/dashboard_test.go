@@ -18,7 +18,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
@@ -65,40 +64,11 @@ func TestLiveDashboard_SmokeHTTP(t *testing.T) {
 	}
 }
 
-// startServer launches the recipe binary on a free port and waits until ready.
-// Anonymous auth means / returns 200 (no BasicAuth challenge).
+// startServer runs the recipe server on a free port until the test ends.
 func startServer(t *testing.T) (int, func()) {
 	t.Helper()
-
-	port, err := e2etest.GetFreePort()
-	if err != nil {
-		t.Fatalf("free port: %v", err)
-	}
-	cmd := exec.Command("go", "run", "./cmd")
-	cmd.Env = append(os.Environ(), fmt.Sprintf("PORT=%d", port), "LVT_DEV_MODE=true")
-
-	var serverLog bytes.Buffer
-	cmd.Stdout = &serverLog
-	cmd.Stderr = &serverLog
-	cmd.WaitDelay = 2 * time.Second
-
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("start server: %v", err)
-	}
-	cleanup := func() {
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-		}
-	}
-
-	e2etest.WaitForServer(t, fmt.Sprintf("http://localhost:%d/", port), 15*time.Second)
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("--- server stdout/stderr ---\n%s\n--- end server output ---", serverLog.String())
-		}
-	})
-	return port, cleanup
+	srv := e2etest.StartServer(t, e2etest.ServerOptions{Package: "./cmd"})
+	return srv.Port, srv.Stop
 }
 
 // attachCapture wires browser console logs and WebSocket frames to t.Logf so a

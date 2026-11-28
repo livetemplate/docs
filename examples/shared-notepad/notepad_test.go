@@ -16,13 +16,11 @@
 package notepad_test
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -38,91 +36,12 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// startServer launches the test-server binary on a free port and waits
-// until it's ready. Note that readiness probes against /
-// receive 401 (BasicAuth challenge) — that's the success signal here,
-// not 200. A 401 means the server is up; without BasicAuth on the probe
-// it's the correct response.
+// startServer runs the test server on a free port until the test ends.
+// A probe without credentials gets the BasicAuth challenge, so 401 means ready.
 func startServer(t *testing.T) (int, func()) {
 	t.Helper()
-
-	port, err := e2etest.GetFreePort()
-	if err != nil {
-		t.Fatalf("Failed to get free port for server: %v", err)
-	}
-	portStr := fmt.Sprintf("%d", port)
-	serverURL := fmt.Sprintf("http://localhost:%d/", port)
-
-	t.Logf("Starting test server on port %s", portStr)
-	cmd := exec.Command("go", "run", "./cmd")
-	cmd.Env = append(os.Environ(), "PORT="+portStr, "LVT_DEV_MODE=true")
-
-	var serverLog bytes.Buffer
-	cmd.Stdout = &serverLog
-	cmd.Stderr = &serverLog
-
-	// `go run .` forks a compiled child binary; SIGKILL on the parent
-	// doesn't propagate. WaitDelay (Go 1.20+) closes the I/O goroutines
-	// after the delay so Wait() returns even when the child holds the
-	// pipe open.
-	cmd.WaitDelay = 2 * time.Second
-
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Failed to start server: %v", err)
-	}
-
-	cleanup := func() {
-		if cmd.Process == nil {
-			return
-		}
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-	}
-
-	readyClient := &http.Client{Timeout: 1 * time.Second}
-
-	const requiredSuccesses = 2
-	consecutiveSuccesses := 0
-	var lastErr error
-	ready := false
-	for i := 0; i < 50; i++ {
-		resp, err := readyClient.Get(serverURL)
-		if err == nil {
-			resp.Body.Close()
-			// 401 is the expected success signal — the server is up and
-			// is correctly issuing the BasicAuth challenge.
-			if resp.StatusCode == http.StatusUnauthorized {
-				consecutiveSuccesses++
-				if consecutiveSuccesses >= requiredSuccesses {
-					time.Sleep(100 * time.Millisecond)
-					ready = true
-					break
-				}
-			} else {
-				lastErr = fmt.Errorf("status %d (expected 401)", resp.StatusCode)
-				consecutiveSuccesses = 0
-			}
-		} else {
-			lastErr = err
-			consecutiveSuccesses = 0
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-
-	if !ready {
-		cleanup()
-		t.Logf("--- server stdout/stderr ---\n%s\n--- end server output ---", serverLog.String())
-		t.Fatalf("Server failed to start within 10 seconds. Last error: %v", lastErr)
-	}
-
-	t.Logf("Test server ready at %s", serverURL)
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("--- server stdout/stderr ---\n%s\n--- end server output ---", serverLog.String())
-		}
-	})
-
-	return port, cleanup
+	srv := e2etest.StartServer(t, e2etest.ServerOptions{Package: "./cmd", ReadyStatus: http.StatusUnauthorized})
+	return srv.Port, srv.Stop
 }
 
 // TestSharedNotepad_E2E covers the single-user save-and-refresh flow:
