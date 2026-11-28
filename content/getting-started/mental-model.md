@@ -11,11 +11,22 @@ You write an `html/template` and a Go controller. A click runs a controller meth
 
 ## The update cycle
 
-```
-state changes  →  re-render the template  →  diff against the last render  →  patch the browser
+```mermaid
+%%{init: {"theme": "neutral"}}%%
+flowchart TD
+    click["A click"] --> action
+    tab["Your other tab"] --> action
+    user["Another user"] --> action
+    timer["A server timer"] --> action
+    action["Action runs, state changes"] --> render["Render the template"]
+    render --> diff["Diff against the last render"]
+    diff --> patch["Patch the browser"]
 ```
 
-Every update goes through these four steps, whatever started it. Only two things differ: when the action runs, and who gets the patch.
+Every update goes through the same cycle, whatever started it. Only two things differ: when the action runs, and who gets the patch.
+
+<details class="more">
+<summary>When each action runs, and who gets the update</summary>
 
 | What happened | When the action runs | Who gets the update |
 |---|---|---|
@@ -24,9 +35,6 @@ Every update goes through these four steps, whatever started it. Only two things
 | Another tab should follow | After the action, through `ctx.Publish` | The same user's other tabs, or any subscribed connection |
 | Another user should follow | After the action, through `ctx.Publish` to a shared topic ([pubsub](#when-to-use-pubsub)) | Everyone subscribed to that topic |
 | The server decided | Whenever the server calls `session.TriggerAction` | The connections it names |
-
-<details class="more">
-<summary>Why an app keeps its shape as it grows</summary>
 
 Because every update uses the same cycle, the counter in [Your First App](/getting-started/your-first-app) and a booking system for many users are the same kind of program, with more controller methods and a `Subscribe`/`Publish` call.
 

@@ -22,7 +22,15 @@ func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Cont
 }
 ```
 
-The server renders the template again and sends the browser only what changed. You add an `lvt-*` attribute only for behavior HTML can't express, such as a debounce or a keyboard shortcut.
+```mermaid
+%%{init: {"theme": "neutral"}}%%
+flowchart TD
+    click["Click #lt;button name=increment#gt;"] --> method["Increment() returns the new state"]
+    method --> render["Server renders the template again"]
+    render --> patch["Browser patches only what changed"]
+```
+
+You add an `lvt-*` attribute only for behavior HTML can't express, such as a debounce or a keyboard shortcut.
 
 ## When to use it
 

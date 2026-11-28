@@ -115,6 +115,14 @@ Add a `Mount` method and one line per action to `counter.go` (highlighted):
 ```go include="/examples/counter/counter.go" lines="17-45" highlight="20,32,41"
 ```
 
+```mermaid
+%%{init: {"theme": "neutral"}}%%
+flowchart TD
+    a["Tab A: Increment()"] -- "Publish(SelfTopic(), Increment)" --> topic(("Your session's topic"))
+    topic --> b["Tab B runs Increment()"]
+    topic --> c["Tab C runs Increment()"]
+```
+
 <div class="firstapp-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="counter-tour" height="200px"

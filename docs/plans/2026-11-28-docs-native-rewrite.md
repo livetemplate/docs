@@ -9,7 +9,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -58%). Awaiting review. Next: Phase 2.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -58%) with three diagrams. Awaiting review. Next: Phase 2.
 
 ## Decisions
 
@@ -35,6 +35,16 @@ Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for s
   alternative: none considered
   because: reviewer, 2026-11-28: "the documentation is still quite verbose.
   apply show and tell to all pages and cut down the length."
+- A page that explains a flow or a relationship shows it as a Mermaid diagram
+  next to the prose it replaces: who calls what, what reaches whom, which
+  steps an update goes through. Diagrams use `%%{init: {"theme": "neutral"}}%%`
+  (greys that match the calm theme) and run top-down (`flowchart TD`, or a
+  `sequenceDiagram`).
+  alternative: left-to-right flowcharts, or exported images
+  because: reviewer, 2026-11-28: "i dont see any visual diagrams or images being
+  used to leverage show and tell". A four-box `flowchart LR` scaled to 376×16px
+  at 390px wide; top-down keeps labels full size. Mermaid source stays
+  editable next to the prose, where an image would drift.
 - Supporting material goes in a `<details class="more">` accordion: rationale,
   edge cases, alternatives, configuration. The `<summary>` names the content
   plainly ("Why the state is a value, not a pointer"). `docs.css` styles it as
@@ -146,6 +156,9 @@ Each phase:
 - [ ] `GOWORK=off E2E_BASE_URL=http://127.0.0.1:8084 go test ./e2e/ -run TestAnchors` passes.
 - [ ] `scripts/read-length.sh --base docs-native-plan <files>` shows at least -40%
   on every page over 150 read-path words.
+- [ ] Every page the phase lists under "Diagrams" has a ` ```mermaid ` block, and in
+  chromedp at 390px each rendered diagram is at least 200px tall with no
+  horizontal scroll.
 - [ ] Every heading in the phase's files matches the heading decision:
   `grep -nE '^#{2,3} .*\.$' <files>` returns nothing.
 - [ ] Reviewer approved the phase in prereview.
@@ -220,6 +233,8 @@ exceeded` while loading fine on their own.
 
 Audit: re-read the 5 pages against § Terms. `your-first-app.md:117` puts
 `lvt:session:<groupID>` and "ACL-exempt" in a first tutorial.
+Diagrams: introduction (click to patch), mental-model (the update cycle),
+your-first-app (step 6, publish to your tabs).
 Implementation: headings ("When LiveTemplate fits" becomes "When to use it"),
 openings, the announcing lines (install.md:8, :16, your-first-app.md:41, :104),
 and getting-started/index.md:12-17, which repeats introduction.md:47-51.
@@ -237,6 +252,9 @@ passive-voice check, so "How sessions are assigned" became "Who shares a session
 ### Phase 2: recipe deep-dives (9 top-level pages)
 
 Audit: architecture-flow.md repeats mental-model.md:44-89. Decide which keeps it.
+Diagrams: architecture-flow and pubsub have sequence diagrams already; add one
+to server-push (a server timer reaching sessions) and formnovalidate (two
+buttons, one validation call).
 Implementation: architecture-flow's numbered sentence headings become labels,
 plus pubsub, server-push and formnovalidate, how-this-site-works ("The shape of
 the dogfood loop"). Fix the `sharedAuth` reference.
@@ -255,6 +273,8 @@ Learn: —
 ### Phase 4: apps (10 pages)
 
 Audit: two templates (README-style and narrative). Pick one closing per template.
+Diagrams: seat-picker (two users, one seat map), upload-modes (one input, four
+destinations), chat.
 Implementation: the four apps rows in § H1 changes, the claim headings (seat-picker,
 file-tree, upload-modes), cut the README leftovers in apps/index.md.
 Acceptance: as above.
