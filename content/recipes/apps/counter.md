@@ -7,291 +7,75 @@ source_path: "content/recipes/apps/counter.md"
 
 # Counter
 
-A real-time counter application demonstrating LiveTemplate's reactive state management and tree-based optimization.
+Build a counter whose buttons call Go methods, and whose count stays in step across your tabs.
 
-## Features
+## Try it
 
-- **Reactive state**: Changes to state automatically generate and broadcast updates
-- **Transport-agnostic**: Works over WebSocket or plain HTTP/AJAX
-- **Minimal bandwidth**: sends the changed values, not the whole document
-- **No custom JavaScript**: Uses only the LiveTemplate client library
-- **Template-based**: Go templates render the HTML, conditionals included
-- **Simple API**: Create handlers with a single method call
+```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" height="180px"
+```
 
-## Running it
+Click `+1` or `-1`. Open this page in a second tab and click there: both tabs follow.
 
-1. **Start the server:**
+## The state and the actions
 
-   From project root:
-   ```bash
-   go run examples/counter/main.go
-   ```
+```go include="/examples/counter/counter.go" lines="9-45"
+```
 
-   Or from the counter directory:
-   ```bash
-   cd examples/counter
-   go run main.go
-   ```
+The state is one number. Each exported method on the controller is an action: it gets a copy of the state and returns the new one. `Mount` subscribes the connection to `SelfTopic()`, and each action publishes itself there, so your other tabs run it too.
 
-   With custom port:
-   ```bash
-   PORT=8081 go run main.go
-   ```
+<details class="more">
+<summary>Controller or state</summary>
 
-   With environment-based configuration:
-   ```bash
-   # Development mode with connection limits
-   LVT_DEV_MODE=true LVT_MAX_CONNECTIONS=100 go run main.go
+The controller is one value for the whole process and holds dependencies, such as a database or a logger. The state is plain data. Each session gets its own copy, which the library can serialize.
 
-   # Production mode with allowed origins
-   LVT_ALLOWED_ORIGINS="https://example.com" LVT_LOG_LEVEL=info go run main.go
-   ```
+</details>
 
-2. **Open your browser:**
-   Navigate to `http://localhost:8080`
+## The template
 
-3. **Interact with the counter:**
-   - Click **+1** to increment the counter
-   - Click **-1** to decrement the counter
-   - Click **Reset** to reset to zero
-   - Watch the conditional text change based on the counter value
+```html include="/examples/counter/counter.tmpl" lines="11-16"
+```
 
-## Configuration
+A button's `name` picks the method: `increment` runs `Increment`. The `{{lvtClientScriptURL}}` script tag in the `<head>` loads the client. Without JavaScript the form still posts and the server renders the new page.
 
-This app recipe uses LiveTemplate's environment-based configuration system. It reads every setting from environment variables prefixed `LVT_`:
+## The handler
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `LVT_DEV_MODE` | `false` | Enable development mode (uses local client library) |
-| `LVT_MAX_CONNECTIONS` | `0` (unlimited) | Maximum concurrent WebSocket connections |
-| `LVT_MAX_CONNECTIONS_PER_GROUP` | `0` (unlimited) | Maximum connections per session group |
-| `LVT_ALLOWED_ORIGINS` | empty | Comma-separated list of allowed WebSocket origins |
-| `LVT_LOG_LEVEL` | `info` | Logging level (`debug`, `info`, `warn`, `error`) |
-| `LVT_METRICS_ENABLED` | `true` | Enable Prometheus metrics export |
-| `LVT_SHUTDOWN_TIMEOUT` | `30s` | Graceful shutdown timeout |
+```go include="/examples/counter/handler.go" lines="57-64"
+```
 
-**Example configurations:**
+`AnonymousAuthenticator` gives each browser its own session through a cookie. Your tabs share it, and other visitors get their own count.
+
+<details class="more">
+<summary>What a click sends</summary>
+
+After a click the server re-renders and sends only the values that changed. The library's own counter test template has six dynamic values. On the second increment the update carries two of them, the count and the timestamp (`testdata/e2e/counter/update_02_large_increment.golden.json`):
+
+```json
+{
+  "1": "25",
+  "4": "2023-01-01 10:10:00"
+}
+```
+
+The browser keeps the static HTML from the first render and fills in the new values.
+
+</details>
+
+## Next steps
+
+- [Counter (Deep Dive)](/recipes/counter/) — session groups, pubsub and scaling, on this same app.
+- [Progressive Complexity](/guides/progressive-complexity) — when to add `lvt-*` attributes, for what plain HTML can't express.
+- [Chat](/recipes/apps/chat) — the same pattern with a shared message list.
+
+## Appendix
+
+### Run it
 
 ```bash
-# Development
-LVT_DEV_MODE=true LVT_LOG_LEVEL=debug go run main.go
-
-# Production with limits
-LVT_MAX_CONNECTIONS=10000 LVT_ALLOWED_ORIGINS="https://example.com" go run main.go
-
-# Disable metrics for testing
-LVT_METRICS_ENABLED=false go run main.go
+go run ./examples/counter/cmd          # from the repo root
+PORT=8081 go run ./examples/counter/cmd
+go run ./examples/counter/cmd --dev    # or LVT_DEV_MODE=true
 ```
 
-For more details, see the [Configuration reference](/reference/configuration).
+Open <http://localhost:8080>. The app listens on `PORT`, 8080 by default. `--dev` relaxes the WebSocket origin check for any localhost port. Without it, only the docs hosts and a few localhost ports may connect.
 
-## How it works
-
-### Server side (Go)
-
-The server is extremely simple with the new reactive API:
-
-```go
-// Controller: singleton, holds dependencies (none in this simple example)
-type CounterController struct{}
-
-// State: pure data, cloned per session
-type CounterState struct {
-    Title       string `json:"title" lvt:"persist"`
-    Counter     int    `json:"counter" lvt:"persist"`
-    LastUpdated string `json:"last_updated" lvt:"persist"`
-}
-
-// Named action methods — routed via <button name="increment">
-func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Context) (CounterState, error) {
-    state.Counter++
-    state.LastUpdated = formatTime()
-    return state, nil
-}
-
-func (c *CounterController) Decrement(state CounterState, ctx *livetemplate.Context) (CounterState, error) {
-    state.Counter--
-    state.LastUpdated = formatTime()
-    return state, nil
-}
-
-func (c *CounterController) Reset(state CounterState, ctx *livetemplate.Context) (CounterState, error) {
-    state.Counter = 0
-    state.LastUpdated = formatTime()
-    return state, nil
-}
-
-func main() {
-    envConfig, _ := livetemplate.LoadEnvConfig()
-
-    controller := &CounterController{}
-    initialState := &CounterState{Title: "Live Counter", Counter: 0, LastUpdated: formatTime()}
-
-    tmpl := livetemplate.Must(livetemplate.New("counter", envConfig.ToOptions()...))
-    http.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
-    http.ListenAndServe(":8080", nil)
-}
-```
-
-**Key concepts:**
-- **Controller+State pattern**: Controller holds dependencies, State is pure data cloned per session
-- **Named action methods**: `<button name="increment">` routes to `Increment()` method
-- **Auto-discovery**: Automatically finds and parses `.tmpl`, `.html`, `.gotmpl` files
-- **Auto Updates**: Handle() automatically generates and sends updates after action methods return
-- **Auto Cloning**: Each WebSocket connection gets its own cloned state via `AsState()`
-- **Session Management**: HTTP connections automatically get session-based state persistence
-
-### Client side (JavaScript)
-
-**Zero-config integration** - just add one script tag:
-
-```html
-<!-- In your template — standard HTML, no special attributes needed -->
-<button name="increment">+1</button>
-<button name="decrement">-1</button>
-<button name="reset">Reset</button>
-
-<!-- Auto-initializing client library, pinned to this server release -->
-<script defer src="{{lvtClientScriptURL}}"></script>
-```
-
-That one tag is the whole client setup. It initializes itself and handles:
-- **Button name routing**: `<button name="increment">` routes to `Increment()` method
-- **Automatic WebSocket connection** to `/live` endpoint
-- **Automatic reconnection** on disconnect (configurable)
-- **Automatic DOM updates** when updates arrive
-- **Event delegation** - works with dynamically updated elements
-
-#### Sending actions with data
-
-Actions use standard HTML forms with button `name` routing and hidden inputs for data:
-
-```html
-<!-- Simple action via button name -->
-<button name="increment">+1</button>
-
-<!-- Form with multiple fields -->
-<form method="POST" name="add">
-    <input name="title" type="text">
-    <input name="priority" type="number">
-    <button type="submit">Add</button>
-</form>
-
-<!-- Data via hidden inputs -->
-<form method="POST">
-    <input type="hidden" name="id" value="123">
-    <button name="delete">Delete Item</button>
-</form>
-```
-
-The controller reads form values with `ctx.GetString()`, `ctx.GetInt()`, or `ctx.BindAndValidate()`:
-```go
-func (c *Controller) Delete(state State, ctx *livetemplate.Context) (State, error) {
-    id := ctx.GetInt("id")
-    // ...
-}
-```
-
-#### Tier 2 attributes (use only when standard HTML can't express it):
-- `lvt-on:click` - Route click events on non-button elements (e.g., table rows)
-- `lvt-on:keydown` - Handle keyboard events
-- `lvt-mod:debounce` - Custom timing control for event routing
-- `lvt-fx:scroll` - Auto-scroll behavior
-- `lvt-fx:animate` - Entry/exit animations
-- `lvt-form:preserve` - Prevent form auto-reset
-- `lvt-form:no-intercept` - Skip WebSocket, use real HTTP POST
-
-### LiveTemplate integration
-
-- **Tree-based Updates**: Only changed dynamic values are sent over the wire
-- **Static content caching**: the browser keeps the HTML structure
-- **Differential Updates**: Bandwidth savings of 90%+ compared to full page refreshes
-- **Conditional rendering**: template conditionals need no extra wiring
-
-## Architecture
-
-```
-Browser                    WebSocket/HTTP              Go Server
-┌─────────────────┐        ┌──────────┐               ┌──────────────────┐
-│ counter.tmpl    │        │          │               │ CounterState     │
-│ (rendered HTML) │        │          │               │   implements     │
-│                 │        │          │               │   Store          │
-│ [+1] [-1] [Reset]◄──────►│  /live   │◄─────────────►│                  │
-│                 │        │          │               │ Change(action,   │
-│ LiveTemplate    │        │          │               │   data)          │
-│ Client JS       │        │          │               │                  │
-│                 │        │          │               │ Handle()         │
-│ Button name     │        │ Auto-    │               │ - Clones state   │
-│ routing         │        │ detects  │               │ - Generates      │
-│ (Tier 1 HTML)   │        │ transport│               │   updates        │
-│                 │        │          │               │ - Broadcasts     │
-└─────────────────┘        └──────────┘               └──────────────────┘
-```
-
-## Example update payloads
-
-**Initial State (counter = 0):**
-```json
-{
-  "s": ["<!DOCTYPE html><html>...", "...</html>"],
-  "0": "Live Counter",
-  "1": "0",
-  "2": "zero",
-  "3": "Counter is zero",
-  "4": "2025-09-30 00:20:00",
-  "5": "session-1727654400"
-}
-```
-
-**After Increment (only changed values):**
-```json
-{
-  "1": "1",
-  "2": "positive",
-  "3": "Counter is positive",
-  "4": "2025-09-30 00:20:05"
-}
-```
-
-This demonstrates LiveTemplate's bandwidth efficiency - subsequent updates contain only the 4 changed dynamic values instead of the full HTML document.
-
-## Template structure
-
-The template follows the same pattern as `testdata/e2e/counter/input.tmpl`:
-
-- **Title**: Dynamic page title
-- **Counter Display**: Shows current counter value
-- **Status**: Shows "positive", "negative", or "zero"
-- **Conditional Text**: Different messages based on counter value
-- **Interactive Controls**: Buttons for user actions
-- **Metadata**: Last updated timestamp and session ID
-
-## Development notes
-
-- **Port**: `:8080`, or whatever `PORT` says
-- **Endpoint**: `/live` handles both WebSocket upgrades and HTTP POST requests
-- **Template Path**: Reads from `examples/counter/counter.tmpl`
-- **Client Library**: `{{lvtClientScriptURL}}` renders the pinned CDN URL for the client this server release is wire-compatible with. To serve a local build instead, override the function with `tmpl.Funcs` — see [Install](/getting-started/install#host-the-client-yourself)
-- **Building Client**: Run `cd client && npm run build` to regenerate the browser bundle
-- **State Isolation**: Each WebSocket connection gets its own cloned state
-- **Session Management**: HTTP connections use cookie-based sessions for state persistence
-- **Error Handling**: Automatic WebSocket reconnection and comprehensive error logging
-
-## Controller and state pattern
-
-The counter uses the Controller+State pattern introduced in v0.7.0:
-
-```go
-// Controller: singleton, holds dependencies
-controller := &CounterController{}
-
-// State: pure data, cloned per session
-initialState := &CounterState{Title: "Live Counter", Counter: 0}
-
-tmpl := livetemplate.Must(livetemplate.New("counter"))
-http.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
-```
-
-- **Controller** holds dependencies (DB, Logger, etc.) — never cloned
-- **State** is pure data — cloned per session, serializable
-- Action methods on the controller receive state and return modified state
+This app reads only `PORT` and `LVT_DEV_MODE`. An app that calls `livetemplate.LoadEnvConfig()` also reads the `LVT_*` variables in the [Configuration reference](/reference/configuration). To serve a local build of the client instead of the CDN, see [Install](/getting-started/install#host-the-client-yourself).

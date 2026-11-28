@@ -92,7 +92,7 @@ add=&title=Pick+up+milk
 
 With no client to intercept the submit, the browser posts the form to the page's own URL. The server runs the action and answers with a 303 to the same URL, and the flash message goes in a cookie. The browser follows the redirect, and the next `GET` renders the new state and clears the flash.
 
-```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" lines="23-28"
+```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" region="noscript-banner"
 ```
 
 A `<noscript>` banner shows only when scripts are off.
@@ -115,7 +115,7 @@ Over WebSocket or HTTP, a patch leaves the input as it is. With no JavaScript, t
 
 ## How a form picks its action
 
-```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" lines="39-52"
+```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" region="add-form"
 ```
 
 The form and its button both carry `name="add"`, and either path reaches `Add`:
@@ -139,4 +139,4 @@ Most CRUD forms hit none of these.
 - [Counter (Deep Dive)](/recipes/counter/) — sync across tabs, which the HTTP mode doesn't get.
 - [Todos](/recipes/todos/) — the same form actions with sign-in, a database and components.
 - [Reference — Server Actions](/reference/server-actions) — how the form name, the button name and action priority resolve.
-- [Reference — POST-Redirect-GET](/reference/prg) — flash cookies and redirect targets.
+- [POST-Redirect-GET](/guides/progressive-complexity#12-progressive-enhancement) — the 303 redirect and the flash cookie.

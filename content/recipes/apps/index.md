@@ -7,125 +7,62 @@ source_path: "content/recipes/apps/index.md"
 
 # App Recipes
 
-Runnable application recipes demonstrating LiveTemplate usage with various features and patterns. Each page documents an app under [`examples/`](https://github.com/livetemplate/docs/tree/main/examples) in this repository — you edit the app and its page together, so a change to one turns up in review beside the other.
+Whole apps you can run, each with its source in [`examples/`](https://github.com/livetemplate/docs/tree/main/examples) beside its page. Pick the one closest to what you're building.
 
-## Showcase: the todo app
+Most use plain HTML forms, and add `lvt-*` attributes only where HTML can't express the interaction. That rule is [progressive complexity](https://github.com/livetemplate/livetemplate/blob/main/docs/guides/progressive-complexity.md).
 
-The todo app demonstrates LiveTemplate's core features in ~150 lines of Go + ~80 lines of HTML:
+## Start here
 
-- **Real-time sync** — open two tabs as the same user; changes appear instantly via an opt-in `ctx.Subscribe(ctx.SelfTopic())` in Mount and an explicit `ctx.Publish(ctx.SelfTopic(), ...)` from each mutating action
-- **Standard HTML forms** — `<form method="POST" name="add">` routes to `Add()` with zero configuration
-- **Live search & sort** — `Change()` auto-wires input events with 300ms debounce
-- **Validation** — `ErrorTag`, `AriaInvalid`, `AriaDisabled` template helpers
-- **Components** — modal confirmation dialogs and toast notifications
-- **Entry animations** — `lvt-fx:animate="fade"` on new rows
-- **Loading states** — `lvt-el:setAttr:on:add:pending="aria-busy:true"` for visual feedback
-- **Dark mode** — automatic via `<meta name="color-scheme" content="light dark">`
-- **Progressive enhancement** — standard form actions use HTTP POST fallback; JavaScript enhances live search, sort and the other reactive bits
+- [Counter](/recipes/apps/counter) — actions and per-session state.
+- [Progressive Enhancement](/recipes/apps/progressive-enhancement) — the same forms with and without JavaScript.
+- [HTTP Only](/recipes/apps/ws-disabled) — the client over HTTP, no WebSocket.
+- [Flash Messages](/recipes/apps/flash-messages) — one-time notices after an action.
 
-## Progressive complexity
+## Sync across tabs and users
 
-All examples follow the [progressive complexity](https://github.com/livetemplate/livetemplate/blob/main/docs/guides/progressive-complexity.md) model. Prefer Tier 1 (standard HTML); reach for Tier 2 (`lvt-*` attributes) only when HTML cannot express the interaction.
+- [Chat](/recipes/apps/chat) — a message log your tabs share.
+- [Seat Picker](/recipes/apps/seat-picker) — one seat map, many users.
 
-| Example | Tier | Description | Tier 2 Attributes |
-|---------|------|-------------|--------------------|
-| `counter/` | 1 | Counter with logging + graceful shutdown | None |
-| `chat/` | 1+2 | Real-time multi-user chat | `lvt-fx:scroll` |
-| `seat-picker/` | 1 | **Cross-user** real-time seat booking (different users, shared topic) | None |
-| `file-tree/` | 1 | **Recursive template** — a directory tree whose template invokes itself; deep edits scope to one leaf | None |
-| `todos/` | 1+2 | Full CRUD with SQLite, auth, modal + toast components | `lvt-on:change`, `lvt-fx:animate`, `lvt-fx:highlight`, `lvt-el:setAttr` |
-| `flash-messages/` | 1 | Flash notification patterns | None |
-| `avatar-upload/` | 1 | File upload on the ordinary form submit (Volume mode) — a plain file input, no upload attribute | None |
-| `upload-autoupload/` | 1+2 | Upload that fires on file selection, streaming over the WebSocket | `lvt-upload` |
-| `upload-modes/` | 1+2 | Four upload modes (Volume/Direct/Proxied/Preview), one input | `lvt-upload`, `lvt-upload-with` |
-| `progressive-enhancement/` | 1 | Works with/without JS | None |
-| `ws-disabled/` | 1 | HTTP-only mode | None |
-| `live-preview/` | 1 | Change() live updates | None |
-| `login/` | 1+2 | Authentication + sessions | `lvt-form:no-intercept` |
-| `shared-notepad/` | 1+2 | BasicAuth + SharedState | `lvt-form:preserve` |
-| `dialog-patterns/` | 1 | Native `<dialog>` with `command`/`commandfor` | None (polyfilled by client) |
+## Bigger apps
 
-## The recipes
+- [Todos](/recipes/todos/) — a database, sign-in, a modal and toasts.
+- [Login](/recipes/login/) — cookie sessions.
+- [Shared Notepad](/recipes/shared-notepad/) — notes per user, behind BasicAuth.
+- [File Tree](/recipes/apps/file-tree) — a template that calls itself.
 
-The directories listed in the table above are individual app recipes. Each folder contains a minimal, self-contained project that demonstrates a specific LiveTemplate pattern or feature.
+## Uploads
 
-## Running them
+- [Avatar Upload](/recipes/apps/avatar-upload) — one image on an ordinary form submit.
+- [Upload Modes](/recipes/apps/upload-modes) — one input, four destinations.
 
-Each example is self-contained with its own `go.mod`. To run an example:
+## Next steps
+
+- [Live Preview](/recipes/ui-patterns/realtime/live-preview) — `Change()` updates as you type.
+- [Contributing an example](/contributing/examples) — how to add an app here.
+
+## Appendix
+
+### Running an app
+
+Apps with a `cmd/` directory run from the repository root:
 
 ```bash
-cd <example-directory>
-go mod download
-go run main.go
+go run ./examples/<app>/cmd --dev
 ```
 
-## Testing them
-
-### Test all of them
-
-Run all working examples at once:
+Apps with a `main.go` at the top of their folder, such as `chat` and `upload-modes`, load their template from the working directory. Run them from inside it:
 
 ```bash
-./test-all.sh
+cd examples/<app>
+GOWORK=off go run main.go
 ```
 
-This script will:
-- Test all 5 working examples (counter, chat, todos, graceful-shutdown, testing)
-- Skip disabled examples by default (use without `--skip-disabled` to attempt them)
-- Show a summary of passed/failed/skipped tests
+### Loading the client
 
-### Test one
+The apps load the client from the CDN through `{{lvtClientScriptURL}}` and `{{lvtClientStyleURL}}`. [Install](/getting-started/install) explains the pinned URLs and how to host the client yourself.
 
-App recipes include E2E tests using Chromedp:
+### Related projects
 
-```bash
-cd <example-directory>
-go test -v
-```
-
-### CI/CD
-
-The test script is also used in GitHub Actions. See `.github/workflows/test.yml` for CI configuration.
-
-## Using the client library
-
-### Production (CDN)
-
-App recipes load the client through the framework-provided template functions,
-which render the CDN URL for the bundle this server release is wire-compatible
-with — pinned, never `@latest`:
-
-```html
-<link rel="stylesheet" href="{{lvtClientStyleURL}}">
-<script defer src="{{lvtClientScriptURL}}"></script>
-```
-
-### Development (local)
-
-For local development, examples can serve the client library locally using `github.com/livetemplate/lvt/testing`.
-
-## Dependencies
-
-- **Core Library**: `github.com/livetemplate/livetemplate` — the version pinned in this repo's `go.mod`
-- **LVT Testing** (for examples with E2E tests): `github.com/livetemplate/lvt`
-- **Client Library**: `@livetemplate/client`, pinned to `livetemplate.ClientVersion` and served via CDN by `{{lvtClientScriptURL}}`
-
-## Related projects
-
-- **[LiveTemplate Core](https://github.com/livetemplate/livetemplate)** - Go library for server-side rendering
-- **[Client Library](https://github.com/livetemplate/client)** - TypeScript client for browsers
-- **[LVT CLI](https://github.com/livetemplate/lvt)** - Code generator and development server
-
-## Version synchronization
-
-App recipes follow the LiveTemplate core library's major.minor version:
-- Core: `v0.1.5` -> app recipes: `v0.1.x` (any patch version)
-- Core: `v0.2.0` -> app recipes: `v0.2.0` (must match major.minor)
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on adding new examples.
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
+- [LiveTemplate Core](https://github.com/livetemplate/livetemplate) — the Go library
+- [Client Library](https://github.com/livetemplate/client) — the TypeScript client for browsers
+- [LVT CLI](https://github.com/livetemplate/lvt) — code generator and development server

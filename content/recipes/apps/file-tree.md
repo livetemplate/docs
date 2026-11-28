@@ -5,94 +5,51 @@ source_repo: "https://github.com/livetemplate/docs"
 source_path: "content/recipes/apps/file-tree.md"
 ---
 
-# File Tree — a template that calls itself
+# File Tree
 
-A directory contains directories. Rendering one means rendering its children
-the same way, to whatever depth the data happens to go — and you don't know
-that depth when you write the template.
-
-Go's `html/template` handles this natively: a `{{define}}` block can invoke
-itself. LiveTemplate could not, until v0.19.0, and the reason is worth
-understanding because it explains what changed. The full source is
-[`examples/file-tree/`](https://github.com/livetemplate/docs/tree/main/examples/file-tree).
+Render a directory tree of any depth with a template that invokes itself. The full source is [`examples/file-tree/`](https://github.com/livetemplate/docs/tree/main/examples/file-tree).
 
 ## Try it
 
 ```embed-lvt path="/apps/file-tree/" upstream="http://localhost:9091" height="520px"
 ```
 
-Expand a folder or star a file. Every control above is a plain
-`<button name="...">` inside a form — no custom attributes, no hand-written
-JavaScript.
+Expand a folder or star a file. Each control is a plain `<button name="...">` inside a form, with no hand-written JavaScript.
 
 ## The template
 
-The whole recipe is one self-referential block. `node` renders an entry, and
-for a directory it loops over the children invoking `node` again:
-
-```html
-{{define "node"}}
-<li data-key="{{.Path}}">
-    {{if .IsDir}}
-        <form method="POST" style="display:inline">
-            <button name="toggle" value="{{.Path}}">{{if .Expanded}}▾{{else}}▸{{end}} {{.Name}}/</button>
-        </form>
-        {{if .Expanded}}
-            <ul>
-                {{range .Children}}{{template "node" .}}{{end}}
-            </ul>
-        {{end}}
-    {{else}}
-        <span class="file">
-            <form method="POST" style="display:inline">
-                <button name="star" value="{{.Path}}">{{if .Starred}}★{{else}}☆{{end}}</button>
-            </form>
-            {{.Name}}
-        </span>
-    {{end}}
-</li>
-{{end}}
+```html include="/examples/file-tree/file-tree.tmpl" lines="30-50"
 ```
 
-## Why this used to fail
+`node` renders one entry. For a directory, it loops over the children and invokes `node` again, to whatever depth the data goes.
 
-LiveTemplate normally **inlines** `{{template}}` calls when it parses: it
-splices the invoked body into the caller, producing one flat template it can
-analyze for statics and dynamics. A self-referential call has no fixed point
-to inline toward — expanding `node` yields another `node` to expand, forever.
-So the parser rejected recursion.
+Each `<li>` takes its `data-key` from the full path, not the name. Two `README.md` files in different folders are different nodes, and a key on the name would let the diff move the wrong row.
 
-From v0.19.0, the parser first finds templates reachable from themselves and
-leaves *those* calls un-inlined, evaluating them at build time instead. The
-recursive region becomes nested tree nodes rather than flattened markup, which
-is what keeps it inside the reactive tree instead of degrading to opaque HTML.
+<details class="more">
+<summary>Why recursion failed before v0.19.0</summary>
 
-## Why the update stays small
+LiveTemplate inlines `{{template}}` calls when it parses: it splices the invoked body into the caller and gets one flat template to split into statics and dynamics. A call to itself never stops expanding, so the parser rejected recursion.
 
-Because the recursion produces real nested structure, a change deep in the
-tree diffs against that structure. Starring `query.go` four levels down sends
-an update addressed to that one node — not a re-render of `/internal`, and not
-a re-send of the branch containing it. The sibling `migrate.go` isn't just
-visually unchanged; its DOM node is never replaced.
+From v0.19.0, the parser finds templates that reach themselves and leaves those calls un-inlined. It evaluates them at build time as nested tree nodes, which keeps the recursive part inside the reactive tree instead of falling back to plain HTML.
 
-That property is what makes deep trees practical. Before per-leaf diffing, a
-change anywhere under a branch meant re-sending the branch, which on a
-five-level tree is roughly a hundred times more bytes than the change itself.
+</details>
 
-## Keys matter here
+<details class="more">
+<summary>How a change deep in the tree stays small</summary>
 
-Each `<li>` carries `data-key="{{.Path}}"`, and path — not name — is the right
-choice. Sibling names repeat across directories: two `README.md` files in
-different folders are different nodes. Keying on name would let the diff
-engine confuse them and move the wrong row; a full path cannot collide.
+The recursion produces nested structure, so a change diffs against it. Starring `query.go`, four levels down, sends an update addressed to that one node. The sibling `migrate.go` keeps its DOM node, and the end-to-end test checks that.
 
-## There is a depth cap
+Before per-leaf diffing, a change under a branch re-sent the whole branch. On a five-level tree that was about 100 times the bytes of the change.
 
-Recursion runs until the data stops nesting, so data that refers to itself
-would recurse forever. LiveTemplate caps invocation depth at **128** by
-default, surfacing an error rather than overflowing the stack. Raise it with
-`WithMaxTemplateDepth(n)` or `LVT_MAX_TEMPLATE_DEPTH` only when your data is
-legitimately deeper — see the
-[template support matrix](/reference/template-support-matrix#recursion-depth)
-for the full behavior, including why a too-low cap can go unnoticed on first
-render.
+</details>
+
+<details class="more">
+<summary>The depth limit</summary>
+
+Data that refers to itself would recurse forever, so invocation depth stops at 128 by default with an error instead of a stack overflow. Raise it with `WithMaxTemplateDepth(n)`, or `LVT_MAX_TEMPLATE_DEPTH` through `LoadEnvConfig`, only when the data is that deep. The [template support matrix](/reference/template-support-matrix#recursion-depth) covers the rest, including why a cap set too low can go unnoticed on first render.
+
+</details>
+
+## Next steps
+
+- [Sortable List](/recipes/ui-patterns/lists/sortable) — keyed rows that the user reorders.

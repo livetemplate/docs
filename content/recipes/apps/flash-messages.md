@@ -7,88 +7,51 @@ source_path: "content/recipes/apps/flash-messages.md"
 
 # Flash Messages
 
-This app recipe demonstrates flash messages in LiveTemplate - page-level notifications that show once and clear after each action.
+Show page-level notices next to field errors, in an app that adds and removes items.
 
-## Running
+## Setting a flash
+
+```go include="/examples/flash-messages/main.go" lines="27-52"
+```
+
+`ctx.SetFlash(key, message)` sets a notice under any string key. An empty name returns a `FieldError` instead.
+
+## Showing a flash
+
+```html include="/examples/flash-messages/flash.tmpl" lines="22-33"
+```
+
+`.lvt.HasFlash` checks a key and `.lvt.Flash` reads it. `.lvt.FlashTag` does both in one call.
+
+## Flash or field error
+
+| | Flash | Field error |
+|---|---|---|
+| Sets `Success: false` | No | Yes |
+| Template | `.lvt.Flash "key"` | `.lvt.Error "field"` |
+| Lasts | Until `ClearFlash` or `FlashExpiry` over WebSocket; one request over HTTP | Until the next action |
+
+Flash belongs to one connection, so another tab doesn't see it.
+
+<details class="more">
+<summary>Clearing a flash</summary>
+
+On a WebSocket connection a flash stays across renders. Call `ctx.ClearFlash("success")` in a later action, `ctx.ClearAllFlash()` to drop every key, or set an expiry with `ctx.SetFlash("success", "Saved!", livetemplate.FlashExpiry(5*time.Second))`. Over HTTP each request starts empty, so a flash shows once. A flash set in an action that also calls `ctx.Redirect()` doesn't survive the redirect.
+
+</details>
+
+## Next steps
+
+- [Error handling reference](/reference/error-handling) — field errors and `FieldError`.
+- [Flash helpers](/reference/error-handling#flash-helpers) — every `.lvt` flash helper, including `HasAnyFlash` and `AllFlash`.
+
+## Appendix
+
+### Running the example
 
 ```bash
 cd examples/flash-messages
 go run .
 ```
 
-Then open http://localhost:8080
-
-## The types
-
-| Type | Use Case | Style |
-|------|----------|-------|
-| `success` | Operation completed | Green |
-| `error` | Something went wrong | Red |
-| `warning` | Caution/duplicate | Yellow |
-| `info` | Informational | Blue |
-
-## Setting one (controller)
-
-```go
-func (c *Controller) MyAction(state State, ctx *livetemplate.Context) (State, error) {
-    // Success notification
-    ctx.SetFlash("success", "Item added successfully!")
-
-    // Error notification
-    ctx.SetFlash("error", "Failed to save changes")
-
-    // Warning notification
-    ctx.SetFlash("warning", "Item already exists")
-
-    // Info notification
-    ctx.SetFlash("info", "Processing complete")
-
-    return state, nil
-}
-```
-
-## Reading one (template)
-
-```html
-<!-- Check if any flash exists -->
-{{if .lvt.HasAnyFlash}}
-<div id="flash-messages">
-
-    <!-- Check specific flash type -->
-    {{if .lvt.HasFlash "success"}}
-    <div class="alert alert-success">{{.lvt.Flash "success"}}</div>
-    {{end}}
-
-    {{if .lvt.HasFlash "error"}}
-    <div class="alert alert-error">{{.lvt.Flash "error"}}</div>
-    {{end}}
-
-</div>
-{{end}}
-```
-
-## Flash vs field errors
-
-| Aspect | Flash Messages | Field Errors |
-|--------|----------------|--------------|
-| **Purpose** | Page-level notifications | Form field validation |
-| **Affects Success** | No | Yes |
-| **Template Access** | `.lvt.Flash "key"` | `.lvt.Error "field"` |
-| **Lifecycle** | Cleared after render | Cleared on next action |
-| **Example** | "Changes saved!" | "Email is required" |
-
-## How they behave
-
-1. **Shown once**: LiveTemplate clears the flash after each action response
-2. **Per-Connection**: Not shared across browser tabs
-3. **No Persistence**: Don't survive page refresh or WebSocket reconnects
-4. **Don't Block Success**: Unlike field errors, flash messages don't set `Success: false`
-
-## Template helpers
-
-| Helper | Description |
-|--------|-------------|
-| `.lvt.Flash "key"` | Get flash message for key |
-| `.lvt.HasFlash "key"` | Check if flash exists for key |
-| `.lvt.HasAnyFlash` | Check if any flash messages exist |
-| `.lvt.AllFlash` | Get all flash messages as map |
+Open <http://localhost:8080>.

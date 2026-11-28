@@ -1,51 +1,53 @@
 ---
-title: "WebSocket Disabled"
+title: "HTTP Only"
 description: "A runnable app showing LiveTemplate's HTTP fetch transport when WebSocket upgrades are disabled."
 source_repo: "https://github.com/livetemplate/docs"
 source_path: "content/recipes/apps/ws-disabled.md"
 ---
 
-# WebSocket Disabled
+# HTTP Only
 
-This app recipe demonstrates LiveTemplate's `WithWebSocketDisabled()` mode. The client library is still included and handles all interactions — but uses HTTP fetch instead of WebSocket to send actions and receive tree-based DOM updates.
+Run the todo app with the WebSocket turned off. The client still updates the page in place, one HTTP request per action.
 
-## When to use this mode
-
-- **Constrained environments**: Firewalls, proxies, or platforms that block WebSocket connections
-- **Simpler deployment**: No need for WebSocket-aware load balancers or reverse proxies
-- **API backends**: Serve tree-based JSON updates to htmx, Alpine.js, or custom JS clients
-
-## How it works
-
-### The client library is still there
-
-The page still loads the client library, and it behaves the same as in WebSocket mode:
-- Standard HTML forms with `<button name="action">` and `<form name="action">` work identically
-- The client patches the DOM by tree diffing — no page reloads
-- The only difference is transport: HTTP fetch instead of WebSocket
-
-### Detection
-
-The client detects WebSocket availability by checking the `X-LiveTemplate-WebSocket` response header:
-- `enabled` — client connects via WebSocket (default)
-- `disabled` — client falls back to HTTP fetch
-
-### Progressive enhancement
-
-Forms use `method="POST"` with button `name` routing, so the app still works without JavaScript via the POST-Redirect-GET pattern.
-
-## Running
-
-```bash
-# Development mode (serves client library locally)
-LVT_DEV_MODE=true go run .
+```embed-lvt path="/apps/progressive-enhancement/no-ws/" upstream="http://localhost:9091" height="420px"
 ```
 
-Visit http://localhost:8080.
+```go
+livetemplate.WithWebSocketDisabled()
+```
 
-## Files
+That option is the only difference from the [Progressive Enhancement](/recipes/apps/progressive-enhancement) app. The forms and the controller are the same.
 
-- `main.go` — Controller, state, and action handlers
-- `ws-disabled.tmpl` — Template with standard HTML forms and client library
-- `ws_disabled_test.go` — Browser and HTTP e2e tests
-- `README.md` — This documentation
+Use it behind a proxy, a firewall or a host that blocks WebSocket upgrades. It also spares you a WebSocket-aware load balancer.
+
+<details class="more">
+<summary>How the client picks HTTP</summary>
+
+Every response from the handler carries `X-LiveTemplate-WebSocket: disabled`. On load, the client sends a `HEAD` request and reads that header. On `disabled`, it fetches the initial state and sends each action with `fetch()`. A missing header or a failed probe means it tries the WebSocket. An upgrade request gets a `400`.
+
+</details>
+
+Because a request ends with its response, nothing reaches the page between actions, so sync across tabs and users doesn't work.
+
+## Next steps
+
+- [Transports & Progressive Enhancement](/recipes/progressive-enhancement/) — all three modes side by side, and what each can't do.
+- [Pubsub](/recipes/pubsub) — the sync this mode gives up.
+
+## Appendix
+
+### Running it
+
+From the repository root:
+
+```bash
+go run ./examples/progressive-enhancement/cmd --dev
+```
+
+Open http://localhost:8080/no-ws/. The WebSocket version is at `/`.
+
+### Files
+
+- `examples/progressive-enhancement/cmd/main.go` — mounts the handler at `/` and `/no-ws/`
+- `examples/progressive-enhancement/handler.go` — builds the handler from the options it's given
+- `examples/progressive-enhancement/progressive_enhancement_test.go` — browser and HTTP e2e tests

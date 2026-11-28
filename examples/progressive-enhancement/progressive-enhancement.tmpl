@@ -19,14 +19,14 @@
                 </hgroup>
             </header>
 
-            <!-- region:noscript-banner -->
+            {{/* >>> region:noscript-banner */}}
             <noscript>
                 <mark>
                     <strong>No JavaScript Mode:</strong> Using traditional HTTP form submissions with page reloads.
                     Each action reloads the page to show updates.
                 </mark>
             </noscript>
-            <!-- endregion:noscript-banner -->
+            {{/* <<< region:noscript-banner */}}
 
             {{if .lvt.HasFlash "success"}}
             <ins style="display:block;text-decoration:none">{{.lvt.Flash "success"}}</ins>
@@ -35,7 +35,7 @@
             <del style="display:block;text-decoration:none">{{.lvt.Flash "error"}}</del>
             {{end}}
 
-            <!-- region:add-form -->
+            {{/* >>> region:add-form */}}
             <form method="POST" name="add">
                 <fieldset role="group">
                     <input
@@ -50,7 +50,7 @@
                 </fieldset>
                 {{.lvt.ErrorTag "title"}}
             </form>
-            <!-- endregion:add-form -->
+            {{/* <<< region:add-form */}}
         </article>
 
         <article>
@@ -62,14 +62,14 @@
                 {{range .Items}}
                 <tr>
                     <td>
-                        <!-- region:toggle-form -->
+                        {{/* >>> region:toggle-form */}}
                         <form method="POST" name="toggle" class="inline">
                             <input type="hidden" name="id" value="{{.ID}}">
                             <button type="submit" name="toggle" class="compact secondary outline" aria-label="{{if .Completed}}Mark incomplete{{else}}Mark complete{{end}}">
                                 {{if .Completed}}&#10003;{{else}}&#9675;{{end}}
                             </button>
                         </form>
-                        <!-- endregion:toggle-form -->
+                        {{/* <<< region:toggle-form */}}
                     </td>
                     <td>
                         {{if .Completed}}<s>{{.Title}}</s>{{else}}{{.Title}}{{end}}

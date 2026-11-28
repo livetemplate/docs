@@ -5,243 +5,109 @@ source_repo: "https://github.com/livetemplate/docs"
 source_path: "content/recipes/apps/chat.md"
 ---
 
-# Building a real-time chat app
+# Chat
 
-A tutorial for building a real-time chat room on LiveTemplate's simple kit: multi-tab sync, session management and reactive UI updates, in two files.
+Build a chat room in two files, `main.go` and `chat.tmpl`, where a message sent in one tab shows up in the browser's other tabs.
 
-## What you'll build
+## How a message reaches the other tabs
 
-- Real-time messaging, synced across a browser's tabs
-- User login and presence tracking
-- Updates that reach the other tabs without a reload
-- Browser session isolation (each browser has its own chat room)
-- Message history and timestamps
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    a["You send a message in tab 1"] e1@--> b["Send appends it to the shared list"]
+    b e2@--> c["Tab 1 shows the message"]
+    b e3@--> d["Publish NewMessage to SelfTopic"]
+    d e4@--> e["NewMessage runs in tab 2"]
+    e e5@--> f["Tab 2 shows the message"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class a you
+    class c,f seen
+```
 
-Two files: `main.go` and `chat.tmpl`. Every snippet here comes straight out of
-`examples/chat/main.go`, so it cannot drift from the app you are running.
+Tabs in one browser share a session cookie, so they share `SelfTopic()`. Another browser gets its own cookie and its own room.
 
-## Quick start
+## The controller and the state
+
+```go include="/examples/chat/main.go" lines="16-37"
+```
+
+The controller is a single value shared by every tab. It holds what they must agree on, the messages and who is online, behind a mutex. The state is per connection, so `CurrentUser` can differ between two tabs.
+
+<details class="more">
+<summary>What goes where</summary>
+
+Put dependencies and shared data on the controller, and serializable UI data in the state. Each connection gets its own copy of the state, so a mutex on the state struct guards nothing.
+
+</details>
+
+## Subscribe, send, publish
+
+```go include="/examples/chat/main.go" lines="41-51"
+```
+
+```go include="/examples/chat/main.go" lines="101-135"
+```
+
+`Mount` subscribes the connection to its own topic. `Send` appends to the shared list and publishes. `Publish` sends no state: it runs `NewMessage` on every other subscribed connection, and each one reloads its view from the controller.
+
+```go include="/examples/chat/main.go" lines="55-63"
+```
+
+`OnConnect` runs on every WebSocket connection, so a second tab starts logged out instead of taking the first tab's user.
+
+## Wire it up
+
+```go include="/examples/chat/main.go" lines="179-198"
+```
+
+Method names are action names, so `<form name="send">` reaches `Send` with nothing to register.
+
+## The template
+
+```html include="/examples/chat/chat.tmpl" lines="26-54"
+```
+
+The join form shows until the tab has a user. `lvt-fx:scroll="bottom-sticky"` keeps the message list scrolled to the newest message.
+
+## Next steps
+
+- [Counter](/recipes/apps/counter) — the same subscribe-and-publish pair with one number.
+- [Todos](/recipes/todos/) — create, edit and delete rows.
+- [Seat Picker](/recipes/apps/seat-picker) — sync across users on a shared topic.
+- [Pubsub](/recipes/pubsub) — topics and the ACL.
+- [Server push](/recipes/server-push) — updates the server starts on its own.
+- [PubSub reference](/reference/pubsub) and [Server API reference](/reference/api).
+- [LiveTemplate API](https://pkg.go.dev/github.com/livetemplate/livetemplate) and [Go template syntax](https://pkg.go.dev/html/template).
+
+## Appendix
+
+### Run it
 
 ```bash
 cd examples/chat
 GOWORK=off go run main.go
 ```
 
-Then open <http://localhost:8090> in **two or more browser tabs**:
-- A message sent in one tab shows up in the others
-- Each browser gets its own isolated chat session
+Open <http://localhost:8090> in two or more tabs and join in each. A message sent in one tab shows up in the others.
 
-## Building it from scratch
-
-### Step 1: create a new app
-
-Start by creating a new LiveTemplate application with the `simple` kit:
+To start from scratch with the `simple` kit, which generates `main.go`, `chat.tmpl`, `go.mod` and `README.md`:
 
 ```bash
 lvt new chat --kit simple
 cd chat
 ```
 
-The `simple` kit generates a minimal structure:
-
-- `main.go` - Application logic (single file)
-- `chat.tmpl` - HTML template (single file)
-- `go.mod` - Go module configuration
-- `README.md` - Documentation
-
-No `cmd/`, no `internal/`, no database. A larger app will grow some of those; a
-chat room this size doesn't need them.
-
-### Step 2: define the controller and the state
-
-Two types, and the split between them is the thing to get right.
-
-The **controller** is a singleton. It holds what every tab must agree on — the
-message list, who is online — behind a mutex.
-
-The **state** is per connection. Each tab gets its own copy, which is why
-`CurrentUser` can differ between two tabs of the same browser.
-
-```go include="/examples/chat/main.go" lines="16-37"
-```
-
-Put dependencies on the controller and serializable UI data in the state. Put a
-mutex on the state struct and each connection gets its own copy, guarding
-nothing.
-
-### Step 3: subscribe, then publish
-
-`Mount` runs once per session group. It opts this connection into its own topic
-and seeds the state from the controller:
-
-```go include="/examples/chat/main.go" lines="41-51"
-```
-
-`Send` appends to the shared list, then tells the peers:
-
-```go include="/examples/chat/main.go" lines="101-125"
-```
-
-`Publish` does not push state. It runs a named action — here `NewMessage` — on
-every other subscribed connection, and that action rebuilds its own tab's view:
-
-```go include="/examples/chat/main.go" lines="129-135"
-```
-
-You need both. Without the `Subscribe` in `Mount` the publish reaches nobody;
-without the `Publish` no peer ever runs. Neither happens on its own.
-
-`OnConnect` fires per WebSocket rather than per session group, which is how a
-second tab starts logged out instead of inheriting the first tab's user:
-
-```go include="/examples/chat/main.go" lines="55-63"
-```
-
-### Step 4: wire it up
-
-```go include="/examples/chat/main.go" lines="179-198"
-```
-
-`Handle` takes the controller and the initial state. Method names are the action
-names, so `<button name="send">` reaches `Send` with nothing to register.
-
-### Step 5: create the UI
-
-Replace `chat.tmpl` with the chat interface. Key template concepts:
-
-**Conditional Rendering:**
-
-```html
-{{if not .CurrentUser}}
-    <!-- Show login form -->
-{{else}}
-    <!-- Show chat interface -->
-{{end}}
-```
-
-**Message Loop:**
-
-```html
-{{range .Messages}}
-<div class="message {{if eq .Username $.CurrentUser}}mine{{end}}">
-    <div class="message-header">
-        <span class="message-username">{{.Username}}</span>
-        <span class="message-time">{{.Timestamp}}</span>
-    </div>
-    <div class="message-text">{{.Text}}</div>
-</div>
-{{end}}
-```
-
-**Form Actions:**
-
-```html
-<form method="POST" name="join">
-    <input type="text" name="username" required autofocus>
-    <button type="submit">Join Chat</button>
-</form>
-
-<form method="POST" name="send">
-    <input type="text" name="message" autocomplete="off">
-    <button type="submit">Send</button>
-</form>
-```
-
-**Auto-scroll Script:**
-
-```html
-<script>
-    {{if .CurrentUser}}
-    function scrollToBottom() {
-        const messages = document.getElementById('messages');
-        if (messages) {
-            messages.scrollTop = messages.scrollHeight;
-        }
-    }
-
-    scrollToBottom();
-
-    if (window.LiveTemplate) {
-        const originalUpdate = window.LiveTemplate.prototype.updateDOM;
-        window.LiveTemplate.prototype.updateDOM = function(...args) {
-            originalUpdate.apply(this, args);
-            setTimeout(scrollToBottom, 50);
-        };
-    }
-    {{end}}
-</script>
-```
-
-### Step 6: run and test
-
-```bash
-go run main.go
-```
-
-Open <http://localhost:8090> in multiple browser tabs:
-
-**Test 1 - Same browser, multiple tabs:**
-
-- Open 2+ tabs in Chrome
-- Login with any username in tab 1
-- Send a message in tab 1
-- It shows up in tab 2
-- Send from tab 2 and it shows up in tab 1
-
-**Test 2 - Different browsers (isolated sessions):**
-
-- Open Chrome and Firefox
-- Each browser gets its own chat room
-- Messages in Chrome don't appear in Firefox
-- Each browser maintains separate state
-
-## How it works
-
-### How tabs stay in sync
-
-```text
-Chrome Tab 1       Server (Go)        Chrome Tab 2
-    |                   |                     |
-    |---- join -------->|                     |
-    |          [groupID: session-abc]         |
-    |                   |<------ join --------|
-    |          [Same groupID: session-abc]    |
-    |                   |                     |
-    |--- send msg ----->|                     |
-    |    [Send appends, then Publish's        |
-    |     NewMessage runs on tab 2]           |
-    |<---- update ------|------- update ----->|
-    |                   |                     |
-```
-
-What happens, in order:
-
-1. Each browser gets a session group ID in a cookie. Tabs in the same browser
-   share it.
-2. `Mount` subscribes the connection to `ctx.SelfTopic()` — the topic scoped to
-   that session group.
-3. `Send` calls `ctx.Publish(ctx.SelfTopic(), "NewMessage", nil)`, which
-   runs `NewMessage` on the other subscribed tabs.
-4. Each tab re-renders, and the server sends only the parts that changed.
-
-Both halves are explicit. `main.go` has one `Subscribe` and three `Publish`
-calls, and they are the entire sync mechanism — nothing fans out on its own.
-
-### What you don't write
-
-You don't manage the WebSocket, and there are no API endpoints to define. The
-server re-renders the template and sends the diff, so there's no client-side copy
-of the message list to keep in step.
-
-What you do write is on this page: two structs, the action methods, and the
-`Subscribe`/`Publish` pair above.
-
-## Things to add
+For an app that needs a database, use `lvt new myapp --kit multi`.
 
 ### Add persistence
 
-Messages live on the controller and die with the process. Give the controller a
-store and read it in `Mount`:
+Messages live on the controller and are gone when the process restarts. Give the controller a store and read it in `Mount`:
 
 ```go
 type ChatController struct {
@@ -254,7 +120,7 @@ func (c *ChatController) Mount(state ChatState, ctx *livetemplate.Context) (Chat
     if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
         return state, err
     }
-    msgs, err := c.store.Recent(ctx.Request().Context(), 50)
+    msgs, err := c.store.Recent(ctx, 50) // *livetemplate.Context is a context.Context
     if err != nil {
         return state, err
     }
@@ -263,77 +129,24 @@ func (c *ChatController) Mount(state ChatState, ctx *livetemplate.Context) (Chat
 }
 ```
 
-The store belongs on the controller, not the state — every connection clones the
-state and round-trips it through JSON.
-
-### Add typing indicators
-
-A new action method and a publish, the same shape as `Send`:
-
-```go
-func (c *ChatController) Typing(state ChatState, ctx *livetemplate.Context) (ChatState, error) {
-    c.mu.Lock()
-    c.typing[state.CurrentUser] = time.Now()
-    c.mu.Unlock()
-    return state, ctx.Publish(ctx.SelfTopic(), "TypingChanged", nil)
-}
-
-func (c *ChatController) TypingChanged(state ChatState, ctx *livetemplate.Context) (ChatState, error) {
-    c.mu.RLock()
-    defer c.mu.RUnlock()
-    state.TypingUsers = c.activeTypers()
-    return state, nil
-}
-```
-
-### Add message reactions
-
-The button carries the id and the emoji; the server reads them off the form:
-
-```go
-// <button name="react" value="{{.ID}}"> with a hidden emoji input
-func (c *ChatController) React(state ChatState, ctx *livetemplate.Context) (ChatState, error) {
-    id, emoji := ctx.GetInt("value"), ctx.GetString("emoji")
-    c.mu.Lock()
-    c.reactions[id][emoji]++
-    c.mu.Unlock()
-    return state, ctx.Publish(ctx.SelfTopic(), "NewMessage", nil)
-}
-```
+The store belongs on the controller. Every connection copies the state and round-trips it through JSON.
 
 ### Add chat rooms
 
-A room is a topic. Subscribe to the room instead of `SelfTopic()` and every
-member of that room receives the publish — including other people, which
-`SelfTopic()` deliberately will not do:
+A room is a topic. Subscribe to the room instead of `SelfTopic()`, and every member of the room gets the publish, other people included:
 
 ```go
 func (c *ChatController) JoinRoom(state ChatState, ctx *livetemplate.Context) (ChatState, error) {
     state.CurrentRoom = ctx.GetString("room")
-    return state, ctx.Subscribe("room:" + state.CurrentRoom)
+    return state, ctx.Subscribe("room/" + state.CurrentRoom)
 }
 ```
 
-Developer topics are deny-all until named, so a room app also needs
-`WithTopicACL` in `main`. See [Pubsub](/recipes/pubsub).
+A subscription made in an action lasts only for that connection. After a reconnect only `Mount` runs again, so keep the room in persisted state and subscribe to it in `Mount`. A topic you name stays denied until `WithTopicACL` in `main` admits it; the [topic grammar](/reference/pubsub#topic-grammar) lists the allowed names.
 
-## Before production
+### Before production
 
-### 1. Load the client library from the CDN
-
-In `chat.tmpl` — the framework function renders the pinned CDN URL for the
-client this server release is wire-compatible with, so the two stay in
-lockstep:
-
-```html
-<link rel="stylesheet" href="{{lvtClientStyleURL}}">
-<script defer src="{{lvtClientScriptURL}}"></script>
-```
-
-### 2. Add rate limiting
-
-Keep the clock on the controller, keyed by session group — a per-connection
-field is trivially reset by opening a new tab:
+**Rate-limit sends.** Keep the clock on the controller, keyed by session group. A field on the state resets whenever someone opens a new tab:
 
 ```go
 func (c *ChatController) Send(state ChatState, ctx *livetemplate.Context) (ChatState, error) {
@@ -349,17 +162,15 @@ func (c *ChatController) Send(state ChatState, ctx *livetemplate.Context) (ChatS
 }
 ```
 
-### 3. Add message limits
+**Cap the message list.** In `Send`, under the lock:
 
 ```go
-if len(s.Messages) > 100 {
-    s.Messages = s.Messages[len(s.Messages)-100:]  // Keep last 100
+if len(c.messages) > 100 {
+    c.messages = c.messages[len(c.messages)-100:]  // Keep last 100
 }
 ```
 
-### 4. Add authentication
-
-For production, use real auth instead of just username:
+**Add sign-in.** Replace the typed username with real credentials:
 
 ```go
 auth := livetemplate.NewBasicAuthenticator(func(username, password string) (bool, error) {
@@ -372,9 +183,7 @@ tmpl := livetemplate.New("chat",
 )
 ```
 
-### 5. Create a global chat room (cross-browser)
-
-By default, each browser has its own isolated chat. To make all users share the same chat room:
+**Share one room across browsers.** The default authenticator gives each browser its own session group, and so its own room. To put everyone in one room, return the same group for every request:
 
 ```go
 // Custom authenticator that puts everyone in same session group
@@ -394,42 +203,3 @@ tmpl := livetemplate.New("chat",
     livetemplate.WithAuthenticator(&GlobalChatAuthenticator{}),
 )
 ```
-
-Now Chrome, Firefox and Safari share one room instead of getting one each.
-
-## What this recipe showed
-
-Two files: `main.go` and `chat.tmpl`. Messages are Go structs, so there's no JSON
-marshaling between the server and the template. Tabs stay in step through the
-`Subscribe`/`Publish` pair, and the server sends only the parts of the page that
-changed.
-
-What it doesn't show is persistence. Messages live in a slice on the controller
-and are gone when the process restarts — see [Add Persistence](#add-persistence).
-
-## Compared with the counter example
-
-The counter is the smaller version of the same shape:
-
-| Counter | Chat |
-|---|---|
-| `AppState{Counter int}` | `ChatState{Messages []Message}` |
-| `increment/decrement` actions | `join/send` actions |
-| Single user | Multi-user with broadcasting |
-| Simple int update | List of messages |
-
-Same shape, different data.
-
-## Next
-
-- Try the `counter` example for a simpler starting point
-- Try the `todos` example for CRUD operations
-- Use `lvt new myapp --kit multi` for apps needing databases
-
-## Related
-
-- [Server API reference](/reference/api)
-- [PubSub reference](/reference/pubsub) — the fan-out this app is built on
-- [Server push](/recipes/server-push)
-- [Template Syntax](https://pkg.go.dev/html/template)
-- [LiveTemplate API](https://pkg.go.dev/github.com/livetemplate/livetemplate)

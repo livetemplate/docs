@@ -9,8 +9,8 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, merged).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2 and 3 done on
-`docs-phase-2`, awaiting review. Next: Phase 4.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2, 3 and 4 done on
+`docs-phase-2`, awaiting review. Next: Phase 5.
 
 ## Decisions
 
@@ -148,6 +148,9 @@ Assumptions, open questions and risks, in one place.
 | The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | resolved 2026-11-28: tinkerdown#399 shipped in v0.11.2, docs#167 pins it, and this branch is rebased onto it |
 | A node id named `click` breaks a diagram: `class click you` is a parse error, because `click` is a Mermaid keyword. | assumption | low | verified 2026-11-28; ids use `press` |
 | Copy drifts back to claims in later phases as context fades. | risk | medium | mitigated by each phase's prereview round and the heading grep |
+| `lines="N-M"` includes into large example files (chat `main.go` ×6, seat-picker ×3, upload-modes, avatar-upload) drift silently when the source changes; two Phase 3 ranges already had. Move them to `>>> region:` markers, as progressive-enhancement now does. | risk | medium | open, after M1 |
+| `examples/chat/README.md` still ships the invented auto-scroll script and the old rooms design; `examples/flash-messages/README.md` lists colours the template doesn't use. | question | low | open, after M1 |
+| The avatar-upload template's `<progress>` never animates on its submit path, and the page explains why. Drop it or wire it up. | question | low | open, after M1 |
 | `TestLargeTable_DeleteLatency_10k` (`examples/patterns`) fails: Chrome times out loading the 10k-row page before the latency check. Fix it on the rewrite branch as a Phase 0 task, or as its own issue and PR? | question | high | open. Fails on `main` at `85b51bf` (run 2026-11-28) and on #165's branch, so the rewrite didn't cause it |
 
 ## Acceptance criteria
@@ -299,7 +302,16 @@ destinations), chat.
 Implementation: the four apps rows in § H1 changes, the claim headings (seat-picker,
 file-tree, upload-modes), cut the README leftovers in apps/index.md.
 Acceptance: as above.
-Learn: —
+Learn: the app pages had drifted furthest from their code. Counter described a
+different app, with a Reset action, an env table and a `/live` route. Chat had
+an invented auto-scroll script, `ctx.Request()` and `room:` topics the library
+rejects. Flash-messages said a flash clears after each action, and `ws-disabled`
+named an `examples/ws-disabled/` that doesn't exist. Hand-copied snippets became
+`include=` blocks. A balance check over all 49 line-range includes found two
+Phase 3 ranges in `counter/index.md` that cut functions in half. `highlight=`
+numbers are file-absolute. Chat syncs one user's tabs, not users, so its
+diagram and the apps index say tabs. A diagram fanning out to four nodes
+renders 376×197 at 390px wide, and the labels stay legible at three words.
 
 ### Phase 5: ui-patterns and single pages (37 pages)
 

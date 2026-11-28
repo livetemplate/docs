@@ -1,6 +1,6 @@
 # Flash Messages Example
 
-This example demonstrates flash messages in LiveTemplate - page-level notifications that show once and clear after each action.
+This example demonstrates flash messages in LiveTemplate - page-level notifications set from an action.
 
 ## Running
 
@@ -67,12 +67,12 @@ func (c *Controller) MyAction(state State, ctx *livetemplate.Context) (State, er
 | **Purpose** | Page-level notifications | Form field validation |
 | **Affects Success** | No | Yes |
 | **Template Access** | `.lvt.Flash "key"` | `.lvt.Error "field"` |
-| **Lifecycle** | Cleared after render | Cleared on next action |
+| **Lifecycle** | Until cleared or expired (WebSocket), one request (HTTP) | Cleared on next action |
 | **Example** | "Changes saved!" | "Email is required" |
 
 ## Key Behaviors
 
-1. **Show Once**: Flash messages are cleared after each action response
+1. **Lifetime**: Over WebSocket a flash stays until `ClearFlash`, `ClearAllFlash` or a `FlashExpiry`; over HTTP it shows for one request
 2. **Per-Connection**: Not shared across browser tabs
 3. **No Persistence**: Don't survive page refresh or WebSocket reconnects
 4. **Don't Block Success**: Unlike field errors, flash messages don't set `Success: false`
