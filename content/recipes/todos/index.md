@@ -1,100 +1,129 @@
 ---
-title: "Todos: a real LiveTemplate app"
-description: "Past the +1: how a recipe with auth, persistent data, and reusable components actually fits together. BasicAuthenticator scopes data per user, sqlc-generated queries handle storage, and lvt/components supply the modal + toast that make it feel finished."
+title: "Todos"
+description: "A todo list for several users: BasicAuthenticator gives each user their own list, sqlc queries store it in SQLite, and the lvt/components modal and toast confirm deletes and report saves."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/recipes/todos/index.md
 ---
 
-# Todos: a real LiveTemplate app
+# Todos
 
-The counter recipe ends at "click +1, see number." That's enough to prove the framework runs. It's not enough to know what a real LiveTemplate app *looks like* — what auth wires up, where state lives, how reusable components compose with the framework's render lifecycle.
+Build a todo list where each user signs in and sees only their own todos. It adds sign-in, a database and two reusable components to what the counter has.
 
-This recipe is the smallest app that touches all of those: a multi-user todo list with BasicAuth scoping, SQLite persistence, and the `lvt/components` modal + toast for the finishing touches.
-
-The live demo can't embed inline — it's gated by HTTP BasicAuth, which is part of the teaching point. Open it in a new tab and the browser will prompt for credentials:
+## Try it
 
 <a href="/apps/todos/" target="_blank" rel="noopener"><strong>→ Launch the live demo</strong> &middot; <code>alice / password</code> or <code>bob / password</code></a>
 
-Add a few todos, then open the same link in an incognito window and log in as the other user — your two browsers see two separate lists, even though they're talking to the same Go process. That separation is the recipe's central teaching point.
+Add a few todos as alice. Then open the link in a private window and sign in as bob: his list is empty, though both browsers talk to the same Go process.
 
-## Anatomy of the wiring
+<details class="more">
+<summary>Why the demo opens in a new tab</summary>
 
-The handler ties together five things: BasicAuth, the in-memory database, the controller, the components, and the template. The whole orchestration is one function:
+HTTP BasicAuth guards the demo, and the browser asks for the password on a page of its own. An inline embed can't show that prompt.
+
+</details>
+
+## The handler
 
 ```go include="/examples/todos/handler.go" lines="87-138"
 ```
 
-Three of those `livetemplate.With*` options carry teaching weight. Origins (`opts...`) are deployment plumbing.
+Three options set up the app: `WithParseFiles` for the template, `WithAuthenticator` for sign-in, and `WithComponentTemplates` for the modal and toast. The `opts...` from the caller carry origin settings.
 
-## How `BasicAuthenticator` scopes data per user
+## One list per user
 
-Every action handler in the controller filters database queries by `ctx.UserID()`. That `UserID` comes from the authenticator: `BasicAuthenticator` returns the username that authenticated the request as both the user identity *and* the session group ID. The framework guarantees:
-
-- **Same user, multiple tabs** → same group → an opt-in `ctx.Subscribe(ctx.SelfTopic())` in Mount plus `ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)` from each mutating action keeps tabs in sync within one logged-in user
-- **Different users on the same machine** → different groups → no leakage
-- **Same user across devices** → still the same group (the username is the group), so a logged-in alice on phone + laptop sees the same list
-
-The query layer enforces this at the SQL boundary too — every query takes a `user_id` parameter:
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    alice["alice signs in"] e1@--> ga["Group: alice"]
+    bob["bob signs in"] e2@--> gb["Group: bob"]
+    ga e3@--> ta["Only alice's todos"]
+    gb e4@--> tb["Only bob's todos"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class alice,bob you
+    class ta,tb seen
+```
 
 ```sql include="/examples/todos/db/queries.sql" lines="1-15"
 ```
 
-A bug in the controller that forgot to pass `ctx.UserID()` would silently return all users' todos. The compile-time signature on the generated `GetAllTodos(ctx, userID)` makes that mistake hard to write — and a real production app would also enforce it at the DB layer with a row-level security policy. Here `:memory:` SQLite skips that, but the column is laid down so the upgrade path is one-line.
+`BasicAuthenticator` uses the username as the user ID and as the session group. Every query takes a `user_id`, and every action passes `ctx.UserID()`.
 
-## Why components live outside `lvt:"persist"`
+<details class="more">
+<summary>Who sees which list</summary>
 
-The trick most LiveTemplate apps hit on day three is that **state objects must round-trip through JSON serialization on reconnect** — but modal stacks and toast queues carry mutable state and don't serialize. Components solve this by being *re-initialized* on every state-restoring lifecycle method.
+- **One user, several tabs:** one group. `ctx.Subscribe(ctx.SelfTopic())` in `Mount` and `ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)` from each action that changes a todo keep the tabs in sync.
+- **Two users on one machine:** two groups, two lists.
+- **One user on two devices:** the username is the group, so alice sees the same list on her phone and her laptop.
 
-Look at the state struct:
+</details>
+
+<details class="more">
+<summary>What stops a query leaking another user's todos</summary>
+
+A controller that forgot `ctx.UserID()` would return every user's todos. The generated `GetAllTodos(ctx, userID)` signature makes that mistake hard to write, because the code doesn't compile without the argument.
+
+A production app would also enforce it in the database with a row-level security policy. The in-memory SQLite here skips that, but the `user_id` column is in place for it.
+
+</details>
+
+## State that survives a reconnect
 
 ```go include="/examples/todos/state.go" lines="63-94"
 ```
 
-`Toasts` and `DeleteConfirm` are pointer types from `lvt/components`. They're missing the `lvt:"persist"` tag deliberately — when a connection reconnects mid-conversation, the framework rehydrates everything else (the search query, the page number, the pending delete ID) but leaves these `nil`. The controller re-creates them in three places — every entry point that may have just rehydrated state:
+Fields tagged `lvt:"persist"` come back after a reconnect: the search query, the page number, the pending delete ID. `Toasts` and `DeleteConfirm` have no tag and come back `nil`, so the controller builds them again.
 
 ```go include="/examples/todos/controller.go" lines="19-34"
 ```
 
-And the re-init function:
-
-```go include="/examples/todos/controller.go" lines="239-260"
+```go include="/examples/todos/controller.go" lines="277-298"
 ```
 
-The pattern: **persistable plain data with `lvt:"persist"`; non-serializable runtime objects re-built in `Mount` / `OnConnect` / `Sync`.** Serializing a toast queue would make it a re-render hazard (the same notifications would repaint after every reconnect); explicit re-init at lifecycle entry points is the right shape.
+`Mount` and `OnConnect` each call `initComponents`, because both may have restored state.
 
-## Modal + toast in two action handlers
+<details class="more">
+<summary>Why the components have no persist tag</summary>
 
-The delete-with-confirm flow is two action handlers and the modal component handles the open/close state for you:
+State goes through JSON on a reconnect. A modal stack or a toast queue holds runtime objects that don't serialize well. And a restored toast queue would show the same notifications again after every reconnect.
 
-```go include="/examples/todos/controller.go" lines="93-127"
+</details>
+
+## Confirming a delete
+
+```go include="/examples/todos/controller.go" lines="112-153"
 ```
 
-Clicking Delete on a row fires `ConfirmDelete` — which opens the modal and does no DB work yet. `ConfirmDeleteConfirm` runs only if the user clicks the destructive button inside the modal — by then `state.DeleteID` is whatever the original click captured. `CancelDeleteConfirm` clears the modal without touching the DB. The component never round-trips to the server for its own UI state changes; it's just `state.DeleteConfirm.Show()` / `.Hide()`.
+Delete on a row runs `ConfirmDelete`, which opens the modal and touches nothing in the database. The modal's buttons send its id, `delete_confirm`, with confirm or cancel in front. So `ConfirmDeleteConfirm` deletes the row saved in `state.DeleteID`, and `CancelDeleteConfirm` closes the modal.
 
-Toasts are even simpler — fire-and-forget from any action:
+The modal opens and closes with `state.DeleteConfirm.Show()` and `.Hide()`. It makes no request of its own.
 
-```go include="/examples/todos/controller.go" lines="36-59" highlight="56"
+## Showing a toast
+
+```go include="/examples/todos/controller.go" lines="41-71" highlight="61"
 ```
 
-The `state.Toasts.AddSuccess(...)` call queues a notification; the rendered template walks `state.Toasts` and emits the toast container. The toast disappears client-side on its own dismiss timer; you don't write any of that.
+`state.Toasts.AddSuccess(...)` queues a notification from any action. The template renders `state.Toasts`, and the client dismisses each toast on a timer.
 
-## Where the recipe stops, and what production needs
+## Before production
 
-This is the smallest app that exercises the full LiveTemplate idiom. A real production app would extend it on three axes:
-
-| Concern | This recipe | Production shape |
+| Concern | This recipe | Production |
 |---|---|---|
-| Persistence | `:memory:` SQLite, lost on restart | File-backed SQLite or Postgres; daily backup |
-| Auth | Hardcoded alice/bob with plaintext passwords | OAuth/SSO + an `Authenticator` impl that validates session tokens |
-| Multi-instance fan-out | Single Fly machine | `WithPubSubBroadcaster` (Redis) so `Publish` reaches peer instances |
-| User registration | None | Companion endpoint + `lvt/components/form` validation |
-| Audit trail | None | Append-only log table; query layer logs writes |
+| Storage | In-memory SQLite, lost on restart | SQLite on disk or Postgres, with backups |
+| Sign-in | alice and bob, plaintext passwords | OAuth or SSO, and an `Authenticator` that checks session tokens |
+| Several servers | One Fly machine | `WithPubSubBroadcaster` (Redis), so `Publish` reaches every instance |
+| Sign-up | None | A sign-up endpoint with `lvt/components/form` validation |
+| Audit trail | None | An append-only log table |
 
-None of those changes the recipe's *shape* — the same controller methods, the same state struct, the same components. They swap implementations, not the surface. That's the architectural payoff for the upfront ceremony of `Authenticator` + `Mount`/`OnConnect` + explicit peer refresh actions + components: the apps that grow out of this recipe inherit a clean separation between deployment plumbing and the actual interaction surface.
+Each change swaps an implementation. The controller methods, the state struct and the components stay as they are.
 
-## What next?
+## Next steps
 
-- [Counter (Deep Dive)](/recipes/counter/) — the same `Subscribe(SelfTopic())` + `Publish` pattern this app uses to sync across tabs, on its own.
-- [Reference — Authentication](/reference/authentication) — the full `Authenticator` interface and the contracts `BasicAuthenticator` implements.
-- [Reference — Components](/reference/components) — the modal + toast APIs, plus the rest of `lvt/components`.
-- [Pubsub](/recipes/pubsub) / [Server push](/recipes/server-push) — `Publish` to sync across tabs vs. `TriggerAction` server push.
+- [Counter (Deep Dive)](/recipes/counter/) — the `Subscribe(SelfTopic())` and `Publish` pair this app uses to sync across tabs, on its own.
+- [Reference — Authentication](/reference/authentication) — the `Authenticator` interface and what `BasicAuthenticator` implements.
+- [Reference — Components](/reference/components) — the modal and toast APIs, and the rest of `lvt/components`.
+- [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) — `Publish` to sync across tabs, and `TriggerAction` for updates the server starts.

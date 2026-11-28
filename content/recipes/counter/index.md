@@ -1,46 +1,66 @@
 ---
-title: "Counter, deeper"
-description: "Past the +1 button: how Subscribe + Publish route between session connections, why AnonymousAuthenticator is the right default for public demos, and where this pattern stops scaling."
+title: "Counter (Deep Dive)"
+description: "How the counter syncs across tabs with Subscribe and Publish, why AnonymousAuthenticator gives each browser its own session group, and where the pattern stops scaling."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/recipes/counter/index.md
 ---
 
-# Counter, deeper
+# Counter (Deep Dive)
 
-Most "counter" demos stop at "click +1, see number tick." Useful for proving the framework works; not so useful when you actually have to ship one. This recipe goes past the demo into the production-shaped questions: how `Subscribe` + `Publish` route between the connections of a single session, why the cookie-bound session group matters for "multi-tab sync without leaking to other users," and what breaks first when this pattern meets real load.
-
-The code is the same counter from [Your First App](/getting-started/your-first-app) — but the framing is different. Where that walkthrough builds the counter from scratch, this one stares at the five lines that do the actual work and unpacks them.
+Learn how the counter from [Your First App](/getting-started/your-first-app) syncs across tabs in one browser, why a second browser gets its own count, and what changes before production.
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" height="180px"
 ```
 
-## Anatomy of the handler
-
-The whole thing fits in three files. State + controller in one (the part you'd write):
+## The handler
 
 ```go include="/examples/counter/counter.go" lines="9-33"
 ```
 
-And a wiring file that exposes an `http.Handler`:
-
 ```go include="/examples/counter/handler.go" lines="49-64"
 ```
 
-There's not much to it. The choices that matter for production are the two `livetemplate.With*` options. Everything else is mechanical.
+State and controller sit in `counter.go`. The two `livetemplate.With*` options in `handler.go` carry the production choices, and the rest is wiring.
 
-## Why `AnonymousAuthenticator` is the production default
+## How session groups work
 
-LiveTemplate's `Authenticator` interface answers a single question on every HTTP and WebSocket request: *"who is this client, and which session group do they belong to?"* The session group is what `SelfTopic()` resolves to — `Subscribe(SelfTopic())` opts a connection into that group's topic, and `Publish(SelfTopic(), ...)` fans out to every subscribed connection in it. Two requests with the same group ID share the same topic string; different group IDs get different strings.
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    tab1["Tab 1 in your browser"] e1@--> grp["Same cookie, same group"]
+    tab2["Tab 2 in your browser"] e2@--> grp
+    grp e3@--> synced["Both tabs sync"]
+    other["A second browser"] e4@--> own["New cookie, own group"]
+    own e5@--> zero["Its counter starts at zero"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class tab1,tab2,other you
+    class synced,zero seen
+```
 
-`AnonymousAuthenticator` (the framework's default, what this recipe uses) issues a cookie-bound group ID on first contact:
+`AnonymousAuthenticator`, the default, sets a cookie with a session group ID on the first request. `SelfTopic()` resolves to that group, so a publish reaches the tabs of one browser and nobody else.
 
-- Same browser, multiple tabs → same cookie → same group → same `SelfTopic()` → peer fan-out works
-- Different browser → different cookie → different group → isolated state
-- Incognito window → its own cookie → its own group → clean slate
+<details class="more">
+<summary>When a browser gets a new group</summary>
 
-For a public docs site, that's the right shape. Every reader gets their own private counter on first visit, can prove peer fan-out within their own browser, and a stranger's clicks can't pollute the demo.
+1. **First visit.** The browser has no cookie, so `AnonymousAuthenticator.GetSessionGroup` issues a group ID and sets the cookie.
+2. **Next tab, refresh or reconnect.** The browser sends the cookie back, and the connection rejoins the same group.
+3. **Cleared cookie, private window or another browser.** A new group ID, and the old state is out of reach.
+4. **Server restart.** Cookies survive, but in-memory state doesn't. New connections start fresh.
 
-The alternative — a constant-group authenticator that puts every visitor in one shared group — is a demo-flavored shortcut. It makes a global ticker visible to all visitors, which is punchy on a marketing page but fails the "clean slate for thousands of users" test. We used it briefly during early development; the production switch to `AnonymousAuthenticator` was a one-line change with no other code impact:
+Tabs share a group because they send the same cookie.
+
+</details>
+
+<details class="more">
+<summary>Sharing one counter with every visitor</summary>
+
+An authenticator that returns a constant group ID puts every visitor in one group, and the counter becomes global. That suits a marketing page. It fails on a public site, where any stranger's clicks land in every reader's demo. An early version of this recipe did that, and the switch took one line:
 
 ```go
 // Before — every visitor saw the same global counter
@@ -50,26 +70,18 @@ livetemplate.WithAuthenticator(sharedAuth{})
 livetemplate.WithAuthenticator(&livetemplate.AnonymousAuthenticator{})
 ```
 
-The `Subscribe` + `Publish` calls didn't change. The state struct didn't change. Only the routing rule for "who counts as the same session" changed, and that one swap converted a demo into a production-shaped widget.
+The `Subscribe` and `Publish` calls and the state struct stayed the same.
 
-## How `Subscribe` + `Publish` route
+</details>
 
-The work happens in two places: `Mount` opts each connection in via `ctx.Subscribe(ctx.SelfTopic())`, and the action methods bump the counter and fan out via `ctx.Publish(ctx.SelfTopic(), ...)`:
+## Subscribe and Publish
 
 ```go include="/examples/counter/counter.go" lines="18-43" highlight="20,30,37"
 ```
 
-The two-step shape matters. Peer fan-out is **opt-in** — a connection that never called `Subscribe` would not receive the published action even if every other tab in the same group did. `SelfTopic()` resolves to a reserved-namespace topic string (`lvt:session:<groupID>`) that's ACL-exempt, so `Subscribe(SelfTopic())` always succeeds and matches whatever other Mount-time `Subscribe(SelfTopic())` calls produced in this session.
+`Mount` subscribes each connection to `SelfTopic()`, and each action [publishes](#how-publish-delivers-an-action) to it.
 
-`Publish("Increment", nil)` adds an action to the per-action publish queue. It does **not** apply the action immediately to other connections; it queues it. After the current request's response is sent, the framework drains the queue: for every other connection that subscribed to this topic, run `Increment` against that connection's local state.
-
-Three consequences worth knowing:
-
-- **Each connection still has its own state copy.** Publish doesn't share state — it replays actions. A connection that's been disconnected for a while doesn't get a magical state update; it gets the actions it missed when it reconnects, applied in order against its own local state.
-- **Fan-out is fire-and-forget within a request.** The current request's caller doesn't wait for the publish to finish. If you publish and then return, the response goes to the originating client immediately; the other clients see the update milliseconds later as the queue drains.
-- **No `Subscribe`, no fan-out.** If you forget the `Mount`-side `Subscribe(SelfTopic())`, `Publish` runs without errors but reaches zero peer connections. The "my peer tabs stopped updating" troubleshooting question is almost always "did the receiver subscribe?"
-
-To prove the routing, here are two embeds against the same recipe app, side by side:
+## Two counters, one session
 
 <div class="recipe-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
 
@@ -81,46 +93,42 @@ To prove the routing, here are two embeds against the same recipe app, side by s
 
 </div>
 
-Click `+1` on one. The other ticks too — same browser, same cookie, same group, `ctx.Publish(ctx.SelfTopic(), ...)` routes between them. Open this page in an incognito window: that incognito counter starts at zero and won't see your normal-window clicks. Different cookie, different group.
+Click `+1` on one, and the other ticks too. Open this page in a private window, and that counter starts at zero.
 
-## Session group lifecycle
-
-Worth pausing on what "session group" actually means in time.
-
-1. **First visit**: the browser has no cookie. `AnonymousAuthenticator.GetSessionGroup` issues a fresh group ID and sets it as a cookie. The connection joins that group.
-2. **Subsequent requests** (next tab, page refresh, WebSocket reconnect): the browser sends the cookie, the server hands back the same group ID, and the connection rejoins the existing group.
-3. **Cookie cleared / different browser**: you get a new group ID. The old state is unreachable from it.
-4. **Server restart**: cookies persist but in-memory session state is gone. New connections start fresh; the publish dispatch queue is empty until clients reconnect and trigger new actions.
-
-The group ID is the *only* thing tying a connection to its peers. Two browsers that somehow had the same cookie value would be in the same group. Two tabs from one browser are in the same group not because of the same TCP connection or anything similar — purely because of the shared cookie.
-
-## When this pattern scales — and when it doesn't
-
-This recipe is a deliberately small slice. The scaling story behind it is real:
+## Before production
 
 | Scenario | Works? | Notes |
 |---|---|---|
-| One user, multiple tabs, single instance | ✅ Trivially. The publish dispatch queue runs in-process, the cost is one `Increment` call per subscribed tab. |
-| Multiple users, single instance | ✅ Each user has their own session group; `SelfTopic()` fan-outs stay scoped. |
-| Multiple users, multiple instances (Fly machines, Kubernetes replicas) | ⚠️ Needs `WithPubSubBroadcaster` — by default a `Publish` only reaches connections on the *same* instance. With Redis-backed `pubsub.Broadcaster` the publish fans out across instances. See [PubSub Reference](/reference/pubsub). |
-| One group with thousands of connections (everyone publishing at high frequency) | ❌ Publish cost is O(N) per action; thousand-connection groups publishing at 100Hz mean 100k+ in-process calls per second. Either shard the group or use a different sync primitive. |
-| Cross-user shared state (everyone sees everyone) | ⚠️ Possible — write a custom `Authenticator` that returns a constant group ID — but you've now built a write-amplification machine that any visitor can poke. Production examples need rate limiting, read-only modes, or moderation. |
+| One user, several tabs, one instance | ✅ | One `Increment` call per subscribed tab, in process. |
+| Several users, one instance | ✅ | Each user has their own group, so a publish stays within it. |
+| Several users, several instances | ⚠️ | A publish reaches only its own instance. Add Redis with `WithPubSubBroadcaster` ([pubsub reference](/reference/pubsub)). |
+| One group with thousands of busy connections | ❌ | Each publish costs one call per connection: 1,000 connections at 100Hz is 100k calls a second. Shard the group. |
+| One shared state for every visitor | ⚠️ | A constant group ID does it, and any visitor can then flood every other. Add rate limits, a read-only mode or moderation. |
 
-`AnonymousAuthenticator` keeps you on the easy side of every row: per-user groups bound the fan-out, and the multi-instance question only matters once you've outgrown a single Fly machine.
+## Next steps
 
-## What the wiring file actually does
+- [Authentication reference](/reference/authentication) — the full `Authenticator` interface.
+- [Pubsub reference](/reference/pubsub) — sync across instances through Redis.
+- [Server actions reference](/reference/server-actions) — the action lifecycle and `Publish` ordering.
+- [Pubsub](/recipes/pubsub) — sync across tabs and users with `Subscribe` and `Publish`.
+- [Server push](/recipes/server-push) — updates from work the server starts with `TriggerAction`.
+- [Your First App](/getting-started/your-first-app) — the counter, built from scratch.
 
-The full handler in `handler.go` is just the constructor expressed as a function. It exists because the docs site's `cmd/site` aggregator mounts this recipe — there's no standalone `main()`. In your own app you'd write a `main()` that does the same thing inline (`livetemplate.Must(...)` → `tmpl.Handle(...)` → `http.ListenAndServe`) and call it a day. Exposing it as a `Handler()` constructor is just so another binary's HTTP server can mount it.
+## Appendix
+
+### How Publish delivers an action
+
+`Publish("Increment", nil)` queues the action and returns. After the response goes back to the tab that clicked, the framework runs `Increment` on every other connection subscribed to the topic, against that connection's own state.
+
+- **Each connection keeps its own copy of the state.** Publish replays actions; it doesn't share state.
+- **The clicking tab doesn't wait.** Its response goes out at once, and the other tabs update a few milliseconds later.
+- **No `Subscribe`, no sync.** `Publish` reaches only the connections subscribed to its [topic](/recipes/pubsub), and returns no error when there are none.
+
+### The full handler
 
 ```go include="/examples/counter/handler.go" lines="18-47"
 ```
 
-The `embed.FS` + temp-file dance at the top is a workaround for `livetemplate.WithParseFiles` taking filesystem paths — when the template ships inside the binary, we extract it once at first use. If you're running the standard "ship a directory of templates next to the binary" shape, you skip all this and pass the relative path directly.
+The docs site's `cmd/site` mounts this recipe, so `handler.go` exposes a `Handler()` constructor with no `main()` of its own. In your own app, write a `main()` that calls `livetemplate.Must(...)`, `tmpl.Handle(...)` and `http.ListenAndServe` inline.
 
-## What next?
-
-- [Reference — Authentication](/reference/authentication) — the full `Authenticator` interface, beyond the anonymous default.
-- [Reference — PubSub & Peer Fan-Out](/reference/pubsub) — multi-instance peer fan-out via Redis.
-- [Reference — Server Actions](/reference/server-actions) — the action lifecycle, including `Publish` ordering rules and gotchas.
-- [Pubsub](/recipes/pubsub) / [Server push](/recipes/server-push) — Subscribe/Publish peer fan-out vs. server-initiated TriggerAction.
-- [Your First App](/getting-started/your-first-app) — if you arrived here cold, the from-scratch walkthrough is the better starting point.
+The `embed.FS` and temp-file code at the top exists because `WithParseFiles` takes filesystem paths, and here the template ships inside the binary. With templates in a directory next to the binary, pass the relative path and skip it.

@@ -56,7 +56,7 @@ func (c *TodosController) RefreshTodos(state State, ctx *livetemplate.Context) (
 <details class="more">
 <summary>Which topic to use</summary>
 
-- **`ctx.SelfTopic()`** reaches the same user's tabs. It resolves to `lvt:session:<groupID>`, and the browser cookie puts every tab in one group.
+- **`ctx.SelfTopic()`** reaches the same user's tabs. For a signed-in user it resolves to `lvt:user:<userID>`, which spans their devices. For an anonymous visitor it resolves to `lvt:session:<groupID>`, and the browser cookie puts every tab in one group.
 - **A topic you name**, such as `"announcements"`, reaches other sessions too: rooms, global feeds. Admit it in `WithTopicACL` first.
 
 Nothing crosses connections unless an action publishes to a topic, and a tab that never subscribed gets nothing. Check that first when a tab doesn't follow.
@@ -80,7 +80,7 @@ Click `+1` in either counter, and the other follows. Both use the `Subscribe` an
 <details class="more">
 <summary>Why both counters share a session</summary>
 
-The `session=` attribute only groups the embeds on the page. They sync because the default `AnonymousAuthenticator` puts every tab of one browser in the same session group; [Counter (Deep Dive)](/recipes/counter/#why-anonymousauthenticator-is-the-production-default) explains how.
+The `session=` attribute only groups the embeds on the page. They sync because the default `AnonymousAuthenticator` puts every tab of one browser in the same session group; [Counter (Deep Dive)](/recipes/counter/#how-session-groups-work) explains how.
 
 </details>
 
@@ -104,7 +104,7 @@ Open the page in a second tab, join with a different name, and send a message fr
 <details class="more">
 <summary>Sharing the log with every visitor</summary>
 
-To share one log across browsers and machines, publish to a named topic such as `"announcements"` admitted in `WithTopicACL`, or change the authenticator: [Counter (Deep Dive)](/recipes/counter/#why-anonymousauthenticator-is-the-production-default) explains how. The `Publish` call stays the same.
+To share one log across browsers and machines, publish to a named topic such as `"announcements"` admitted in `WithTopicACL`, or change the authenticator: [Counter (Deep Dive)](/recipes/counter/#how-session-groups-work) explains how. The `Publish` call stays the same.
 
 </details>
 

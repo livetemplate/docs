@@ -22,7 +22,7 @@ MAX_HYPE=0               # 1 -> 0
 MAX_TRIADIC_NEGATION=0   # 5 -> 1 -> 0. The landing's hx-post/onClick/route list is now one
                          # negation ("no hx-post, onClick or route"), which doesn't match.
 MAX_EXCLAMATION=3        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
-MAX_PASSIVE=28           # 114 -> 34 -> 31 -> 28. What remains is mostly legitimate: HTML attributes
+MAX_PASSIVE=25           # 114 -> 34 -> 31 -> 28 -> 25. What remains is mostly legitimate: HTML attributes
                          # ("is required"), Go terms ("are exported"), quoted strings,
                          # and adjectives the regex can't tell from verbs.
 

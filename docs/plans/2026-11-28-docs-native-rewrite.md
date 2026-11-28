@@ -9,8 +9,8 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, merged).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phase 2 done on
-`docs-phase-2`, awaiting review. Next: Phase 3.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2 and 3 done on
+`docs-phase-2`, awaiting review. Next: Phase 4.
 
 ## Decisions
 
@@ -282,7 +282,14 @@ Audit: the shared skeleton (intro, walkthrough, "Where this recipe stops",
 Implementation: openings, the first person in counter/index.md:43, and the
 dramatic lines (:107, :113, todos:46, :93, progressive-enhancement:116).
 Acceptance: as above.
-Learn: —
+Learn: the rewrites carried code claims the code doesn't make: a `Sync` method
+(removed in v0.10.0), a `GroupID` method, missed actions replayed on reconnect,
+and the wrong order for how the client picks a form's action. Four include
+ranges had drifted from the source. The altitude review found them, and the fix
+pass verified each against the source, which also caught five wrong reviewer
+corrections. Check prose against `examples/`, the client and the library every
+phase, not only wording. The H1 renames needed `pubsub.md`'s two links to
+`counter#...` updated; `TestAnchors` confirmed them.
 
 ### Phase 4: apps (10 pages)
 

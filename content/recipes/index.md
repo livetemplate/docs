@@ -25,7 +25,7 @@ Examples to copy, from twenty lines to whole apps.
 - [Login](/recipes/login/) — cookie sessions.
 - [Chat](/recipes/apps/chat) — a shared room.
 - [Seat picker](/recipes/apps/seat-picker) — one seat map, many users.
-- [Shared notepad](/recipes/shared-notepad/) — per-user state.
+- [Shared Notepad](/recipes/shared-notepad/) — per-user state.
 - [File tree](/recipes/apps/file-tree) — nested templates.
 - [Custom attributes](/recipes/custom-attributes) — your own `lvt-x:*`.
 - [Avatar upload](/recipes/apps/avatar-upload) — one image.
@@ -34,7 +34,7 @@ Examples to copy, from twenty lines to whole apps.
 
 ## How it works
 
-- [Counter, deeper](/recipes/counter/) — sessions and scaling.
+- [Counter (Deep Dive)](/recipes/counter/) — sessions, scaling.
 - [Pubsub](/recipes/pubsub) — `Subscribe` and `Publish`.
 - [Server push](/recipes/server-push) — `TriggerAction`.
 - [Skip validation with `formnovalidate`](/recipes/formnovalidate) — Save draft.

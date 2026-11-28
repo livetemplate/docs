@@ -78,5 +78,5 @@ Without JavaScript, the button's `name` is the action as it stands. Action names
 
 ## Next steps
 
-- [Progressive enhancement](/recipes/progressive-enhancement/) — how these form posts work without JavaScript, and their CSRF protection.
+- [Transports & Progressive Enhancement](/recipes/progressive-enhancement/) — how these form posts work without JavaScript, and their CSRF protection.
 - [Recipes](/recipes/) — more apps built from plain HTML.

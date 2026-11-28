@@ -47,7 +47,7 @@ Every update goes through the same cycle, whatever started it. Only two things d
 | Another user should follow | After the action, through `ctx.Publish` to a shared topic ([pubsub](#when-to-use-pubsub)) | Everyone subscribed to that topic |
 | The server decided | Whenever the server calls `session.TriggerAction` | The connections it names |
 
-Because every update uses the same cycle, the counter in [Your First App](/getting-started/your-first-app) and a booking system for many users are the same kind of program, with more controller methods and a `Subscribe`/`Publish` call.
+Because every update uses the same cycle, the counter in [Your First App](/getting-started/your-first-app) and a booking system for many users are the same kind of program, with more controller methods and [a `Subscribe`/`Publish` call](/recipes/pubsub#pubsub-or-server-push).
 
 </details>
 
@@ -85,7 +85,7 @@ By default, each browser gets its own session through a cookie. Tabs in the same
 | JavaScript on, WebSocket off | The client intercepts the form, sends it over HTTP, and patches the page in place. |
 | JavaScript and WebSocket on | The client sends the action over the WebSocket and receives patches on the same connection. |
 
-One set of handlers covers all three modes.
+One set of handlers covers [all three modes](/recipes/progressive-enhancement/).
 
 ## Patching the page
 
