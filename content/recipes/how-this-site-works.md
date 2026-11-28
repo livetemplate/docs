@@ -5,7 +5,7 @@ description: "How the LiveTemplate docs site dogfoods tinkerdown, embedded recip
 
 # How This Docs Site Works (Meta)
 
-This site is a [tinkerdown](https://github.com/livetemplate/tinkerdown) app, running on LiveTemplate. This page shows how it ships, the framework bugs it found, and a live count from its own data source.
+This site is a [tinkerdown](https://github.com/livetemplate/tinkerdown) app, running on LiveTemplate. This page shows how it ships and a live count from its own data source.
 
 ## Build and release loop
 
@@ -35,14 +35,6 @@ flowchart TD
 ```
 
 Fixes land in tinkerdown, for every site, never as workarounds here.
-
-## Bugs the site found
-
-- **`ws://` on HTTPS pages** (G11). Every interactive block failed silently under HTTPS. This was the first tinkerdown deployment to serve `lvt-source` blocks over HTTPS.
-- **An empty gzip tail.** The deferred `gz.Close()` in `compressionMiddleware` flushed a 23-byte gzip frame, and Chrome rejected it with `ERR_CONTENT_DECODING_FAILED`.
-- **CSS order for theme overrides.** Tinkerdown declared its default CSS *after* the override, so token changes lost.
-
-Unit tests missed all three. They needed a real site with real traffic.
 
 ## Live pattern count
 
