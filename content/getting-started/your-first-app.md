@@ -116,11 +116,18 @@ Add a `Mount` method and one line per action to `counter.go` (highlighted):
 ```
 
 ```mermaid
-%%{init: {"theme": "neutral"}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
-    a["Tab A: Increment()"] -- "Publish(SelfTopic(), Increment)" --> topic(("Your session's topic"))
-    topic --> b["Tab B runs Increment()"]
-    topic --> c["Tab C runs Increment()"]
+    a["Tab A: Increment()"] e1@-- "Publish(SelfTopic(), Increment)" --> topic(("Your session's topic"))
+    topic e2@--> b["Tab B runs Increment()"]
+    topic e3@--> c["Tab C runs Increment()"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class a you
+    class b,c seen
 ```
 
 <div class="firstapp-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">

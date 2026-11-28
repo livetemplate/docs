@@ -9,7 +9,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -58%) with three diagrams. Awaiting review. Next: Phase 2.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -62%) with three styled, animated diagrams. Blocked on tinkerdown#399 (Mermaid 12) and the docs bump to its release. Awaiting review. Next: Phase 2.
 
 ## Decisions
 
@@ -39,7 +39,11 @@ Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for s
   next to the prose it replaces: who calls what, what reaches whom, which
   steps an update goes through. Diagrams use `%%{init: {"theme": "neutral"}}%%`
   (greys that match the calm theme) and run top-down (`flowchart TD`, or a
-  `sequenceDiagram`).
+  `sequenceDiagram`). Nodes take the site palette through the `base` theme's
+  `themeVariables` and two `classDef` roles: `you` (what the reader does,
+  accent tint) and `seen` (what the reader sees, accent outline). Edges along
+  the flow animate with `eN@{ animate: true }`. No CSS: the reviewer asked for
+  Mermaid's own styling and animation.
   alternative: left-to-right flowcharts, or exported images
   because: reviewer, 2026-11-28: "i dont see any visual diagrams or images being
   used to leverage show and tell". A four-box `flowchart LR` scaled to 376×16px
@@ -140,6 +144,8 @@ Assumptions, open questions and risks, in one place.
 | Merge the two flash-messages pages (apps/ and ui-patterns/feedback/)? | question | medium | open, after M1 |
 | Move the five Concepts deep-dives (pubsub, server-push, architecture-flow, progressive-enhancement, progressive-complexity-tree) out of `recipes/` to match the nav? Moves URLs. | question | medium | open, after M1 |
 | The counter appears three times (your-first-app, apps/counter, counter/index). Keep all three? | question | low | open |
+| The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | open: #399 awaiting signoff |
+| A node id named `click` breaks a diagram: `class click you` is a parse error, because `click` is a Mermaid keyword. | assumption | low | verified 2026-11-28; ids use `press` |
 | Copy drifts back to claims in later phases as context fades. | risk | medium | mitigated by each phase's prereview round and the heading grep |
 | `TestLargeTable_DeleteLatency_10k` (`examples/patterns`) fails: Chrome times out loading the 10k-row page before the latency check. Fix it on the rewrite branch as a Phase 0 task, or as its own issue and PR? | question | high | open. Fails on `main` at `85b51bf` (run 2026-11-28) and on #165's branch, so the rewrite didn't cause it |
 

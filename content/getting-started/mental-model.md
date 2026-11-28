@@ -12,15 +12,26 @@ You write an `html/template` and a Go controller. A click runs a controller meth
 ## The update cycle
 
 ```mermaid
-%%{init: {"theme": "neutral"}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
-    click["A click"] --> action
-    tab["Your other tab"] --> action
-    user["Another user"] --> action
-    timer["A server timer"] --> action
-    action["Action runs, state changes"] --> render["Render the template"]
-    render --> diff["Diff against the last render"]
-    diff --> patch["Patch the browser"]
+    press["A click"] e1@--> action
+    tab["Your other tab"] e2@--> action
+    user["Another user"] e3@--> action
+    timer["A server timer"] e4@--> action
+    action["Action runs, state changes"] e5@--> render["Render the template"]
+    render e6@--> diff["Diff against the last render"]
+    diff e7@--> patch["Patch the browser"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    e6@{ animate: true }
+    e7@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class press,tab,user,timer you
+    class patch seen
 ```
 
 Every update goes through the same cycle, whatever started it. Only two things differ: when the action runs, and who gets the patch.

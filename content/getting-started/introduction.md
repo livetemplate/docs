@@ -23,11 +23,18 @@ func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Cont
 ```
 
 ```mermaid
-%%{init: {"theme": "neutral"}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
-    click["Click #lt;button name=increment#gt;"] --> method["Increment() returns the new state"]
-    method --> render["Server renders the template again"]
-    render --> patch["Browser patches only what changed"]
+    press["Click #lt;button name=increment#gt;"] e1@--> method["Increment() returns the new state"]
+    method e2@--> render["Server renders the template again"]
+    render e3@--> patch["Browser patches only what changed"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class press you
+    class patch seen
 ```
 
 You add an `lvt-*` attribute only for behavior HTML can't express, such as a debounce or a keyboard shortcut.
