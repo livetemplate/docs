@@ -128,11 +128,12 @@ func TestEditOnGitHubLinkPresent(t *testing.T) {
 	}
 }
 
-// TestThemeTogglePersists verifies the docs dark mode UI: clicking the dark
-// theme button persists the choice across reloads via localStorage, and the
-// html data-theme attribute updates accordingly. Runs against a docs page —
-// "/" is the marketing landing, which uses silent theme detection with no
-// toggle buttons.
+// TestThemeTogglePersists verifies the docs dark mode UI: choosing Dark in the
+// theme menu persists across reloads via localStorage, and the html data-theme
+// attribute updates accordingly. Since tinkerdown #344 the Light / Dark /
+// System choices sit in a menu that #theme-menu-toggle opens, so the test
+// opens it first. Runs against a docs page — "/" is the marketing landing,
+// which uses silent theme detection with no theme menu.
 func TestThemeTogglePersists(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
@@ -141,6 +142,7 @@ func TestThemeTogglePersists(t *testing.T) {
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(baseURL()+"/getting-started/introduction"),
 		chromedp.AttributeValue("html", "data-theme", &initial, nil, chromedp.ByQuery),
+		chromedp.Click("#theme-menu-toggle", chromedp.ByID),
 		chromedp.Click("#theme-dark", chromedp.ByID),
 		chromedp.AttributeValue("html", "data-theme", &afterClick, nil, chromedp.ByQuery),
 		chromedp.Reload(),
