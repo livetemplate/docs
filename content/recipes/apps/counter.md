@@ -271,7 +271,7 @@ The template follows the same pattern as `testdata/e2e/counter/input.tmpl`:
 - **Port**: `:8080`, or whatever `PORT` says
 - **Endpoint**: `/live` handles both WebSocket upgrades and HTTP POST requests
 - **Template Path**: Reads from `examples/counter/counter.tmpl`
-- **Client Library**: `{{lvtClientScriptURL}}` renders the pinned CDN URL for the client this server release is wire-compatible with. To serve a local build instead, override the function with `tmpl.Funcs` — see [Install](/getting-started/install#self-hosting-offline-air-gapped-or-csp-strict)
+- **Client Library**: `{{lvtClientScriptURL}}` renders the pinned CDN URL for the client this server release is wire-compatible with. To serve a local build instead, override the function with `tmpl.Funcs` — see [Install](/getting-started/install#host-the-client-yourself)
 - **Building Client**: Run `cd client && npm run build` to regenerate the browser bundle
 - **State Isolation**: Each WebSocket connection gets its own cloned state
 - **Session Management**: HTTP connections use cookie-based sessions for state persistence
