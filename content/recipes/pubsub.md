@@ -92,9 +92,9 @@ keeps them in lockstep:
 Click `+1` in either widget; the other moves at the same time. The `session=`
 attribute is authoring intent (it groups the embeds visually); the actual
 cross-region sync comes from each embed calling `Subscribe(SelfTopic())` in Mount
-and `Publish(SelfTopic(), ...)` in the action, plus a constant-groupID
-authenticator on the upstream — see the [`sharedAuth` definition in
-main.go](/getting-started/your-first-app#step-6).
+and `Publish(SelfTopic(), ...)` in the action. This works because the default `AnonymousAuthenticator` puts every tab of one browser in
+the same session group; [Counter (Deep Dive)](/recipes/counter/#why-anonymousauthenticator-is-the-production-default)
+explains how.
 
 ## Pubsub vs server push
 

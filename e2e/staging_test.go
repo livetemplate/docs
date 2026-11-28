@@ -56,9 +56,9 @@ func warmupStaging(t *testing.T) {
 	})
 }
 
-// newCtx returns a chromedp context with a sane per-test timeout so a
-// hung browser doesn't wedge the entire test run.
-func newCtx(t *testing.T) (context.Context, context.CancelFunc) {
+// newBrowser starts a headless browser and returns its context with no
+// timeout, for tests that open many tabs and set a timeout per tab.
+func newBrowser(t *testing.T) (context.Context, context.CancelFunc) {
 	warmupStaging(t)
 	allocOpts := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.Flag("headless", true),
@@ -71,11 +71,20 @@ func newCtx(t *testing.T) (context.Context, context.CancelFunc) {
 	)
 	allocCtx, allocCancel := chromedp.NewExecAllocator(context.Background(), allocOpts...)
 	ctx, cancel := chromedp.NewContext(allocCtx)
+	return ctx, func() {
+		cancel()
+		allocCancel()
+	}
+}
+
+// newCtx returns a chromedp context with a sane per-test timeout so a
+// hung browser doesn't wedge the entire test run.
+func newCtx(t *testing.T) (context.Context, context.CancelFunc) {
+	ctx, cancel := newBrowser(t)
 	timeoutCtx, timeoutCancel := context.WithTimeout(ctx, 45*time.Second)
 	return timeoutCtx, func() {
 		timeoutCancel()
 		cancel()
-		allocCancel()
 	}
 }
 

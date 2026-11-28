@@ -9,7 +9,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Next: Phase 0.
+Plan approved in prereview 2026-11-28. Phase 0 done. Next: Phase 1.
 
 ## Decisions
 
@@ -179,7 +179,16 @@ Implementation: `e2e/anchors_test.go` loads each target page once and checks eve
 linked id exists. Fix any link already broken on `main`, so later failures mean
 a rename broke it.
 Acceptance: the test passes on the rewrite branch before Phase 1 starts.
-Learn: —
+Learn: the first run found two links already broken on `main`. `recipes/pubsub.md:97`
+cited a `sharedAuth` that the counter replaced with `AnonymousAuthenticator`;
+fixed. `reference/session.md:227` links `#connection-registry` but the heading
+renders `#connectionregistry`; mirrored, so it sits in `knownBroken` until
+livetemplate fixes `docs/references/session.md`. tinkerdown's watch mode adds a
+copy of the sidebar on every content reload (32 sections after three edits),
+which fails `TestDocsIASidebarSections` until the server restarts. `make sweep`
+shares one 10-minute budget (`e2e/cmd/sweep/main.go:101`); the large-table
+timeouts use it up, and the last pages in the run report `context deadline
+exceeded` while loading fine on their own.
 
 ### Phase 1: getting-started (5 pages)
 
