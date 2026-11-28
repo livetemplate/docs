@@ -9,7 +9,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -62%) with three styled, animated diagrams. Blocked on tinkerdown#399 (Mermaid 12) and the docs bump to its release. Awaiting review. Next: Phase 2.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -62%) with three styled, animated diagrams on Mermaid 12 (tinkerdown v0.11.2, docs#167). Awaiting review. Awaiting review. Next: Phase 2.
 
 ## Decisions
 
@@ -144,7 +144,7 @@ Assumptions, open questions and risks, in one place.
 | Merge the two flash-messages pages (apps/ and ui-patterns/feedback/)? | question | medium | open, after M1 |
 | Move the five Concepts deep-dives (pubsub, server-push, architecture-flow, progressive-enhancement, progressive-complexity-tree) out of `recipes/` to match the nav? Moves URLs. | question | medium | open, after M1 |
 | The counter appears three times (your-first-app, apps/counter, counter/index). Keep all three? | question | low | open |
-| The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | open: #399 awaiting signoff |
+| The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | resolved 2026-11-28: tinkerdown#399 shipped in v0.11.2, docs#167 pins it, and this branch is rebased onto it |
 | A node id named `click` breaks a diagram: `class click you` is a parse error, because `click` is a Mermaid keyword. | assumption | low | verified 2026-11-28; ids use `press` |
 | Copy drifts back to claims in later phases as context fades. | risk | medium | mitigated by each phase's prereview round and the heading grep |
 | `TestLargeTable_DeleteLatency_10k` (`examples/patterns`) fails: Chrome times out loading the 10k-row page before the latency check. Fix it on the rewrite branch as a Phase 0 task, or as its own issue and PR? | question | high | open. Fails on `main` at `85b51bf` (run 2026-11-28) and on #165's branch, so the rewrite didn't cause it |
