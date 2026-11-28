@@ -9,7 +9,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Phase 0 done. Next: Phase 1.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 done, awaiting review. Next: Phase 2.
 
 ## Decisions
 
@@ -198,7 +198,12 @@ Implementation: headings ("When LiveTemplate fits" becomes "When to use it"),
 openings, the announcing lines (install.md:8, :16, your-first-app.md:41, :104),
 and getting-started/index.md:12-17, which repeats introduction.md:47-51.
 Acceptance: § Acceptance criteria, each phase.
-Learn: —
+Learn: `TestDocsIAIntroduction` pins the Introduction's links to all three
+Learn pages, so a "Next steps" list there can't drop one. `/simplify` on prose
+caught the Introduction repeating the landing's comparison row for row; it now
+links to `/#compare`, and the landing owns the comparison. Passive constructions
+fell from 34 to 31, and `MAX_PASSIVE` follows. Two inbound anchors moved with
+the renames (`apps/counter.md`, `apps/seat-picker.md`); `TestAnchors` confirms them.
 
 ### Phase 2: recipe deep-dives (9 top-level pages)
 

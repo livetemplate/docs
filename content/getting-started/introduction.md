@@ -1,55 +1,53 @@
 ---
 title: "Introduction"
-description: "What LiveTemplate is, when to reach for it, and where to go next: reactive web UIs written in standard HTML and Go, with no client framework and no second model."
+description: "What LiveTemplate is and when to use it: interactive web apps written in Go's html/template, with the state kept on the server."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/getting-started/introduction.md
 ---
 
 # Introduction
 
-Write an `html/template` and a small Go controller. The browser posts a form, the
-server re-renders, and only the changed parts of the page get patched.
+You write an `html/template` and a small Go controller. When someone clicks a
+button or submits a form, the server runs a controller method, renders the
+template again, and sends the browser only the parts of the page that changed.
 
-A client framework does this too, and for a canvas editor it should. But for a
-settings screen it means keeping two copies of the same data in sync. That cost
-is the one thing this is trying to avoid.
+Most of the time you write plain HTML. A `<button name="increment">` calls the
+controller's `Increment` method, with no extra attributes. You add an `lvt-*`
+attribute only for behavior HTML can't express, such as a debounce, a keyboard
+shortcut or a class toggle.
 
-The defining idea is that you never leave HTML. A `<button name="increment">`
-*is* the action — you don't annotate it to make it reactive. You reach for an
-`lvt-*` attribute only for behavior HTML itself cannot express (a debounce, a
-keyboard shortcut, a reactive class toggle), never as boilerplate.
+A client framework such as React can do the same job, and for a canvas editor
+it's the better choice. For a settings page, though, it means keeping two copies
+of the same data in sync: one in the browser and one on the server. LiveTemplate
+keeps one copy, on the server.
 
-## When LiveTemplate fits
+## When to use it
 
-Good fit: app screens in Go that need live behavior. Forms with inline
-validation, multi-tab sync, dashboards that update themselves, views shared
-across users. All of it without standing up a separate frontend.
+It suits apps in Go that need live behavior: forms with inline validation, sync
+across tabs, dashboards that update themselves, and views shared between users.
+None of them needs a separate frontend.
 
-The same program works as a plain form POST first, so it
-[keeps working](/recipes/progressive-enhancement/) where JavaScript is off, and
-picks up WebSockets where you want them.
+The same program works as a plain form POST, so it
+[keeps working](/recipes/progressive-enhancement/) with JavaScript turned off,
+and uses a WebSocket when JavaScript is on.
 
-Weaker fit: canvas editors, offline-first apps, animation-heavy UIs. The logic
-really does belong in the browser there, and this would be fighting you.
+It suits canvas editors, offline-first apps and animation-heavy UIs less well.
+Their logic belongs in the browser, and keeping it on the server works against
+you.
 
 ## How it compares
 
-If you've used other tools, the short version: LiveTemplate keeps HTML standard
-and moves reactivity to the server, instead of layering a new vocabulary on top
-of it.
+The server renders HTML and sends updates over a WebSocket, like Phoenix
+LiveView, and your templates use ordinary form markup, like htmx. The
+[comparison on the home page](/#compare) says where htmx, templ, Alpine.js,
+LiveView and React are each the better choice.
 
-- **htmx** — standard HTML actions with no `hx-*`, plus server-owned state and DOM diffing built in.
-- **templ + htmx** — Go's own `html/template` instead of a new DSL, with reactivity built in rather than wired up.
-- **Alpine.js** — reactive DOM behavior with no `x-*` and no separate client-side state model.
-- **Phoenix LiveView** — stateful server-driven UI without leaving Go, and it works over plain HTTP too.
-- **React SPA** — reactive workflows for common app screens without a client build step.
-
-## Where to go next
+## Next steps
 
 - **[Install](/getting-started/install)** — add LiveTemplate to a Go module.
-- **[Your First App](/getting-started/your-first-app)** — build a counter from scratch in about 10 minutes, from plain HTML up to multi-tab sync.
-- **[Mental Model](/getting-started/mental-model)** — the one pipeline (state → re-render → diff → patch) that every reactive feature runs on.
+- **[Your First App](/getting-started/your-first-app)** — build a counter in about ten minutes.
+- **[Mental Model](/getting-started/mental-model)** — how a click becomes a patch to the page.
 
-Once the model clicks, the [Concepts](/guides/standard-html-reactivity) section
-goes a level deeper, and the [Recipes](/recipes/) and
-[Apps](/recipes/apps/) sections are copy-paste starting points.
+After the Learn pages, [Concepts](/guides/standard-html-reactivity) explains
+each part in more depth, and [Recipes](/recipes/) and [Apps](/recipes/apps/)
+have code to copy.

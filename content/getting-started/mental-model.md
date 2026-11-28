@@ -1,55 +1,53 @@
 ---
 title: "Mental Model"
-description: "How LiveTemplate fits together: templates, controller methods, per-session state, transport fallback, DOM patches, and optional pub/sub."
+description: "How a LiveTemplate app works: templates, controller methods, session state, transports, DOM patches and pubsub."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/getting-started/mental-model.md
 ---
 
 # Mental Model
 
-The UI runs on the server. You write standard `html/template` markup and a Go controller; the browser sends ordinary form data. The server runs a controller method, re-renders the template, diffs the result, and updates the browser.
+You write standard `html/template` markup and a Go controller. The browser sends ordinary form data, and the server runs a controller method, renders the template again and sends the browser what changed. Start with HTML that works as a plain form POST, and add richer behavior only where you need it.
 
-The important constraint is also the useful part: start with HTML that works as a normal form POST, then opt into richer behavior only where the workflow needs it.
+## The update cycle
 
-## One model, every surface
-
-Every reactive thing here is the same four steps:
+Every update goes through the same four steps:
 
 ```
 state changes  →  re-render the template  →  diff against the last render  →  patch the browser
 ```
 
-A user clicking a button runs it. A second tab reacting to that click runs it. A *different user* seeing a live update runs it. The server pushing an update on its own — a timer, a job finishing — runs it. There's no separate real-time engine underneath: a second tab catching up and a background job pushing an update are the same pipeline, entered at a different point. What differs is **when** the action is enqueued and **which** connections receive the resulting patch:
+Clicks, other tabs, other users and timers on the server all use these steps. Two things differ: when the action runs, and which connections get the update:
 
-| What happened | When the action runs | Who gets the patch |
+| What happened | When the action runs | Who gets the update |
 |---|---|---|
 | This user clicked | Immediately, on their connection | This connection |
-| This user started slow work | Twice — once now, once when `livetemplate.Async` work completes | This connection |
-| Another tab should follow | After the action, via `ctx.Publish` | Same user's other tabs (or any subscribed connections) |
-| Another user should follow | After the action, via `ctx.Publish` to a shared topic | Everyone subscribed to that topic |
-| The server decided | Whenever the server calls `session.TriggerAction` | The target connection(s) |
+| This user started slow work | Twice: now, and again when the background work finishes | This connection |
+| Another tab should follow | After the action, through `ctx.Publish` | The same user's other tabs, or any subscribed connection |
+| Another user should follow | After the action, through `ctx.Publish` to a shared topic ([pubsub](#when-to-use-pubsub)) | Everyone subscribed to that topic |
+| The server decided | Whenever the server calls `session.TriggerAction` | The connections it names |
 
-Because it is one pipeline, the program does not get a new shape as it grows. The counter you build in [Your First App](/getting-started/your-first-app) and a multi-user booking system are the same program with more controller methods and a `Subscribe`/`Publish` call — not a single-page app bolted onto a server. You never learn a second model.
+So an app doesn't change shape as it grows. The counter in [Your First App](/getting-started/your-first-app) and a booking system for many users are the same kind of program, with more controller methods and a `Subscribe`/`Publish` call.
 
-## The three files
+## Files in an app
 
-A small LiveTemplate app usually starts with three files:
+A small app usually has three files:
 
-- `main.go` wires the template, controller, initial state, and HTTP handler.
-- A controller/state Go file defines the state struct and action methods.
-- A `.tmpl` file contains ordinary HTML and Go template expressions.
+- `main.go` sets up the template, controller, initial state and HTTP handler.
+- A Go file defines the state struct and the controller's action methods.
+- A `.tmpl` file holds ordinary HTML and Go template expressions.
 
-The [Your First App](/getting-started/your-first-app) tutorial uses this shape directly: `main.go`, `counter.go`, and `counter.tmpl`.
+[Your First App](/getting-started/your-first-app) uses these: `main.go`, `counter.go` and `counter.tmpl`.
 
-## What happens on click
+## What happens on a click
 
-Buttons and forms provide the routing key. A button like this:
+A button's `name` is the action it runs. This button:
 
 ```html
 <button name="increment">+1</button>
 ```
 
-dispatches to this controller method:
+calls this controller method:
 
 ```go
 func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Context) (CounterState, error) {
@@ -58,73 +56,66 @@ func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Cont
 }
 ```
 
-The method receives the current state and returns the next state. Return an error and the state does not commit; the template can render the error instead.
+The method receives the current state and returns the new state. If it returns an error, the state doesn't change, and the template can show the error.
 
 ## Where state lives
 
-The controller is where dependencies live: databases, loggers, clients, and other long-lived services. State is per session group and should contain serializable UI state.
+Put dependencies such as databases, loggers and API clients on the controller. State belongs to a session and holds the page's data, so keep it serializable.
 
-By default, anonymous visitors get a stable session group through a cookie. Tabs from the same browser share that group; different browsers get isolated groups. Authenticated apps can define their own grouping through an authenticator.
+By default, each browser gets its own session through a cookie. Tabs in the same browser share it, and different browsers each get their own. An app with logins can group sessions by user with an authenticator.
 
-## Transport fallback
+## With and without JavaScript
 
-The same controller action can run in three modes:
+The same controller action works in three modes:
 
-| Browser capability | What happens |
+| Browser | What happens |
 |---|---|
-| JavaScript disabled | The form submits normally and the browser navigates to the server-rendered response. |
-| JavaScript enabled, WebSocket disabled | The client intercepts the form, sends HTTP, and patches the DOM in place. |
-| JavaScript and WebSocket enabled | The client sends the action over WebSocket and receives DOM patches on the same connection. |
+| JavaScript off | The form submits normally and the browser loads the page the server renders. |
+| JavaScript on, WebSocket off | The client intercepts the form, sends it over HTTP, and patches the page in place. |
+| JavaScript and WebSocket on | The client sends the action over the WebSocket and receives patches on the same connection. |
 
-The app code does not need separate handlers for those modes. Progressive enhancement is a transport concern, not a different application model.
+You don't write separate handlers for these modes. Progressive enhancement changes how actions travel, not how you write the app.
 
-## DOM updates
+## Patching the page
 
-After an action changes state, LiveTemplate renders the template on the server and compares it to the previous render. The browser receives the changed parts and patches the current DOM instead of replacing the whole page.
+After an action, the server renders the template again and compares it with the previous render. The browser receives only the parts that changed and patches the page in place.
 
-That means templates remain the source of truth. The browser client is there to preserve focus, submit actions, apply patches, and handle optional client attributes; it is not a second application.
+So the template stays the single source of truth. The browser client submits actions, applies patches, keeps focus where it was, and runs any `lvt-*` attributes. It holds no app state of its own.
 
-Give repeated items a stable `data-key` and the diff can patch a row in place instead of removing and re-inserting it — see [Delete Row](/recipes/ui-patterns/lists/delete-row) for the shape.
+Give repeated items a stable `data-key`, and the client patches a changed row in place instead of removing it and adding it again. [Delete Row](/recipes/ui-patterns/lists/delete-row) shows how.
 
-This holds for nested structures too. A `{{define}}` block may invoke **itself**, so file trees, comment threads, and nested navigation render as ordinary templates and stay inside the reactive tree — editing one leaf five levels down sends a patch addressing that leaf, not its whole branch. The default depth cap is 128 (`WithMaxTemplateDepth`, or `LVT_MAX_TEMPLATE_DEPTH`) so self-referential *data* surfaces an error instead of overflowing the stack. The [File Tree recipe](/recipes/apps/file-tree) is a worked example.
+This works for nested data too. A `{{define}}` block can call itself, so file trees, comment threads and nested menus are ordinary templates. Editing one item five levels deep sends a patch for that item only. The [File Tree recipe](/recipes/apps/file-tree) is a full example.
+
+Recursion stops at a depth of 128 by default, so data that refers to itself shows an error instead of overflowing the stack. Change the limit with `WithMaxTemplateDepth` or the `LVT_MAX_TEMPLATE_DEPTH` environment variable.
 
 ## When to use lvt-* attributes
 
-Use plain HTML first:
+Start with plain HTML:
 
-- Use `<form method="POST">` for submits.
-- Use button `name` attributes for actions.
+- Use `<form method="POST">` to submit.
+- Use a button's `name` to pick the action.
 - Use normal inputs for form data.
-- Use links for navigation when a full page navigation is correct.
+- Use links when a full page load is the right behavior.
 
-Reach for `lvt-*` attributes when HTML cannot express the interaction cleanly: debounced input, instant client-side pending feedback, client-side DOM effects, click-away behavior, or SPA-style navigation that should keep the current LiveTemplate session.
+Add an `lvt-*` attribute when HTML can't express the interaction:
 
-Server-owned loading is deliberately *not* on that list. `livetemplate.Async` runs slow work off the event loop and `{{.lvt.Pending}}` renders the spinner, both through ordinary template conditionals — no attributes involved.
+- debounced input
+- instant feedback while a request is pending
+- client-side DOM effects
+- closing a menu on an outside click
+- moving between pages without losing the session
 
-## When to use pub/sub
+Loading spinners for slow work don't need attributes. `livetemplate.Async` runs the work in the background, and the template shows the spinner with `{{.lvt.Pending}}` in an ordinary `if`.
 
-You don't need pub/sub for a single form updating a single tab. Add it when another connection needs to react to an action.
+## When to use pubsub
 
-The smallest common case is same-user multi-tab sync:
+A single form updating a single tab doesn't need pubsub. Add it when another connection should react to an action.
 
-```go
-func (c *Controller) Mount(state State, ctx *livetemplate.Context) (State, error) {
-    _ = ctx.Subscribe(ctx.SelfTopic())
-    return state, nil
-}
+`Subscribe` signs the current connection up for a topic. `Publish` runs an action on every connection subscribed to that topic, after the current action succeeds. Other connections update only when you call both. [Step 6 of Your First App](/getting-started/your-first-app#step-6--sync-across-tabs) shows the smallest case, syncing one user's tabs, and [Pubsub](/recipes/pubsub) covers the rest.
 
-func (c *Controller) Save(state State, ctx *livetemplate.Context) (State, error) {
-    // mutate state or durable storage
-    ctx.Publish(ctx.SelfTopic(), "Refresh", nil)
-    return state, nil
-}
-```
+## Next steps
 
-`Subscribe` opts the current connection into a topic. `Publish` sends an action to subscribed peers after the current action succeeds. Without both parts, no peer update happens.
-
-## Next
-
-- [Your First App](/getting-started/your-first-app) builds the counter from scratch.
-- [Progressive Complexity](/guides/progressive-complexity) explains when to stay with plain HTML and when to add `lvt-*`.
-- [Pubsub](/recipes/pubsub) covers `Subscribe`/`Publish` peer fan-out, and [Server push](/recipes/server-push) covers server-initiated actions, in more detail.
-- [Session Reference](/reference/session) documents state persistence and session groups.
+- [Your First App](/getting-started/your-first-app) — build the counter from scratch.
+- [Progressive Complexity](/guides/progressive-complexity) — when plain HTML is enough and when to add `lvt-*`.
+- [Pubsub](/recipes/pubsub) — `Subscribe` and `Publish` in detail. [Server push](/recipes/server-push) covers actions the server starts on its own.
+- [Session Reference](/reference/session) — storing state and grouping sessions.
