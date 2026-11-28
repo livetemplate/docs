@@ -13,22 +13,25 @@ Make one connection's action update other connections: the same user's other tab
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
-sequenceDiagram
-    autonumber
-    participant TabA as Tab A (browser)
-    participant TabB as Tab B (browser)
-    participant Server as Go server
-    participant Sessions as Session registry
-
-    Note over TabA,TabB: Same user, two tabs, both connected to /todos<br/>Both ran ctx.Subscribe(ctx.SelfTopic()) in Mount
-    TabA->>Server: WS: action "Save", form data
-    Server->>Server: Save row, update Tab A state
-    Server->>Server: ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)
-    Server->>Sessions: Find the other connections subscribed to this topic
-    Sessions-->>Server: [Tab B connection]
-    Server-->>TabA: WS: Save response patch
-    Server-->>TabB: WS: RefreshTodos patch
-    Note over TabA,TabB: Both tabs render the same new state. <br/>Tab B never made an HTTP request.
+flowchart TD
+    press["Tab A: click Save"] e1@--> save["Save runs on the server"]
+    save e2@--> seenA["Tab A shows the new list"]
+    save e3@--> pub["Publish to SelfTopic()"]
+    pub e4@--> find["Server finds Tab B on the topic"]
+    find e5@--> refresh["RefreshTodos runs for Tab B"]
+    refresh e6@--> seenB["Tab B shows the new list"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    e6@{ animate: true }
+    classDef tabA fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
+    classDef tabB fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    class press,seenA tabA
+    class save,pub,find,refresh server
+    class seenB tabB
 ```
 
 ```go
