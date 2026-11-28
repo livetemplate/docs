@@ -1,20 +1,17 @@
 ---
 title: "Your First App"
-description: "Build a counter from scratch in 10 minutes. Walks through Tier 1 (no JavaScript) → JS client (in-place DOM patching) → multi-tab peer fan-out via Subscribe/Publish."
+description: "Build a counter in about ten minutes: a plain HTML form, then live updates, then sync across tabs."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/getting-started/your-first-app.md
 ---
 
 # Your First App
 
-Build a counter. The plain version takes about five minutes, the multi-tab
-version another five.
+Build a counter in about ten minutes: a plain HTML form first, then live updates, then sync across your tabs.
 
-The widget you end up with is already running further down this page. Click it.
+> Prerequisite: Go 1.22 or later.
 
-> Prerequisite: Go 1.22 or later, and you've already run [`go get github.com/livetemplate/livetemplate`](/getting-started/install) in some directory.
-
-## Step 1 — Set up the project
+## Step 1 — Create the project
 
 ```bash
 mkdir counter && cd counter
@@ -22,25 +19,28 @@ go mod init counter
 go get github.com/livetemplate/livetemplate
 ```
 
-You'll have a `go.mod` and an empty directory. Three files go in it: `counter.go` (state and handlers), `main.go` (wiring), and `counter.tmpl` (the template).
+You'll add three files: `counter.go`, `main.go` and `counter.tmpl`.
 
-## Step 2 — Define the state and handlers
+## Step 2 — Write the state and actions
 
-Create `counter.go`. First the state:
+In `counter.go`, add the state and a controller with two actions:
 
 ```go include="/examples/counter-basic/counter.go" lines="5-12"
 ```
 
-State is a value type, not a pointer — controllers receive a copy and return a (possibly modified) copy. The framework manages the swap.
-
-Then a controller and two action methods:
-
 ```go include="/examples/counter-basic/counter.go" lines="14-31"
 ```
 
-Action methods are exported on the controller, and their names ARE the action names — `Increment` and `Decrement` are what the template will reference. That's the whole app for now. Step 6 adds multi-tab sync by extending this same file.
+Each exported method is an action the template can call by name.
 
-Now wire it up in `main.go`:
+<details class="more">
+<summary>Why the state is a value, not a pointer</summary>
+
+Each action receives a copy of the state and returns the updated copy, and the library swaps it in. Returning an error leaves the old state in place.
+
+</details>
+
+Start the server in `main.go`:
 
 ```go
 package main
@@ -64,9 +64,7 @@ func main() {
 }
 ```
 
-`livetemplate.New("counter")` parses `counter.tmpl` from the same directory. `tmpl.Handle(controller, AsState(initial))` is the standard wiring — controller for actions, initial state for new sessions.
-
-By default LiveTemplate uses `AnonymousAuthenticator`, which gives each browser a stable session group via cookie. Two consequences worth knowing about now: each browser gets its own state (no cross-user leaks), and tabs from the same browser share that session group — the identity the peer-fan-out demo at Step 6 builds on.
+`Handle` pairs the controller with the state each new session starts with.
 
 ## Step 3 — Write the template
 
@@ -75,9 +73,7 @@ Create `counter.tmpl`:
 ```html include="/examples/counter/counter.tmpl"
 ```
 
-The `<button name="increment">` attribute is the routing trigger — clicking that button posts the form and the framework calls `Increment()` on the controller.
-
-The two `<link>` and `<script>` tags in `<head>` load the LiveTemplate JS client. Step 5 covers what they do.
+`<button name="increment">` calls `Increment`.
 
 ## Step 4 — Run it
 
@@ -85,38 +81,54 @@ The two `<link>` and `<script>` tags in `<head>` load the LiveTemplate JS client
 go run .
 ```
 
-Open `http://localhost:9090` in your browser to see your local counter. Or click `+1` and `-1` right here — the same source files, served by this docs site, running below:
+Open `http://localhost:9090`, or use the copy running here:
 
 ```embed-lvt path="/apps/counter-basic/" upstream="http://localhost:9091"
 ```
 
-Click and the count changes — no full-page reload, just a DOM patch streamed over WebSocket. That's the JS client at work.
+Each click updates the count in place, without a page reload.
 
-## Step 5 — Tier 1: it works without JavaScript
+## Step 5 — Turn JavaScript off
 
-Remove these two lines from the template:
+Remove the two client tags from the template:
 
 ```html
 <link rel="stylesheet" href="{{lvtClientStyleURL}}">
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-…and the counter still works. Each click does a full form POST and page reload (you'll see a brief flash). The framework re-renders. The browser navigates. **No JavaScript needed.**
+The counter still works: each click submits the form and reloads the page.
 
-This is LiveTemplate's Tier 1: forms POST, server re-renders, browser navigates. Add the JS client back (the two CDN lines) and the framework opens a WebSocket — your click sends a frame instead of a form POST, the server diffs the new render against the previous, and only the changed text node (`Counter: 1` → `Counter: 2`) is sent back as a patch.
+<details class="more">
+<summary>What the client changes</summary>
 
-Same Go code. Same template. Two lines of HTML promote the experience from server-rendered-with-reload to in-place reactive.
+With the tags in, the client opens a WebSocket. A click sends a message instead of a form POST. The server compares the new render with the previous one and sends back only the text that changed: `Counter: 1` becomes `Counter: 2`.
 
-## Step 6 — Multi-tab sync (peer fan-out)
+The Go code and the template are the same either way. This is Tier 1 of [progressive complexity](/guides/progressive-complexity): plain forms that work with no JavaScript.
 
-So far the counter reacts within a single tab. To make every tab of the same session stay in lockstep, go back to `counter.go` and add two things — a `Mount` method, and one line per action (highlighted):
+</details>
+
+## Step 6 — Sync across tabs
+
+Add a `Mount` method and one line per action to `counter.go` (highlighted):
 
 ```go include="/examples/counter/counter.go" lines="17-45" highlight="20,32,41"
 ```
 
-Two things make multi-tab sync work. In `Mount`, `ctx.Subscribe(ctx.SelfTopic())` opts the connection in to peer fan-out for its own session (`SelfTopic()` resolves to the reserved-namespace string `lvt:session:<groupID>` and is ACL-exempt). Then in each action, `ctx.Publish(ctx.SelfTopic(), "Increment", nil)` (and the matching `Decrement`) fans the named action out to every other connection that subscribed. Without the Subscribe, the Publish has no receiver; without the Publish, no peer ever runs the action. With both, the tabs stay in lockstep.
-
-To prove it, here are two embeds against the same counter, side by side:
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    a["Tab A: Increment()"] e1@-- "Publish(SelfTopic(), Increment)" --> topic(("Your session's topic"))
+    topic e2@--> b["Tab B runs Increment()"]
+    topic e3@--> c["Tab C runs Increment()"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class a you
+    class b,c seen
+```
 
 <div class="firstapp-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
 
@@ -128,25 +140,20 @@ To prove it, here are two embeds against the same counter, side by side:
 
 </div>
 
-Click `+1` in one — watch the other update in real time. They're talking to the same upstream session, and the Mount-side `Subscribe(SelfTopic())` plus action-side `Publish(SelfTopic(), ...)` are what makes them stay synced. (On a narrow viewport the embeds stack vertically — the fan-out still works.)
+Click `+1` in one counter, and the other follows. `Subscribe` in `Mount` signs the tab up for `SelfTopic()`, a topic only your tabs share. `Publish` in each action runs the same action in your other tabs.
 
-> **Why does this stay scoped to your browser?** LiveTemplate's default authenticator (`AnonymousAuthenticator`) uses a cookie to assign each browser a stable session group. Tabs from the same browser share that group — that's why the two embeds above sync. Different browsers — or an incognito window in the same browser — get different cookies, different groups, and isolated state. For a public docs site this is the right default: every visitor gets a clean slate, and the peer-fan-out demo still proves the feature within their own browser. See [Recipes/Counter, deeper](/recipes/counter/) for the full session-group + scaling story.
+<details class="more">
+<summary>Why only your tabs sync</summary>
 
-## What you just built
+By default (`AnonymousAuthenticator`), each browser gets its own session through a cookie, and the two counters above share yours. Another browser, or a private window, gets a different cookie and its own counter. On a public site that's the right default: every visitor starts fresh.
 
-You wrote a counter that:
+You need both calls. Without `Subscribe` no tab receives the update, and without `Publish` none is sent. [Counter (Deep Dive)](/recipes/counter/) covers sessions and scaling, and [Pubsub](/recipes/pubsub) covers topics.
 
-- works without JavaScript (Tier 1)
-- patches the DOM in place once the JS client loads
-- syncs across browser tabs and embedded widgets in real time
+</details>
 
-…in about 50 lines of Go and HTML. No build step, and the template language is the one in the standard library. The two embeds above? They're the same code rendered live. Every click you've done has gone through your handler, published to peer tabs via `ctx.Publish`, and patched the DOM.
+## Next steps
 
-## What next?
-
-- [Progressive Complexity](/guides/progressive-complexity) — when to reach for `lvt-*` attributes (Tier 2) and when to stay in Tier 1.
-- [How a LiveTemplate Update Flows](/recipes/architecture-flow) — the sequence diagram of what happened between your click and the DOM patch.
-- [UI pattern recipes](/recipes/ui-patterns/) — 33 live, reactive UI idioms you can copy. Forms, lists, search, real-time, navigation, feedback.
-- [Server API reference](/reference/api) — `New`, `Handle`, `Context`, action method dispatch.
-- [Pubsub](/recipes/pubsub) / [Server push](/recipes/server-push) — when to use `Subscribe`/`Publish` peer fan-out vs `TriggerAction()`, and how sessions are scoped.
-- [App recipes](/recipes/apps/) — runnable apps including chat, todos, file uploads, auth.
+- [Progressive Complexity](/guides/progressive-complexity) — when to add `lvt-*` attributes and when plain HTML is enough.
+- [UI patterns](/recipes/ui-patterns/) — 33 small examples to copy: forms, lists, search, navigation, real-time updates and feedback.
+- [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) — syncing other sessions, and sending updates from the server.
+- [App recipes](/recipes/apps/) — complete apps: chat, todos, file uploads and login.

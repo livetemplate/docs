@@ -86,8 +86,8 @@ func (c *Controller) SelectSeat(state State, ctx *livetemplate.Context) (State, 
 }
 ```
 
-Both the clicking user and every peer end up running the same
-`project`-and-diff path — the [one model, every surface](/getting-started/mental-model#one-model-every-surface)
+Both the clicking user and everyone else viewing the page end up running the same
+`project`-and-diff path — the [update cycle](/getting-started/mental-model#the-update-cycle)
 pipeline. A publish skips the connection that called it, which
 is why `SelectSeat` re-projects its own state *and* publishes.
 

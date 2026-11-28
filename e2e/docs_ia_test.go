@@ -51,7 +51,7 @@ func TestDocsIASidebarSections(t *testing.T) {
 }
 
 // TestDocsIAIntroduction asserts the new Introduction page renders with its
-// heading and the three "where to go next" links into the Learn spine.
+// heading and the three "Next steps" links into the Learn spine.
 func TestDocsIAIntroduction(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
