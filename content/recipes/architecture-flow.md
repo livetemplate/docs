@@ -7,34 +7,51 @@ source_path: content/recipes/architecture-flow.md
 
 # How a LiveTemplate Update Flows
 
-A walkthrough of the moving parts behind a single user interaction — from browser click to DOM patch — rendered as a sequence diagram you can step through.
+Follow one click from the browser to the controller and back as a patch to the page.
 
-> **Tip.** Hit the presentation-mode button (top-right) to walk through the H2 sections one at a time. Useful for demos, screen-share-friendly.
-
-## The full flow at a glance
+## The flow
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    participant Browser
-    participant Client as @livetemplate/client
-    participant Server as Go server
-    participant State as Controller state
-    participant Diff as Diff engine
-
-    Browser->>Client: User clicks #lt;button name="Save"#gt;
-    Client->>Server: WebSocket frame: {action: "Save", form: {...}}
-    Server->>State: Resolve session, route to Save() handler
-    State->>State: Mutate state.Items
-    State->>Diff: Render template against new state
-    Diff->>Server: Patch operations (path, op, value)
-    Server-->>Client: WebSocket frame: {patches: [...]}
-    Client->>Browser: Apply patches to DOM (no full re-render)
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    s1["1. Click Save"]
+    s2["2. Send it over the WebSocket"]
+    s3["3. Route to Save()"]
+    s4["4. Save() updates state"]
+    s5["5. Render the template"]
+    s6["6. Diff with the last render"]
+    s7["7. Receive the patches"]
+    s8["8. Patch the page"]
+    s1 e1@--> s2
+    s2 e2@--> s3
+    s3 e3@--> s4
+    s4 e4@--> s5
+    s5 e5@--> s6
+    s6 e6@--> s7
+    s7 e7@--> s8
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    e6@{ animate: true }
+    e7@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class s1 you
+    class s8 seen
 ```
 
-## 1. The user interacts
+Steps 1 and 2 happen in the browser, 3 to 6 on the server, and 7 and 8 on the way back.
 
-Standard HTML emits a click. There's no `onclick=` handler — just a `name="Save"` attribute on a `<button>` inside a `<form>`.
+<details class="more">
+<summary>Presenting this page as slides</summary>
+
+The presentation-mode button at the top right hides the sidebar and shows one H2 section at a time; the arrow keys move between them.
+
+</details>
+
+## Clicking a button
 
 ```html
 <form name="save-form">
@@ -43,52 +60,36 @@ Standard HTML emits a click. There's no `onclick=` handler — just a `name="Sav
 </form>
 ```
 
-The `@livetemplate/client` script — loaded once per page — intercepts the submit, packages the form data, and ships it over an existing WebSocket connection.
+No `onclick`. The `@livetemplate/client` script catches the submit and sends the form data over the open WebSocket.
 
-## 2. The server routes the action
-
-The server has a controller registered against the route. The `Save` button's name maps to a `Save(ctx)` method on the controller. There is no router-config table — the method name **is** the route.
+## Running the action
 
 ```go
-func (c *NotesController) Save(ctx *livetemplate.Context) {
-    var req struct{ Title string }
-    ctx.BindAndValidate(&req)
-    c.state.Items = append(c.state.Items, Item{Title: req.Title})
+func (c *NotesController) Save(state NotesState, ctx *livetemplate.Context) (NotesState, error) {
+    state.Items = append(state.Items, Item{Title: ctx.GetString("title")})
+    return state, nil
 }
 ```
 
-## 3. The state mutates
+The button's name picks the method, so there is no route table. `Save` returns the new state, with no diffing or DOM code.
 
-The controller holds a struct of plain Go fields. `Save` appends an item — that's it. No diffing logic in user code, no manual DOM bookkeeping, no virtual-DOM tree to construct.
-
-## 4. The diff engine produces patches
-
-After every action, LiveTemplate re-renders the page's Go template against the new state, then diffs against the previously-rendered HTML. The output is a small list of patch operations — `replace this attribute`, `insert this child at index N`, `remove this node`.
-
-The patches travel back to the browser as a single WebSocket frame, typically under 1 KB even for visible UI changes.
-
-## 5. The client applies patches
-
-`@livetemplate/client` walks the patch list and mutates the live DOM in place. There is no React-style reconciliation step, no full innerHTML reset. The browser keeps focus, keeps scroll position, keeps in-flight CSS animations.
-
-## See the flow in action
-
-The widget below is a real LiveTemplate counter — the same one from [Your First App](/getting-started/your-first-app), embedded inline. Click `+1`. Every step of the diagram above happens, every time:
+## Rendering and patching
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" height="220px"
 ```
 
-Open browser DevTools → Network → WS to watch the WebSocket frames flow. The action frame goes up; the patch frame comes back. No reload, no full re-render — just the changed text node.
+Click `+1` with DevTools open at Network, then WS. The action frame goes up and a patch for one text node comes back.
 
-## What you can change to see this in action
+<details class="more">
+<summary>What a patch contains</summary>
 
-Open the [todos example](/recipes/todos/) in two browser tabs. Add an item in tab 1 — it appears in tab 2 within ~30ms because each tab opted into peer fan-out via `ctx.Subscribe(ctx.SelfTopic())` in `Mount`, and the controller calls `ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)` after each shared mutation.
+The server renders the template against the new state and diffs it with the last render. The result is a short list of operations: replace an attribute, insert a child, remove a node. The client applies them to the live DOM in place, so focus, scroll position and running CSS animations survive.
 
-## How this page works
+</details>
 
-This page is itself two interactive tinkerdown features:
+## Next steps
 
-- The **Mermaid block** above is a fenced ` ```mermaid ` code block. Tinkerdown's bundled mermaid runtime renders it client-side as an SVG sequence diagram on page load.
-- **Presentation mode** is the icon to the upper right of the page chrome. Clicking it sets `body.presentation-mode`, which hides the sidebar and walks through H2 sections one at a time using the keyboard arrows. No markdown syntax required — every H2 becomes a slide.
-
-This means a single markdown file doubles as both **reference documentation** (when read top-to-bottom) and a **walkthrough talk** (when presented). The diagram source lives next to the prose explaining it — they cannot drift.
+- [Mental Model](/getting-started/mental-model) — the same cycle for every kind of update.
+- [Your First App](/getting-started/your-first-app) — build this counter.
+- [Todos](/recipes/todos/) — open it in two tabs to see an action reach the other tab.
+- [Pubsub](/recipes/pubsub) — how `Subscribe` and `Publish` sync across tabs.

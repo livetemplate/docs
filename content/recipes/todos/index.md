@@ -94,7 +94,7 @@ None of those changes the recipe's *shape* — the same controller methods, the 
 
 ## What next?
 
-- [Counter, deeper](/recipes/counter/) — the same `Subscribe(SelfTopic())` + `Publish` peer-fan-out pattern this app uses for multi-tab refresh, in isolation.
+- [Counter (Deep Dive)](/recipes/counter/) — the same `Subscribe(SelfTopic())` + `Publish` pattern this app uses to sync across tabs, on its own.
 - [Reference — Authentication](/reference/authentication) — the full `Authenticator` interface and the contracts `BasicAuthenticator` implements.
 - [Reference — Components](/reference/components) — the modal + toast APIs, plus the rest of `lvt/components`.
-- [Pubsub](/recipes/pubsub) / [Server push](/recipes/server-push) — explicit `Publish` peer fan-out vs. `TriggerAction` server push.
+- [Pubsub](/recipes/pubsub) / [Server push](/recipes/server-push) — `Publish` to sync across tabs vs. `TriggerAction` server push.

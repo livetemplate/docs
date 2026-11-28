@@ -5,38 +5,46 @@ description: "How the LiveTemplate docs site dogfoods tinkerdown, embedded recip
 
 # How This Docs Site Works (Meta)
 
-A docs site for a framework should answer the implicit question every visitor brings: *"OK, but is this thing real? Could I actually build something with it?"*. The most honest answer is to be one yourself.
+This site is a [tinkerdown](https://github.com/livetemplate/tinkerdown) app, running on LiveTemplate. This page shows how it ships, the framework bugs it found, and a live count from its own data source.
 
-This site is a [tinkerdown](https://github.com/livetemplate/tinkerdown) app — markdown files, one configuration file, no React. tinkerdown renders every page you see, running on top of LiveTemplate. The bug-finding loop is a feedback cycle: building the docs uncovers latent issues in the framework, and we fix them in the framework rather than working around them in the site.
-
-## The shape of the dogfood loop
+## Build and release loop
 
 ```mermaid
-flowchart LR
-    Author([Author writes markdown]) --> Site[livetemplate/docs<br/>site repo]
-    Site --> Fly[fly.io deploy<br/>tinkerdown serves]
-    Fly --> Reader([Reader hits the page])
-    Reader -->|finds a bug| Issue[GitHub issue or e2e failure]
-    Issue --> Tink[livetemplate/tinkerdown<br/>generic fix lands]
-    Tink -->|new release| Site
-    Site --> Sync[GitHub Action sync<br/>from source repos]
-    Sync --> Site
-
-    style Tink fill:#fff3cd,stroke:#ffc107
-    style Issue fill:#f8d7da,stroke:#dc3545
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    author["An author writes Markdown"] e1@--> site["livetemplate/docs repo"]
+    sync["GitHub Action syncs docs from source repos"] e2@--> site
+    site e3@--> fly["fly.io deploys it, tinkerdown serves it"]
+    fly e4@--> reader["A reader opens the page"]
+    reader e5@--> issue["A bug: GitHub issue or e2e failure"]
+    issue e6@--> fix["A generic fix lands in tinkerdown"]
+    fix e7@--> release["New tinkerdown release"]
+    release e8@--> site
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    e6@{ animate: true }
+    e7@{ animate: true }
+    e8@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class author you
+    class reader seen
 ```
 
-Concrete examples this site found and the framework absorbed:
+Fixes land in tinkerdown, for every site, never as workarounds here.
 
-- **`ws://` for HTTPS pages** (G11) — every interactive block silently failed under HTTPS. The site was the first HTTPS-served tinkerdown deployment with `lvt-source` blocks; the bug had no other discovery path.
-- **gzip empty-stream tail** — `compressionMiddleware`'s deferred `gz.Close()` flushed a 23-byte trailing gzip frame that Chrome rejected as `ERR_CONTENT_DECODING_FAILED`. Caught when the patterns reverse-proxy started erroring.
-- **CSS source-order specificity** for theme overrides — token customisation was being defeated by tinkerdown's own default CSS being declared *after* the override.
+## Bugs the site found
 
-None of these would have surfaced in unit tests. They needed a real, reasonably-trafficked site running with real assets.
+- **`ws://` on HTTPS pages** (G11). Every interactive block failed silently under HTTPS. This was the first tinkerdown deployment to serve `lvt-source` blocks over HTTPS.
+- **An empty gzip tail.** The deferred `gz.Close()` in `compressionMiddleware` flushed a 23-byte gzip frame, and Chrome rejected it with `ERR_CONTENT_DECODING_FAILED`.
+- **CSS order for theme overrides.** Tinkerdown declared its default CSS *after* the override, so token changes lost.
 
-## Live numbers from this very page
+Unit tests missed all three. They needed a real site with real traffic.
 
-The catalog this site exposes is itself driven by the same `lvt-source="patterns"` REST binding the site uses everywhere:
+## Live pattern count
 
 ```lvt
 <div lvt-source="patterns">
@@ -52,23 +60,23 @@ The catalog this site exposes is itself driven by the same `lvt-source="patterns
 </div>
 ```
 
-That number isn't hardcoded. It's a server-side template render, executed when this page loaded, against a live JSON endpoint of the same docs binary that's serving you this page.
+The server rendered that number when the page loaded, from a JSON endpoint on the binary serving this page.
 
-## What's in the site that isn't in tinkerdown core
+## Next steps
 
-A few site-specific moving parts live in the [`livetemplate/docs`](https://github.com/livetemplate/docs) repo, not in tinkerdown itself:
+- [How a LiveTemplate Update Flows](/recipes/architecture-flow) — what happens between a click and a DOM patch.
+- [Live Framework Releases](/recipes/live-releases) — a second REST source, bound to GitHub.
+- [UI pattern recipes](/recipes/ui-patterns/) — the catalog, itself a recipe.
+
+## Appendix
+
+### What lives in the docs repo
 
 | Piece | Lives in | Why not in tinkerdown |
 |---|---|---|
 | Source-of-truth matrix (which repo owns which doc) | `content/_meta/source-of-truth.{md,yaml}` | Specific to *this* docs site's content layout |
 | Sync program (cross-repo content mirror) | `cmd/sync/` (Go) | Specific to this site's release-tag-driven sync model |
 | GitHub Actions sync workflow | `.github/workflows/sync.yml` | Per-deployment ops choice |
-| Recipes content (this page included) | `content/recipes/` | Just markdown |
+| Recipes content (this page included) | `content/recipes/` | Markdown |
 
-Everything else — proxy routing, theme tokens, mermaid bundling, `lvt-source` REST, `wss://` scheme detection, edit-on-GitHub links — lives in tinkerdown as **generic features**. The discipline is: *if the site needs it, tinkerdown should provide it for any site*.
-
-## Reading list
-
-- [How a LiveTemplate Update Flows](/recipes/architecture-flow) — what happens between a click and a DOM patch
-- [Live Framework Releases](/recipes/live-releases) — proves a 2nd REST source works
-- [The UI pattern recipes catalog itself](/recipes/ui-patterns/) — recipe 1, doubled as the catalog page
+Everything else is a generic tinkerdown feature: proxy routing, theme tokens, Mermaid bundling, `lvt-source` REST, `wss://` scheme detection and edit-on-GitHub links.

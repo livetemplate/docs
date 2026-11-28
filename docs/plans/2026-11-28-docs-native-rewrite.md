@@ -8,8 +8,9 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 
 ## State
 
-Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -62%) with three styled, animated diagrams on Mermaid 12 (tinkerdown v0.11.2, docs#167). Awaiting review. Awaiting review. Next: Phase 2.
+Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, merged).
+Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phase 2 done on
+`docs-phase-2`, awaiting review. Next: Phase 3.
 
 ## Decisions
 
@@ -265,7 +266,14 @@ Implementation: architecture-flow's numbered sentence headings become labels,
 plus pubsub, server-push and formnovalidate, how-this-site-works ("The shape of
 the dogfood loop"). Fix the `sharedAuth` reference.
 Acceptance: as above.
-Learn: —
+Learn: three agents rewrote the nine pages in parallel from the plan, the
+Phase 1 pages as examples, and the diagram template; read path 4,329 to 1,648
+words (-61%). A sequence diagram with five participants renders at about 6px on
+a 390px phone, so architecture-flow became a top-down flowchart of the same
+eight steps; four participants (pubsub) stays readable. An agent's report of a
+`validate` failure came from the `dev` tinkerdown on PATH. `/simplify` caught
+pubsub's prose contradicting the library: `Publish` skips the sender
+(`GetByTopicExcept`), so it reaches every other subscribed connection.
 
 ### Phase 3: recipe indexes (5 pages)
 

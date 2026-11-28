@@ -7,7 +7,7 @@ source_path: content/guides/index.md
 
 # Concepts
 
-One model, explained from a few angles — plus the how-it-works deep dives. Start with the first two if you've just finished [Learn](/getting-started/); reach for the rest when you need the detail.
+One model, explained from a few angles — plus the how-it-works pages. Start with the first two if you've just finished [Learn](/getting-started/); reach for the rest when you need the detail.
 
 ## The model
 

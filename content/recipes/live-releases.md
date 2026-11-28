@@ -5,7 +5,7 @@ description: "A live REST-backed docs page that fetches recent LiveTemplate rele
 
 # Live Framework Releases
 
-The latest LiveTemplate releases, fetched from the GitHub Releases API on page load. This page proves the docs site can bind to **any** REST endpoint, not just the patterns API — same `lvt-source` block type, different upstream.
+The latest LiveTemplate releases, fetched from the GitHub Releases API when the page loads. The same `lvt-source` block that reads the patterns API can bind any REST endpoint.
 
 ```lvt
 <div lvt-source="releases" class="releases-feed">
@@ -36,9 +36,7 @@ The latest LiveTemplate releases, fetched from the GitHub Releases API on page l
 </div>
 ```
 
-## How this page works
-
-This page binds to a `releases` source declared in the docs site's `tinkerdown.yaml`:
+## The source definition
 
 ```yaml
 sources:
@@ -49,14 +47,16 @@ sources:
       ttl: 1h          # GitHub allows 60 unauth requests/hour; 1h cache keeps us well under
 ```
 
-Two things to notice:
+The block reads `releases` from the site's `tinkerdown.yaml`. The one-hour cache calls GitHub once an hour per machine, under its limit of 60 unauthenticated requests.
 
-- **Cache TTL of 1 hour.** GitHub's unauthenticated rate limit is 60 requests/hour from a given IP. Without caching, every page view would hit the API directly. The 1h cache means even at hundreds of visits per hour, the API is only called once per hour per docs-site machine.
-- **No authentication.** `releases` is a public endpoint, so it needs no `headers:` block. For private endpoints (a private repo, an internal API behind a token), tinkerdown's `headers:` block supports `${ENV_VAR}` expansion so secrets never live in the YAML.
+<details class="more">
+<summary>Private endpoints and tokens</summary>
 
-## Adding more REST sources
+`releases` is public, so it needs no `headers:` block. For a private repo or an internal API behind a token, the `headers:` block expands `${ENV_VAR}`, and the secret stays out of the YAML.
 
-The pattern generalises. Want to surface a status page, a build dashboard, or your own API? Add another source:
+</details>
+
+## Adding another source
 
 ```yaml
 sources:
@@ -70,6 +70,16 @@ sources:
     result_path: data.incidents
 ```
 
-Then any markdown page can render it with `<table lvt-source="status" lvt-columns="title,impact,started_at">` — no Go code, no template registration, just a YAML entry and an attribute.
+Any page can then render it with `<table lvt-source="status" lvt-columns="title,impact,started_at">`. No Go code.
 
-For more REST source options (`result_path`, `query_params`, `retry`, `auto_bind: false`), see the [tinkerdown source reference](https://github.com/livetemplate/tinkerdown).
+<details class="more">
+<summary>Other REST source options</summary>
+
+`result_path`, `query_params`, `retry` and `auto_bind: false` are in the [tinkerdown source reference](https://github.com/livetemplate/tinkerdown).
+
+</details>
+
+## Next steps
+
+- [How This Docs Site Works](/recipes/how-this-site-works) — the site's build loop and its other live source.
+- [UI pattern recipes](/recipes/ui-patterns/) — the catalog the patterns source feeds.

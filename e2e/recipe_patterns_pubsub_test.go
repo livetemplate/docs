@@ -1,6 +1,6 @@
 // Verifies the /recipes/pubsub recipe page renders and the embed-lvt block
 // for the Pubsub pattern successfully inlines its widget. The page carries
-// several embeds (two synced counters in the "Watch it in action" demo plus
+// several embeds (two synced counters in the "Two tabs, one counter" demo plus
 // the Pubsub pattern widget), so this test targets the pattern embed by its
 // data-embed-path rather than the first mount on the page. The
 // Send/NewMessage cross-tab fan-out flow is exercised by the upstream

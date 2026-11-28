@@ -5,55 +5,70 @@ description: "A decision tree for choosing plain HTML first and adding lvt-* att
 
 # When to Reach for `lvt-*` (Decision Tree)
 
-LiveTemplate has two tiers. **Tier 1** is plain HTML — `<form method="POST">`, `<a href="...">`, no JavaScript. **Tier 2** is the `lvt-*` attribute layer — debounced inputs, animations, optimistic UI, scoped DOM updates.
+Walk this tree before you write the next interaction. It tells you whether plain HTML is enough (Tier 1: forms and links, no JavaScript) or the interaction needs an `lvt-*` attribute (Tier 2).
 
-The framework's prevailing rule: **don't reach for Tier 2 unless Tier 1 has demonstrably hit its ceiling**. This page renders that rule as a decision tree you can walk before writing the next interaction.
+## The decision tree
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
-    Start([New interaction to implement]) --> Q1{Does the user submit<br/>a form or click a link?}
-
-    Q1 -->|Yes| T1A[Use Tier 1: standard form/anchor.<br/>Action method on controller dispatches.]
-    Q1 -->|No, it fires on input/keypress/focus| Q2
-
-    Q2{Is debounce or<br/>throttle required?} -->|Yes| T2A
-    Q2 -->|No| Q3
-
-    Q3{Is optimistic UI<br/>required?<br/>e.g., grey out a button<br/>before server responds} -->|Yes| T2B
-    Q3 -->|No| Q4
-
-    Q4{Does the page need to<br/>re-render only ONE region<br/>without a full POST round-trip?} -->|Yes| T2C
-    Q4 -->|No| Q5
-
-    Q5{Is there a visual<br/>transition the user<br/>must see?<br/>e.g., row fade-in} -->|Yes| T2D
-    Q5 -->|No| T1B
-
-    T1A --> Done1[Done — pure server-side rendering]
-    T1B[Use Tier 1 anyway.<br/>If a need surfaces later, layer on lvt-* THEN.] --> Done2[Done — keep it simple]
-
-    T2A[lvt-on:input + Change handler] --> Done3
-    T2B[lvt-el:setAttr or lvt-fx:* on the action source] --> Done3
-    T2C[lvt-target / lvt-region wrapping the partial] --> Done3
-    T2D[lvt-fx:animate / lvt-fx:highlight] --> Done3
-
-    Done3[Done — layer on Tier 2 here, NOT site-wide]
-
-    style T1A fill:#d4edda,stroke:#28a745
-    style T1B fill:#d4edda,stroke:#28a745
-    style T2A fill:#fff3cd,stroke:#ffc107
-    style T2B fill:#fff3cd,stroke:#ffc107
-    style T2C fill:#fff3cd,stroke:#ffc107
-    style T2D fill:#fff3cd,stroke:#ffc107
+    start(["New interaction"]) e1@--> q1{"Does the user submit<br/>a form or follow a link?"}
+    q1 e2@-->|Yes| t1a["Tier 1: a form or link.<br/>A controller method runs."]
+    q1 e3@-->|"No, it fires on input,<br/>a key press or focus"| q2{"Does it need<br/>debounce or throttle?"}
+    q2 e4@-->|Yes| t2a["lvt-on:input and a Change handler"]
+    q2 e5@-->|No| q3{"Does the button need to change<br/>before the server answers?"}
+    q3 e6@-->|Yes| t2b["lvt-el:setAttr or lvt-fx:*<br/>on the button"]
+    q3 e7@-->|No| q4{"Should only one region<br/>update, without a full POST?"}
+    q4 e8@-->|Yes| t2c["lvt-target or lvt-region<br/>around the partial"]
+    q4 e9@-->|No| q5{"Does the user need to see<br/>a transition, such as a row fading in?"}
+    q5 e10@-->|Yes| t2d["lvt-fx:animate or lvt-fx:highlight"]
+    q5 e11@-->|No| t1b["Tier 1 anyway.<br/>Add lvt-* later, if a need comes up."]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    e6@{ animate: true }
+    e7@{ animate: true }
+    e8@{ animate: true }
+    e9@{ animate: true }
+    e10@{ animate: true }
+    e11@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class start,q1,q2,q3,q4,q5 you
+    class t1a,t1b,t2a,t2b,t2c,t2d seen
 ```
 
-## Why this matters
+Start at Tier 1. When a path ends at Tier 2, add the attribute to that element only, not to the whole page.
 
-Every Tier 2 attribute is a small JavaScript dependency in the user's browser — a thing that can fail, can race, can accumulate. The framework makes the **escape hatch opt-in per element**, not a global mode. A page can be 95% Tier 1 with one `<input lvt-on:input>` for live search and that's a feature, not a smell.
+<details class="more">
+<summary>Why each lvt-* attribute has a cost</summary>
 
-The most common Tier 2 over-application is **using `lvt-on:click` for a button that's inside a `<form>`**. If the form already has `name="Save"`, you don't need anything — submit dispatches. The Tier 2 layer is for cases where standard form/anchor semantics are inadequate, not for "everything I'd write in React."
+Every Tier 2 attribute is a little JavaScript in the user's browser: something that can fail, race or pile up. So the attributes work per element, never as a page-wide mode. A page can be 95% Tier 1 with one `<input lvt-on:input>` for live search, and that is fine.
 
-## How this page works
+</details>
 
-This decision tree is a `mermaid` flowchart block — `\`\`\`mermaid` fence with a flowchart definition. Tinkerdown's bundled mermaid runtime renders it client-side after `DOMContentLoaded`. No template binding, no server round-trip — just a markdown block that becomes an SVG diagram.
+## Buttons inside a form
 
-For more on Tier 1 vs Tier 2 see the canonical reference at [Progressive Complexity](/guides/progressive-complexity).
+```html
+<form method="POST">
+    <button name="Save">Save</button>
+</form>
+```
+
+A button inside a `<form>` needs no `lvt-on:click`. If it has `name="Save"`, submitting the form runs `Save`.
+
+Tier 2 is for what forms and links can't do, not for everything a React app would do in the browser.
+
+<details class="more">
+<summary>How the diagram renders</summary>
+
+The tree is a `mermaid` code block. The Mermaid runtime that ships with Tinkerdown draws it as SVG in the browser after `DOMContentLoaded`, with no template binding and no server round trip.
+
+</details>
+
+## Next steps
+
+- [Progressive Complexity](/guides/progressive-complexity) — Tier 1 and Tier 2 in full.
+- [Custom Attributes](/recipes/custom-attributes) — write your own `lvt-x:*` attribute.
