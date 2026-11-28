@@ -50,12 +50,7 @@ func TestChatE2E(t *testing.T) {
 	}
 
 	// Start chat server using e2etest helper
-	serverCmd := e2etest.StartTestServer(t, "main.go", serverPort)
-	defer func() {
-		if serverCmd != nil && serverCmd.Process != nil {
-			serverCmd.Process.Kill()
-		}
-	}()
+	e2etest.StartTestServer(t, "main.go", serverPort)
 
 	serverURL := fmt.Sprintf("http://localhost:%d", serverPort)
 	t.Logf("✅ Test server ready at %s", serverURL)

@@ -1,8 +1,6 @@
 // Package loginrecipe_test exercises the login recipe end-to-end.
-// Test shape matches the progressive-enhancement suite: a hand-rolled
-// startServer helper with bytes.Buffer log capture, cmd.WaitDelay-
-// bounded reap, and a 1s-timeout readiness probe with two-
-// consecutive-success debouncing.
+// Test shape matches the progressive-enhancement suite: startServer
+// runs the recipe with e2etest.StartServer.
 //
 // Two test functions:
 //
@@ -14,12 +12,10 @@
 package loginrecipe_test
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -43,102 +39,29 @@ func startServer(t *testing.T) (int, func()) {
 	return startServerAt(t, "/")
 }
 
-// startServerAt is the non-root variant. The test-server's main.go
-// reads MOUNT_PATH and mounts the recipe under that prefix with
-// http.StripPrefix — mirroring cmd/site's mount of /apps/login/.
-// Mirrors the progressive-enhancement helper otherwise — same WaitDelay,
-// same readiness gate, same on-failure log dump.
+// startServerAt mounts the recipe under mountPath, as cmd/site mounts it
+// at /apps/login/. The test server reads MOUNT_PATH.
 func startServerAt(t *testing.T, mountPath string) (int, func()) {
 	t.Helper()
-
-	port, err := e2etest.GetFreePort()
-	if err != nil {
-		t.Fatalf("Failed to get free port for server: %v", err)
-	}
-	portStr := fmt.Sprintf("%d", port)
-	serverURL := fmt.Sprintf("http://localhost:%d%s", port, mountPath)
-
-	t.Logf("Starting test server on port %s (mount: %s)", portStr, mountPath)
-	cmd := exec.Command("go", "run", "./cmd")
-	cmd.Env = append(os.Environ(), "PORT="+portStr, "LVT_DEV_MODE=true", "MOUNT_PATH="+mountPath)
-
-	var serverLog bytes.Buffer
-	cmd.Stdout = &serverLog
-	cmd.Stderr = &serverLog
-
-	// `go run .` forks a compiled child binary; SIGKILL on the parent
-	// doesn't propagate, so the child's stdout pipe can stay open and
-	// stall Wait() forever. WaitDelay (Go 1.20+) closes the I/O
-	// goroutines after the delay so Wait() returns even when the child
-	// holds the pipe open.
-	cmd.WaitDelay = 2 * time.Second
-
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Failed to start server: %v", err)
-	}
-
-	cleanup := func() {
-		if cmd.Process == nil {
-			return
-		}
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-	}
-
-	readyClient := &http.Client{Timeout: 1 * time.Second}
-
-	const requiredSuccesses = 2
-	consecutiveSuccesses := 0
-	var lastErr error
-	ready := false
-	for i := 0; i < 50; i++ {
-		resp, err := readyClient.Get(serverURL)
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == 200 {
-				consecutiveSuccesses++
-				if consecutiveSuccesses >= requiredSuccesses {
-					time.Sleep(100 * time.Millisecond)
-					ready = true
-					break
-				}
-			} else {
-				lastErr = fmt.Errorf("status %d", resp.StatusCode)
-				consecutiveSuccesses = 0
-			}
-		} else {
-			lastErr = err
-			consecutiveSuccesses = 0
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-
-	if !ready {
-		cleanup()
-		t.Logf("--- server stdout/stderr ---\n%s\n--- end server output ---", serverLog.String())
-		t.Fatalf("Server failed to start within 10 seconds. Last error: %v", lastErr)
-	}
-
-	t.Logf("Test server ready at %s", serverURL)
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("--- server stdout/stderr ---\n%s\n--- end server output ---", serverLog.String())
-		}
+	srv := e2etest.StartServer(t, e2etest.ServerOptions{
+		Package:     "./cmd",
+		Env:         []string{"MOUNT_PATH=" + mountPath},
+		ReadyPath:   mountPath,
+		ReadyStatus: http.StatusOK,
 	})
-
-	return port, cleanup
+	return srv.Port, srv.Stop
 }
 
 // TestLogin_E2E covers the login flow end-to-end:
-// - Login form renders
-// - UI standards (no inline JS, color-scheme meta, container width)
-// - Invalid credentials surface as flash (best-effort: flash may not
-//   survive 303 redirect in Tier C; logged, not asserted hard)
-// - Valid credentials redirect to dashboard
-// - OnConnect → goroutine → session.TriggerAction("serverWelcome") pushes
-//   a message that appears in #server-welcome-message within 5s
-//   (regression guard for the ctx.Session() nil bug)
-// - Logout returns to the login form
+//   - Login form renders
+//   - UI standards (no inline JS, color-scheme meta, container width)
+//   - Invalid credentials surface as flash (best-effort: flash may not
+//     survive 303 redirect in Tier C; logged, not asserted hard)
+//   - Valid credentials redirect to dashboard
+//   - OnConnect → goroutine → session.TriggerAction("serverWelcome") pushes
+//     a message that appears in #server-welcome-message within 5s
+//     (regression guard for the ctx.Session() nil bug)
+//   - Logout returns to the login form
 func TestLogin_E2E(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping E2E test in short mode")
@@ -403,9 +326,9 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 
 // TestLogin_HTTPCookie covers the raw HTTP shape of the login flow
 // without a browser:
-// - POST login → 303 + Set-Cookie: session_token=session_<user>_<unix>
-//   with HttpOnly + SameSite=Strict
-// - POST logout → Set-Cookie: session_token= with MaxAge=-1 or 0
+//   - POST login → 303 + Set-Cookie: session_token=session_<user>_<unix>
+//     with HttpOnly + SameSite=Strict
+//   - POST logout → Set-Cookie: session_token= with MaxAge=-1 or 0
 func TestLogin_HTTPCookie(t *testing.T) {
 	port, cleanup := startServer(t)
 	defer cleanup()
