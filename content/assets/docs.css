@@ -583,3 +583,23 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
   color: var(--lt-meta);
   background: none;
 }
+
+/* ══ Supporting material ═════════════════════════════════════════════════ */
+
+/* <details class="more"> holds what a reader can skip on a first read:
+   rationale, edge cases, configuration. Closed, it is one bordered line with
+   an accent title, so it reads as something to open, not as body text. */
+details.more {
+  margin: 12px 0 20px;
+  padding: 0 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+}
+details.more > summary {
+  padding-block: 10px;
+  color: var(--accent);
+  font-size: 15px;
+  cursor: pointer;
+}
+details.more[open] > summary { border-bottom: 1px solid var(--lt-line-soft); margin-bottom: 12px; }
+details.more > :last-child { margin-bottom: 12px; }

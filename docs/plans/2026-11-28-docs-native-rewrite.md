@@ -9,7 +9,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Next: Phase 0.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -62%) with three styled, animated diagrams on Mermaid 12 (tinkerdown v0.11.2, docs#167). Awaiting review. Awaiting review. Next: Phase 2.
 
 ## Decisions
 
@@ -25,10 +25,46 @@ Plan approved in prereview 2026-11-28. Next: Phase 0.
   because: 4 recipe indexes open with "Most frameworks…" background
   (counter/index.md:10, todos/index.md:10, login/index.md:10,
   progressive-enhancement/index.md:10).
-- Keep every demo, code sample, embed, slug, URL and nav entry. Change words only.
+- Keep every demo, code sample, embed, slug, URL and nav entry. Prose may move,
+  shrink or fold away; pages don't merge.
   alternative: merge the duplicate pages in this milestone
   because: e2e asserts structure and nav titles, and merges move URLs. Duplicates
-  are tracked in § Open questions.
+  are tracked in § Tracker.
+- Show, then tell. Each section leads with its demo, code or table; the prose
+  after it says in a sentence or two what to notice.
+  alternative: none considered
+  because: reviewer, 2026-11-28: "the documentation is still quite verbose.
+  apply show and tell to all pages and cut down the length."
+- A page that explains a flow or a relationship shows it as a Mermaid diagram
+  next to the prose it replaces: who calls what, what reaches whom, which
+  steps an update goes through. Diagrams use `%%{init: {"theme": "neutral"}}%%`
+  (greys that match the calm theme) and run top-down (`flowchart TD`, or a
+  `sequenceDiagram`). Nodes take the site palette through the `base` theme's
+  `themeVariables` and two `classDef` roles: `you` (what the reader does,
+  accent tint) and `seen` (what the reader sees, accent outline). Edges along
+  the flow animate with `eN@{ animate: true }`. No CSS: the reviewer asked for
+  Mermaid's own styling and animation.
+  alternative: left-to-right flowcharts, or exported images
+  because: reviewer, 2026-11-28: "i dont see any visual diagrams or images being
+  used to leverage show and tell". A four-box `flowchart LR` scaled to 376×16px
+  at 390px wide; top-down keeps labels full size. Mermaid source stays
+  editable next to the prose, where an image would drift.
+- Supporting material goes in a `<details class="more">` accordion: rationale,
+  edge cases, alternatives, configuration. The `<summary>` names the content
+  plainly ("Why the state is a value, not a pointer"). `docs.css` styles it as
+  one bordered line when closed.
+  alternative: a separate "deep dive" page per topic
+  because: an accordion keeps the material next to the code it explains, and
+  costs nothing to a reader who skips it.
+- Reference material, and anything another page links to, goes in a
+  `## Appendix` after `## Next steps`. A link into a closed accordion lands on
+  nothing visible in some browsers, so `TestAnchors` fails on one.
+  alternative: keep linked material in an accordion and open it with script
+  because: no script, and the anchor test enforces it.
+- The read path (words a reader meets without opening anything) drops at least
+  40% per page against `docs-native-plan`, measured by `scripts/read-length.sh`.
+  Pages already under 150 read-path words are exempt.
+  alternative: none considered
 - A page's H1, its front-matter `title:` and its nav entry say the same thing.
   The nine pages where they disagree or carry a teaser change as § H1 changes
   lists. Every other H1 stays.
@@ -86,8 +122,10 @@ One decision or criterion per group applies to every file in it.
   earn one" is retired, because no heading ends in a period. The H1 rule drops
   the "Title — clause" form.
 - `content/tinkerdown.yaml`: nav titles for the H1 changes in § H1 changes
-- `e2e/anchors_test.go` new?: every `](/path#slug)` and `](#slug)` link in
-  `content/` resolves to an element id on the rendered page
+- `e2e/anchors_test.go`: every `](/path#slug)` and `](#slug)` link in
+  `content/` resolves to a visible element id on the rendered page
+- `scripts/read-length.sh`: read-path word count per page, with `--base`
+- `content/assets/docs.css`: `details.more` styles
 - `scripts/voice-check.sh`: lower `MAX_PASSIVE` if the rewrite reduces the count
 
 Out: `content/changelog.md` (release history), every page with an upstream `source_repo`.
@@ -106,6 +144,8 @@ Assumptions, open questions and risks, in one place.
 | Merge the two flash-messages pages (apps/ and ui-patterns/feedback/)? | question | medium | open, after M1 |
 | Move the five Concepts deep-dives (pubsub, server-push, architecture-flow, progressive-enhancement, progressive-complexity-tree) out of `recipes/` to match the nav? Moves URLs. | question | medium | open, after M1 |
 | The counter appears three times (your-first-app, apps/counter, counter/index). Keep all three? | question | low | open |
+| The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | resolved 2026-11-28: tinkerdown#399 shipped in v0.11.2, docs#167 pins it, and this branch is rebased onto it |
+| A node id named `click` breaks a diagram: `class click you` is a parse error, because `click` is a Mermaid keyword. | assumption | low | verified 2026-11-28; ids use `press` |
 | Copy drifts back to claims in later phases as context fades. | risk | medium | mitigated by each phase's prereview round and the heading grep |
 | `TestLargeTable_DeleteLatency_10k` (`examples/patterns`) fails: Chrome times out loading the 10k-row page before the latency check. Fix it on the rewrite branch as a Phase 0 task, or as its own issue and PR? | question | high | open. Fails on `main` at `85b51bf` (run 2026-11-28) and on #165's branch, so the rewrite didn't cause it |
 
@@ -120,6 +160,11 @@ Each phase:
 - [ ] `GOWORK=off E2E_BASE_URL=http://127.0.0.1:8084 go test ./e2e/...` passes.
 - [ ] `make sweep SWEEP_URL=http://127.0.0.1:8084` flags no new page.
 - [ ] `GOWORK=off E2E_BASE_URL=http://127.0.0.1:8084 go test ./e2e/ -run TestAnchors` passes.
+- [ ] `scripts/read-length.sh --base docs-native-plan <files>` shows at least -40%
+  on every page over 150 read-path words.
+- [ ] Every page the phase lists under "Diagrams" has a ` ```mermaid ` block, and in
+  chromedp at 390px each rendered diagram is at least 200px tall with no
+  horizontal scroll.
 - [ ] Every heading in the phase's files matches the heading decision:
   `grep -nE '^#{2,3} .*\.$' <files>` returns nothing.
 - [ ] Reviewer approved the phase in prereview.
@@ -179,21 +224,43 @@ Implementation: `e2e/anchors_test.go` loads each target page once and checks eve
 linked id exists. Fix any link already broken on `main`, so later failures mean
 a rename broke it.
 Acceptance: the test passes on the rewrite branch before Phase 1 starts.
-Learn: —
+Learn: the first run found two links already broken on `main`. `recipes/pubsub.md:97`
+cited a `sharedAuth` that the counter replaced with `AnonymousAuthenticator`;
+fixed. `reference/session.md:227` links `#connection-registry` but the heading
+renders `#connectionregistry`; mirrored, so it sits in `knownBroken` until
+livetemplate fixes `docs/references/session.md`. tinkerdown's watch mode adds a
+copy of the sidebar on every content reload (32 sections after three edits),
+which fails `TestDocsIASidebarSections` until the server restarts. `make sweep`
+shares one 10-minute budget (`e2e/cmd/sweep/main.go:101`); the large-table
+timeouts use it up, and the last pages in the run report `context deadline
+exceeded` while loading fine on their own.
 
 ### Phase 1: getting-started (5 pages)
 
 Audit: re-read the 5 pages against § Terms. `your-first-app.md:117` puts
 `lvt:session:<groupID>` and "ACL-exempt" in a first tutorial.
+Diagrams: introduction (click to patch), mental-model (the update cycle),
+your-first-app (step 6, publish to your tabs).
 Implementation: headings ("When LiveTemplate fits" becomes "When to use it"),
 openings, the announcing lines (install.md:8, :16, your-first-app.md:41, :104),
 and getting-started/index.md:12-17, which repeats introduction.md:47-51.
 Acceptance: § Acceptance criteria, each phase.
-Learn: —
+Learn: `TestDocsIAIntroduction` pins the Introduction's links to all three
+Learn pages, so a "Next steps" list there can't drop one. `/simplify` on prose
+caught the Introduction repeating the landing's comparison row for row; it now
+links to `/#compare`, and the landing owns the comparison. Passive constructions
+fell from 34 to 31, and `MAX_PASSIVE` follows. Two inbound anchors moved with
+the renames (`apps/counter.md`, `apps/seat-picker.md`); `TestAnchors` confirms them. The first
+pass cut the read path only 15%; show-then-tell with accordions and an appendix
+took it to 58% (2,820 to 1,173 words). Accordion titles count toward the
+passive-voice check, so "How sessions are assigned" became "Who shares a session".
 
 ### Phase 2: recipe deep-dives (9 top-level pages)
 
 Audit: architecture-flow.md repeats mental-model.md:44-89. Decide which keeps it.
+Diagrams: architecture-flow and pubsub have sequence diagrams already; add one
+to server-push (a server timer reaching sessions) and formnovalidate (two
+buttons, one validation call).
 Implementation: architecture-flow's numbered sentence headings become labels,
 plus pubsub, server-push and formnovalidate, how-this-site-works ("The shape of
 the dogfood loop"). Fix the `sharedAuth` reference.
@@ -212,6 +279,8 @@ Learn: —
 ### Phase 4: apps (10 pages)
 
 Audit: two templates (README-style and narrative). Pick one closing per template.
+Diagrams: seat-picker (two users, one seat map), upload-modes (one input, four
+destinations), chat.
 Implementation: the four apps rows in § H1 changes, the claim headings (seat-picker,
 file-tree, upload-modes), cut the README leftovers in apps/index.md.
 Acceptance: as above.
