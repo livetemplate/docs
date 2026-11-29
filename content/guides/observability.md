@@ -1,410 +1,125 @@
 ---
-title: "LiveTemplate Observability Guide"
+title: "Observability"
+description: "What the library exposes to an operator: a Prometheus metrics endpoint, structured logs through log/slog, and liveness and readiness endpoints, with the code that wires each one."
 ---
 
-# LiveTemplate Observability Guide
+# Observability
 
-## Overview
-
-Observability comes from two systems that work together:
-
-- **Structured logging** via Go's standard `log/slog` package (used directly throughout the codebase)
-- **Operational metrics** via `internal/observe` package (counters, gauges, histograms with Prometheus export)
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     Application Code                         │
-└──────────┬──────────────────────────┬───────────────────────┘
-           ↓                          ↓
-┌────────────────────┐   ┌───────────────────────┐
-│   log/slog         │   │   observe.Metrics     │  ← Operational counters/gauges
-│   (structured logs)│   │   PrometheusExporter  │  ← /metrics endpoint
-└──────────┬─────────┘   └───────────┬───────────┘
-           ↓                          ↓
-┌────────────────────┐   ┌───────────────────────┐
-│   slog.Handler     │   │   Prometheus scraper   │
-│   (JSON/Text)      │   │   or slog emission     │
-└──────────┬─────────┘   └───────────────────────┘
-           ↓
-    stdout/stderr/file
-           ↓
-    Log aggregation system
-    (e.g., Loki, CloudWatch,
-     Datadog, etc.)
-```
-
-## Structured Logging
-
-LiveTemplate uses Go's standard `log/slog` package directly for all structured logging. No wrapper is needed.
-
-**Configuration:**
+This page lists what the library exposes to an operator: a Prometheus endpoint, logs through `log/slog`, and two health endpoints.
 
 ```go
-import "log/slog"
-
-// Development: human-readable text logs
-slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-    Level: slog.LevelDebug,
-})))
-
-// Production: structured JSON logs
 slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
     Level: slog.LevelInfo,
 })))
-```
 
-All LiveTemplate components log using `slog.Info()`, `slog.Warn()`, `slog.Error()`, and `slog.Debug()` with structured attributes. Configure the default logger at application startup to control output format and level.
+handler := tmpl.Handle(&Controller{}, livetemplate.AsState(&State{}))
 
-## Metrics
-
-LiveTemplate automatically tracks operational metrics internally. These metrics are exposed via the public `MetricsHandler()` method on any LiveTemplate handler.
-
-### Prometheus Export
-
-```go
-tmpl := livetemplate.Must(livetemplate.New("myapp",
-    livetemplate.WithDevMode(false),
-))
-handler := tmpl.Handle(controller, livetemplate.AsState(&State{}))
+health := livetemplate.NewHealthHandler(0)
+health.RegisterChecker("redis", livetemplate.NewRedisHealthChecker(store))
 
 mux := http.NewServeMux()
 mux.Handle("/", handler)
-mux.Handle("/metrics", handler.MetricsHandler()) // Prometheus text format
+mux.Handle("/metrics", handler.MetricsHandler())
+mux.HandleFunc("/health/live", health.Live)
+mux.HandleFunc("/health/ready", health.Ready)
 ```
 
-### Available Metrics
+## Metrics
 
-> **Breaking change in v0.11.0:** The `livetemplate_broadcasts_*` metric family was renamed to `livetemplate_publishes_*` to reflect the post-v0.10.0 `ctx.Publish` API. The `BroadcastFailures` alert is now `PublishFailures`. See [Metric Migration (v0.10.x → v0.11.0)](#metric-migration-v010x--v0110) below.
+<a id="metric-migration-v010x--v0110"></a>`handler.MetricsHandler()` answers a `GET` in the Prometheus text format. The numbers cover one handler in one process, and no metric has labels. With several instances, scrape each one.
 
-**Counters:**
-- `livetemplate_actions_processed_total`
-- `livetemplate_templates_executed_total`
-- `livetemplate_trees_built_total`
-- `livetemplate_trees_diffed_total`
-- `livetemplate_publishes_sent_total` (peer-fan-out dispatches, counted once per receiving connection — covers `ctx.Publish`, `Session.TriggerAction`, and cross-instance group/topic re-fan-out; counted at enqueue time, so a downstream slow-client close can still drop the resulting send)
-- `livetemplate_errors_total`
-- `livetemplate_connections_rejected_total`
-- `livetemplate_websocket_buffer_full_total`
-- `livetemplate_websocket_slow_client_closes_total`
-- `livetemplate_websocket_write_errors_total`
-- `livetemplate_full_tree_sends_total`
-- `livetemplate_dynamics_only_sends_total`
-- `livetemplate_fingerprint_mismatches_total`
+| Metric | Type | Counts |
+|---|---|---|
+| `livetemplate_publishes_sent_total` | counter | Published actions queued for a connection, one for each receiving connection. It covers `ctx.Publish`, `handler.Publish`, `Session.TriggerAction` and actions that arrive from another instance |
+| `livetemplate_websocket_dispatch_dropped_total` | counter | Published actions the server dropped because a connection's queue was full ([Scaling](/guides/scaling#what-redis-does-not-guarantee)) |
+| `livetemplate_websocket_buffer_full_total` | counter | Sends that found a connection's send buffer full |
+| `livetemplate_websocket_slow_client_closes_total` | counter | Connections the server closed for that reason |
+| `livetemplate_websocket_write_errors_total` | counter | Failed WebSocket writes |
+| `livetemplate_websocket_send_buffer_size` | gauge | Messages waiting in send buffers, summed over all connections |
+| `livetemplate_connections_rejected_total` | counter | Connections refused with a 503 at `WithMaxConnections` or `WithMaxConnectionsPerGroup` |
 
-**Gauges:**
-- `livetemplate_connections_active`
-- `livetemplate_groups_active`
-- `livetemplate_websocket_send_buffer_size`
+`livetemplate_publishes_sent_total` counts at the moment an action joins the queue. A slow client can still lose the update that follows.
 
-**Summaries (with quantiles p50/p90/p95/p99):**
-- `livetemplate_template_duration_seconds`
-- `livetemplate_build_duration_seconds`
-- `livetemplate_diff_duration_seconds`
-- `livetemplate_action_duration_seconds`
-- `livetemplate_update_payload_bytes`
+<details class="more">
+<summary>Metrics that stay at zero</summary>
 
-### Metric Migration (v0.10.x → v0.11.0)
+The endpoint prints these names too. Nothing in the library updates them, so they read 0. Don't build a dashboard or an alert on them.
 
-v0.11.0 renames the broadcast metric family to reflect the new `ctx.Publish`/`ctx.Subscribe` API. There is no dual-emit period — operators must update dashboards, recording rules, and alert configurations in lockstep with the deploy.
-
-**Renamed metrics:**
-
-| v0.10.x | v0.11.0 |
+| Metric | Type |
 |---|---|
-| `livetemplate_broadcasts_sent_total` | `livetemplate_publishes_sent_total` |
+| `livetemplate_connections_active`, `livetemplate_groups_active` | gauge |
+| `livetemplate_actions_processed_total`, `livetemplate_errors_total` | counter |
+| `livetemplate_templates_executed_total`, `livetemplate_trees_built_total`, `livetemplate_trees_diffed_total` | counter |
+| `livetemplate_full_tree_sends_total`, `livetemplate_dynamics_only_sends_total`, `livetemplate_fingerprint_mismatches_total` | counter |
+| `livetemplate_template_duration_seconds`, `livetemplate_build_duration_seconds`, `livetemplate_diff_duration_seconds`, `livetemplate_action_duration_seconds` | summary |
+| `livetemplate_update_payload_bytes` | summary |
 
-> **Note:** From v0.11.0 through v0.15.0, `livetemplate_publishes_sent_total` (and its predecessor `livetemplate_broadcasts_sent_total`) always reported 0 — the counter was defined but never incremented by any production call site (issue #432). The call site is wired in the first release published after v0.15.0; dashboards and alerts on this metric only produce meaningful data on that version or later. See the CHANGELOG "Fixed" entry referencing #432 for the exact release.
+Each summary prints the quantiles 0.5, 0.9, 0.95 and 0.99, and a `_sum` and `_count` that are always 0.
 
-The `livetemplate_websocket_dispatch_dropped_total` name is unchanged; only its help text was updated to use "publish dispatch" instead of "broadcast dispatch".
+For action counts and latency, wrap the handler in your own HTTP middleware, or time the work inside the action.
 
-**Renamed alerts:**
+</details>
 
-| v0.10.x | v0.11.0 |
+## Logs
+
+The library writes every log line through the default `slog` logger, so the handler you pass to `slog.SetDefault` decides the format and the level. Debug adds a line for each connection, subscription and dispatch.
+
+Most lines carry a `component` attribute, and lines about one session carry `group_id`.
+
+| `component` | Source |
 |---|---|
-| `BroadcastFailures` | `PublishFailures` |
+| `live_handler` | Requests, connections, actions, shutdown |
+| `pubsub_handler` | Messages that arrive from another instance |
+| `redis_broadcaster` | Redis subscriptions and reconnects |
+| `redis_session_store` | Reads and writes of saved state |
+| `local_session` | `Session.TriggerAction` |
+| `upload_handler` | Uploads |
 
-**Quick migration for Prometheus alert rules / Grafana dashboards** (sed one-liners against your YAML/JSON):
+These messages are the ones to alert on.
 
-```bash
-sed -i 's/livetemplate_broadcasts_sent_total/livetemplate_publishes_sent_total/g' /path/to/alerts.yml
-sed -i 's/BroadcastFailures/PublishFailures/g' /path/to/alerts.yml
-sed -i 's/broadcast_errors_per_minute/publish_errors_per_minute/g' /path/to/alerts.yml
-```
+| Level | Message | Meaning |
+|---|---|---|
+| WARN | `Pub/sub subscriber failed - cross-instance dispatch disabled` | Redis was unreachable at startup. This instance delivers to its own tabs only, until a restart |
+| ERROR | `Reconnect failed` | The broadcaster stopped listening to Redis. Restart the instance |
+| ERROR | `Failed to subscribe to topic actions` (`event=topic_action_subscribe_failed`) | Publishes from other instances don't reach this handler |
+| ERROR | `Redis persistence failed` | A write of saved state failed after its retries |
+| WARN | `Connection rejected (at capacity)` | A connection limit refused a client |
+| WARN | `dispatch channel full, dropping broadcast action` | A connection's queue was full and the server dropped a published action |
 
-**Programmatic Go callers** (internal to livetemplate or out-of-tree forks) using the unexported metric API see two corresponding renames:
+The library has no request-ID middleware, and its own log lines carry no request ID. To follow one request, wrap the handler in your router's middleware or in `otelhttp.NewHandler(handler, "app")`, and log the ID from your own code.
 
-| v0.10.x | v0.11.0 |
-|---|---|
-| `(*observe.Metrics).BroadcastSent()` | `(*observe.Metrics).PublishSent()` |
-| `MetricsSnapshot.BroadcastsSent` | `MetricsSnapshot.PublishesSent` |
+## Health endpoints
 
-External users importing the public `MetricsHandler()` API are unaffected.
+`NewHealthHandler(timeout)` gives two `http.HandlerFunc` methods. A timeout of 0 means five seconds.
 
-## Log Output Formats
+| Method | Use it for | Responds |
+|---|---|---|
+| `Live` | A liveness probe | Always 200 |
+| `Ready` | A readiness probe | 200 when every registered checker passes, 503 when one fails. With no checkers it returns 200 |
 
-### Development (Text Handler)
-
-```
-time=2025-10-31T12:34:56.789Z level=INFO msg=template_parsed template=todos.html duration_ms=5
-time=2025-10-31T12:34:56.790Z level=DEBUG msg=tree_built data_type=*main.TodoState duration_ms=2
-time=2025-10-31T12:34:56.791Z level=DEBUG msg=tree_diffed changes=3 duration_ms=1
-time=2025-10-31T12:34:56.792Z level=DEBUG msg=rendered format=html bytes=1024 duration_ms=3
-time=2025-10-31T12:34:56.793Z level=INFO msg=action_received action=increment store=counter
-```
-
-### Production (JSON Handler)
+`Ready` runs the checkers concurrently and reports each one:
 
 ```json
-{"time":"2025-10-31T12:34:56.789Z","level":"INFO","msg":"template_parsed","template":"todos.html","duration_ms":5}
-{"time":"2025-10-31T12:34:56.790Z","level":"DEBUG","msg":"tree_built","data_type":"*main.TodoState","duration_ms":2}
-{"time":"2025-10-31T12:34:56.791Z","level":"DEBUG","msg":"tree_diffed","changes":3,"duration_ms":1}
-{"time":"2025-10-31T12:34:56.792Z","level":"DEBUG","msg":"rendered","format":"html","bytes":1024,"duration_ms":3}
-{"time":"2025-10-31T12:34:56.793Z","level":"INFO","msg":"action_received","action":"increment","store":"counter"}
-```
-
-## Integration Example
-
-```go
-package main
-
-import (
-    "log/slog"
-    "net/http"
-    "os"
-
-    "github.com/livetemplate/livetemplate"
-)
-
-func main() {
-    // Configure structured logging (production: JSON, dev: Text)
-    slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-        Level: slog.LevelInfo,
-    })))
-
-    tmpl := livetemplate.Must(livetemplate.New("myapp"))
-    handler := tmpl.Handle(controller, livetemplate.AsState(&State{}))
-
-    mux := http.NewServeMux()
-    mux.Handle("/", handler)
-    mux.Handle("/metrics", handler.MetricsHandler()) // Prometheus endpoint
-
-    http.ListenAndServe(":8080", mux)
+{
+  "status": "unhealthy",
+  "timestamp": "2026-11-29T08:00:00Z",
+  "checks": [
+    {"name": "redis", "status": "unhealthy", "error": "dial tcp 10.0.0.5:6379: connect: connection refused"}
+  ],
+  "total_time": "1.0012s"
 }
 ```
 
-> **Note:** The `internal/observe` package is internal to the library and cannot be imported by external applications (per Go's `internal/` visibility rules). Use the public `MetricsHandler()` API shown above for Prometheus export, and configure `log/slog` at application startup for structured logging.
+| Checker | Checks |
+|---|---|
+| `NewRedisHealthChecker(store)` | A `PING` on the Redis session store's client, with a one-second timeout |
+| `NewSessionStoreHealthChecker(store)` | Writes, reads and deletes the key `__livetemplate_health_check__`. Use it with the memory store. It reports the Redis store as unhealthy, because that store returns JSON bytes and the checker doesn't expect them |
+| Your own | Any type with `Check(ctx context.Context) error`. Return within the handler's timeout |
 
-## Log Levels
+Register a checker for the database too, so an instance that can't reach it stops receiving traffic. `RegisterChecker` is safe to call while the server runs.
 
-- **DEBUG**: Tree building, diffing, rendering details
-- **INFO**: Template parsing, actions received, WebSocket lifecycle, publishes, metrics
-- **WARN**: Recoverable errors, retries, degraded performance
-- **ERROR**: Operation failures, unrecoverable errors
+## Next steps
 
-**Recommendation:**
-- Development: `DEBUG`
-- Staging: `INFO`
-- Production: `INFO` (switch to `DEBUG` for troubleshooting)
-
-## Metric Collection Best Practices
-
-### 1. Percentiles over Averages
-
-Metrics use histograms with p50/p95/p99 percentiles instead of averages because:
-- **Outliers don't skew data**: p95 shows "95% of requests are this fast or faster"
-- **SLA compliance**: "99% of requests under 100ms" is more useful than "average 50ms"
-- **Tail latency visibility**: p99 exposes slow edge cases
-
-### 2. Emission Frequency
-
-```go
-// Low traffic (<100 req/sec): emit every 60s
-go metrics.EmitPeriodically(60 * time.Second)
-
-// Medium traffic (100-1000 req/sec): emit every 30s
-go metrics.EmitPeriodically(30 * time.Second)
-
-// High traffic (>1000 req/sec): emit every 10s
-go metrics.EmitPeriodically(10 * time.Second)
-```
-
-### 3. Metric Cardinality
-
-**Good** (low cardinality):
-```go
-slog.Info("Action received",
-    slog.String("action", "increment"),
-    slog.String("store", "counter"))
-```
-
-**Bad** (high cardinality):
-```go
-slog.Info("Action received",
-    slog.String("action", "increment"),
-    slog.String("user_id", userID))  // DO NOT use user IDs, session IDs, etc. in metric labels
-```
-
-High-cardinality fields (user IDs, session IDs) should only appear in individual log events, not in metric labels.
-
-## Alerting Patterns
-
-### Key Metrics to Monitor
-
-```yaml
-# High error rate
-alerts:
-  - name: HighErrorRate
-    condition: error_logs_per_minute > 10
-    severity: warning
-
-  - name: CriticalErrorRate
-    condition: error_logs_per_minute > 50
-    severity: critical
-
-# Slow template execution
-  - name: SlowTemplateExecution
-    condition: template_duration_p95 > 100  # ms
-    severity: warning
-
-  - name: VerySlowTemplateExecution
-    condition: template_duration_p99 > 500  # ms
-    severity: critical
-
-# WebSocket connection churn
-  - name: HighConnectionChurn
-    condition: websocket_disconnected_per_minute > 100
-    severity: warning
-
-# Publish (peer fan-out) failures
-  - name: PublishFailures
-    condition: publish_errors_per_minute > 5
-    severity: critical
-```
-
-## Log Aggregation Integration
-
-### Loki (Grafana)
-
-```promql
-# Count errors by component
-sum by (component) (count_over_time({app="livetemplate",level="ERROR"}[5m]))
-
-# p95 template duration
-quantile_over_time(0.95, {app="livetemplate",msg="template_parsed"} | json | unwrap duration_ms [5m])
-
-# Active connections over time
-avg_over_time({app="livetemplate",msg="metrics"} | json | unwrap active_connections [1m])
-```
-
-### CloudWatch Logs Insights
-
-```sql
--- Error count by component
-fields @timestamp, component, error
-| filter level = "ERROR"
-| stats count() by component
-
--- p95 template duration
-fields @timestamp, duration_ms
-| filter msg = "template_parsed"
-| stats pct(duration_ms, 95) as p95
-
--- Active connections
-fields @timestamp, active_connections
-| filter msg = "metrics"
-| stats avg(active_connections) by bin(1m)
-```
-
-### Datadog
-
-```
-# Error rate
-sum:livetemplate.errors{*}.as_count()
-
-# Template duration p95
-avg:livetemplate.template.duration{*} by {template}
-
-# Active connections
-avg:livetemplate.connections.active{*}
-```
-
-## Performance Overhead
-
-The observability system is designed for minimal overhead:
-
-- **Structured logging**: ~1-2μs per log (JSON encoding)
-- **Metric recording**: ~50-100ns per counter increment
-- **Histogram recording**: ~200-500ns per duration (percentile calculation deferred to emission)
-- **Periodic emission**: ~1-5ms every 30s (negligible amortized cost)
-
-**Total overhead**: <0.1% of request processing time for typical workloads.
-
-## Testing with Observability
-
-```go
-func TestWithObservability(t *testing.T) {
-    // Create test logger that captures output
-    var buf bytes.Buffer
-    slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{
-        Level: slog.LevelDebug,
-    })))
-
-    // Trigger operations that log
-    slog.Info("template_parsed",
-        slog.String("template", "test.html"),
-        slog.Duration("duration", time.Millisecond))
-
-    // Verify log output
-    output := buf.String()
-    if !strings.Contains(output, "template_parsed") {
-        t.Error("expected template_parsed log")
-    }
-}
-```
-
-## Request-ID Correlation
-
-LiveTemplate does not include built-in request-ID middleware. For request tracing and correlation, use a standard middleware from your HTTP router or an OpenTelemetry instrumentation library:
-
-```go
-import "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-
-// Wrap your handler with OpenTelemetry instrumentation
-mux.Handle("/", otelhttp.NewHandler(handler, "livetemplate"))
-```
-
-Alternatively, add a simple request-ID middleware:
-
-```go
-// import "github.com/google/uuid"
-
-type ctxKey struct{}
-
-func RequestIDMiddleware(next http.Handler) http.Handler {
-    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        id := r.Header.Get("X-Request-ID")
-        if id == "" {
-            id = uuid.NewString()
-        }
-        w.Header().Set("X-Request-ID", id)
-        ctx := context.WithValue(r.Context(), ctxKey{}, id)
-        slog.InfoContext(ctx, "request", slog.String("request_id", id), slog.String("path", r.URL.Path))
-        next.ServeHTTP(w, r.WithContext(ctx))
-    })
-}
-```
-
-## Future Enhancements
-
-- [ ] OpenTelemetry trace integration
-- [ ] Custom metric labels/dimensions
-- [ ] Log sampling for high-traffic scenarios
-- [ ] Performance profiling integration (pprof)
-
-## Related Documentation
-
-- [ARCHITECTURE.md](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/design/ARCHITECTURE.md) - System architecture overview
-- [internal/observe/](https://github.com/livetemplate/livetemplate/tree/v0.27.1/internal/observe) - Package implementation
-- [Go slog documentation](https://pkg.go.dev/log/slog) - Standard library reference
+- [Scaling](/guides/scaling) — the Redis setup these checks and log lines belong to.
+- [Configuration](/reference/configuration) — connection limits and buffer sizes.
+- [Go slog documentation](https://pkg.go.dev/log/slog) — handlers, levels and attributes.

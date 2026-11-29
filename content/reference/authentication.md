@@ -4,258 +4,172 @@ title: "Authentication Reference"
 
 # Authentication Reference
 
-Authentication in LiveTemplate handles two key responsibilities: **user identification** and **session grouping**. Below: the Authenticator interface, the built-in implementations, the HTTP methods for auth flows, and how to write your own.
+The `Authenticator` interface, the two built-in authenticators, the session cookie, the cookie and redirect methods on `Context`, the cross-site request checks, and three authenticators to copy. [Sessions](/guides/sessions#choosing-an-authenticator) explains session groups and how to pick an authenticator.
 
-## Overview
-
-LiveTemplate's authentication system determines:
-1. **Who is the user?** (`userID`) - Can be empty for anonymous users
-2. **Which session group should they join?** (`groupID`) - Determines state sharing
-
-Session groups are the fundamental isolation boundary: all connections with the same `groupID` share the same state instance. Different groupIDs have completely isolated state.
-
-```
-Browser Tab 1 ──┐
-                ├── groupID: "alice" ──► Shared state instance
-Browser Tab 2 ──┘
-
-Browser Tab 3 ──── groupID: "bob" ────► Different state instance (isolated)
-```
-
-## Authenticator Interface
+## The `Authenticator` interface
 
 ```go
 type Authenticator interface {
-    // Identify returns the user ID from the request.
-    // Returns "" for anonymous users.
-    // Returns error if authentication fails (e.g., invalid credentials).
     Identify(r *http.Request) (userID string, err error)
-
-    // GetSessionGroup returns the session group ID for this user.
-    // Multiple requests with the same groupID share state.
     GetSessionGroup(r *http.Request, userID string) (groupID string, err error)
 }
 ```
 
-### Method Details
+Pass one to `livetemplate.WithAuthenticator(auth)`. The handler calls both methods on every HTTP request and every WebSocket handshake, `Identify` first.
 
-**Identify(r *http.Request) (userID, error)**
-- Called for every HTTP and WebSocket request
-- Returns the user's identity (username, user ID, email, etc.)
-- Returns `""` for anonymous/unauthenticated users
-- Returns an error to reject the request (e.g., invalid credentials)
+| Method | Returns | On error |
+|---|---|---|
+| `Identify` | The user ID, or `""` for an anonymous visitor. It becomes `ctx.UserID()`. | `401 Unauthorized` |
+| `GetSessionGroup` | The group ID. Requests with the same group ID share a session group. | `500 Internal server error` |
 
-**GetSessionGroup(r *http.Request, userID string) (groupID, error)**
-- Called after `Identify()` to determine session grouping
-- For most applications: `groupID = userID` (simple 1:1 mapping)
-- Advanced scenarios can implement custom mappings (e.g., collaborative workspaces)
-- The `groupID` determines which state instance is retrieved from the session store
-
-## Built-in Authenticators
-
-### AnonymousAuthenticator (Default)
-
-Browser-based session grouping for anonymous users. This is the default when no authenticator is configured.
-
-**How it works:**
-- All tabs in the same browser share state (same cookie, same `groupID`)
-- Different browsers have independent state (different cookies, different `groupID`)
-- No user authentication required (`userID` is always `""`)
-
-**Cookie details:**
-- Name: `livetemplate-id`
-- Duration: 1 year (persistent)
-- Security: HttpOnly, SameSite=Lax
-
-**Session ID generation:**
-- Uses `crypto/rand` (not `math/rand`) for cryptographic security
-- 32 bytes (256 bits) of entropy
-- Base64-encoded to ~44 character string
-- Collision probability: negligible (2^256 possible values)
-
-**Example behavior:**
-```
-User opens Tab 1 in Chrome → groupID = "K7xR9mN2pQ8wL4vB..." (truncated, ~44 chars)
-User opens Tab 2 in Chrome → groupID = "K7xR9mN2pQ8wL4vB..." (same cookie, shares state)
-User opens Tab 3 in Firefox → groupID = "Yt3hF6jM1nS5xC8d..." (different browser, isolated)
-```
-
-**When to use:**
-- Applications that don't require user accounts
-- Guest/anonymous functionality
-- Quick prototypes and demos
-
-### BasicAuthenticator
-
-HTTP Basic Authentication wrapper for username/password authentication.
+An authenticator that also implements `ChallengeAuthenticator` adds a `WWW-Authenticate` header to the `401`:
 
 ```go
-auth := livetemplate.NewBasicAuthenticator(func(username, password string) (bool, error) {
-    // Integrate with your authentication system
-    return db.ValidateUser(username, password)
-})
-
-tmpl := livetemplate.New("app", livetemplate.WithAuthenticator(auth))
+type ChallengeAuthenticator interface {
+    WWWAuthenticate() string // for example `Basic realm="LiveTemplate"`
+}
 ```
 
-**How it works:**
-- Extracts credentials from `Authorization: Basic ...` header
-- Calls your validation function to verify credentials
-- Maps to session groups via simple 1:1 mapping (`groupID = userID`)
+`GetSessionGroup` is the only isolation between users. Return the same group ID for two users and they share a group.
 
-**Example behavior:**
-```
-User "alice" in Tab 1 → groupID = "alice"
-User "alice" in Tab 2 → groupID = "alice" (shares state with Tab 1)
-User "bob" in Tab 1   → groupID = "bob" (isolated from alice)
-```
+## Built-in authenticators
 
-**Security Warnings:**
+| | `AnonymousAuthenticator` (default) | `BasicAuthenticator` |
+|---|---|---|
+| Create | `&livetemplate.AnonymousAuthenticator{}` | `livetemplate.NewBasicAuthenticator(validate)` |
+| `Identify` returns | `""` | The username from the `Authorization: Basic` header |
+| `Identify` fails when | Never | The header is missing, `validate` returns `false`, or `validate` returns an error |
+| Group ID | The `livetemplate-id` cookie, or a new random ID if the request has none | The username |
+| Challenge | None | `Basic realm="LiveTemplate"`. Set the `Realm` field to change it. |
 
-> **HTTPS REQUIRED**: BasicAuthenticator uses HTTP Basic Authentication, which sends credentials as base64-encoded strings. This is NOT encrypted and MUST only be used over HTTPS connections.
+`validate` is `func(username, password string) (bool, error)`.
 
-> **NO BUILT-IN RATE LIMITING**: This implementation has no protection against brute force attacks. For production use, implement:
-> - Rate limiting middleware (e.g., `golang.org/x/time/rate`)
-> - Account lockout after N failed attempts
-> - External protection (fail2ban, CloudFlare, WAF)
+A new anonymous group ID is 32 bytes from `crypto/rand`, base64-encoded to 44 characters.
 
-**Production recommendation:** Consider implementing a custom `Authenticator` with JWT tokens, OAuth, or session cookies from existing auth middleware.
+`BasicAuthenticator` sends the password in base64 on every request and has no limit on attempts. Serve it over HTTPS, and limit attempts in a middleware in front of the handler.
 
-## Configuration Options
+## The session cookie
 
-### WithAuthenticator
+The handler sets this cookie on any response where the request's cookie doesn't already hold the group ID.
 
-Set a custom authenticator for user identification and session grouping:
+| Attribute | Value |
+|---|---|
+| Name | `livetemplate-id` |
+| Value | The group ID that `GetSessionGroup` returned |
+| `Path` | `/` |
+| `HttpOnly` | Yes |
+| `SameSite` | `Lax` |
+| `Secure` | Not set |
+| `Max-Age` | 365 days. `livetemplate.WithCookieMaxAge(d)` changes it. |
 
-```go
-tmpl := livetemplate.New("app", livetemplate.WithAuthenticator(myAuth))
-```
+The handler sets it for every authenticator, not only the anonymous one. With `BasicAuthenticator` the cookie holds the username.
 
-### WithCookieMaxAge
-
-Set the maximum age for session cookies (used by `AnonymousAuthenticator`):
-
-```go
-// 30-day sessions instead of default 1 year
-tmpl := livetemplate.New("app", livetemplate.WithCookieMaxAge(30*24*time.Hour))
-```
-
-Default: 365 days (1 year)
-
-## Context HTTP Methods
-
-The `*livetemplate.Context` provides HTTP-aware methods for authentication flows that need to set cookies or redirect users. These methods are available for HTTP POST actions but return `ErrNoHTTPContext` for WebSocket actions.
-
-### Context Checking
+## Cookie operations
 
 ```go
 func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
-    if ctx.IsHTTP() {
-        // Can use SetCookie, Redirect, etc.
-    } else {
-        // WebSocket action - HTTP methods not available
+    // ...check the password...
+    err := ctx.SetCookie(&http.Cookie{
+        Name:     "session_token",
+        Value:    token,
+        Path:     "/",
+        HttpOnly: true,
+        Secure:   true,
+        SameSite: http.SameSiteStrictMode,
+        MaxAge:   86400 * 30,
+    })
+    if err != nil {
+        return state, err
     }
-    return state, nil
+    return state, ctx.Redirect("/dashboard", http.StatusSeeOther)
 }
 ```
 
-### Cookie Operations
+| Method | Effect |
+|---|---|
+| `ctx.IsHTTP() bool` | `true` when the action arrived as an HTTP `POST` |
+| `ctx.SetCookie(cookie) error` | Adds a `Set-Cookie` header to the response |
+| `ctx.GetCookie(name) (*http.Cookie, error)` | Reads a cookie from the request. Returns `http.ErrNoCookie` if it isn't there. |
+| `ctx.DeleteCookie(name) error` | Expires the cookie with `Max-Age=-1` on `Path=/`. A cookie set on another path stays. |
+| `ctx.Redirect(target, code) error` | Sends a redirect. See [redirect targets](#redirect-targets). |
 
-**SetCookie** - Add a Set-Cookie header to the response:
+An action that arrives over the WebSocket has no response to write headers on. There, and in `Mount` and `OnConnect`, `IsHTTP` returns `false` and the other four return `ErrNoHTTPContext`. A login form has to post over HTTP, which `lvt-form:no-intercept` does in the [login recipe](/recipes/login/).
+
+## Redirect targets
+
+`ctx.Redirect` accepts any target with no scheme and no host. That covers a path from the root and a path relative to the current URL.
+
+| Target | Result |
+|---|---|
+| `/dashboard` | Accepted. A path from the root of the site. |
+| `settings`, `./settings`, `../list`, `.` | Accepted. The browser resolves it against the URL it requested. |
+| `""` | Accepted. Reloads the current URL. |
+| `https://evil.com`, `javascript:alert(1)`, `mailto:a@b.c` | `ErrInvalidRedirectURL`: it has a scheme |
+| `//evil.com` | `ErrInvalidRedirectURL`: it names a host |
+| `/\evil.com`, `\\evil.com` | `ErrInvalidRedirectURL`: browsers read the backslashes as `//` |
+| `foo:bar` | `ErrInvalidRedirectURL`: `foo:` parses as a scheme. Write `./foo:bar`. |
+
+The status code must be in the 300s, or `Redirect` returns `ErrInvalidRedirectCode`.
+
+Because a relative target goes into the `Location` header as written, it works behind `http.StripPrefix`, where the handler doesn't know its own mount path. The empty target relies on that.
+
+<details class="more">
+<summary>The empty target needs a trailing slash</summary>
+
+The empty target resolves to the current directory. Mount the handler on a pattern that ends in a slash, such as `/account/`. Mounted on `/account` with no slash, the redirect lands on the parent path.
+
+</details>
+
+## Cross-site requests
+
+The library has no CSRF token. An origin check and the cookie's `SameSite` attribute do that job, and they cover a form that posts with no JavaScript.
+
+| Check | Applies to | A cross-site request gets |
+|---|---|---|
+| Origin check | The WebSocket handshake, and every HTTP request other than `GET` and `HEAD` | A `403`. For an HTTP request the body is `Forbidden: request origin not allowed`, and neither the authenticator nor `Mount` runs. |
+| `SameSite=Lax` on `livetemplate-id` | A `POST` from another site that passes the origin check | No cookie from the browser, so the request lands in a new, empty group |
+
+The origin check uses the first rule that matches:
+
+| Order | Condition | Result |
+|---|---|---|
+| 1 | You set `CheckOrigin` on the Gorilla upgrader | Your function decides, for the WebSocket and for HTTP |
+| 2 | `WithPermissiveOriginCheck()` or `WithDevMode(true)` | Every origin passes |
+| 3 | The request has no `Origin` header | Passes |
+| 4 | `WithAllowedOrigins(list)` | Passes if `Origin` equals an entry exactly |
+| 5 | None of the above | Passes if `Origin` equals the request's own scheme and `Host` |
+
+<details class="more">
+<summary>Rule 5 behind a proxy, and without one</summary>
+
+Rule 5 reads the scheme from `X-Forwarded-Proto`, then from `Forwarded`, then from whether the connection uses TLS. If clients reach the server with no proxy in front, they can forge those headers, so turn them off with `WithTrustForwardedHeaders(false)`.
+
+If a proxy rewrites `Host`, rule 5 fails for every browser. List the public origin with `WithAllowedOrigins`.
+
+</details>
+
+Rule 3 is the catch. A browser sends `Origin` on every cross-site `POST`, but a script outside a browser can leave it out. The origin check stops another site from using a visitor's browser. It doesn't authenticate the caller.
+
+These checks cover the `livetemplate-id` cookie. A cookie you set yourself needs its own `SameSite` attribute. [Configuration](/reference/configuration#origin-options) lists the options and the environment variables.
+
+## Custom authenticator patterns
+
+Each of these falls back to the anonymous group for a visitor who isn't signed in:
 
 ```go
-ctx.SetCookie(&http.Cookie{
-    Name:     "session_token",
-    Value:    token,
-    Path:     "/",
-    HttpOnly: true,                    // Prevent XSS access
-    Secure:   true,                    // HTTPS only
-    SameSite: http.SameSiteStrictMode, // CSRF protection
-    MaxAge:   86400 * 30,              // 30 days
-})
-```
+var anonymous livetemplate.AnonymousAuthenticator
 
-**GetCookie** - Read a cookie from the request:
-
-```go
-cookie, err := ctx.GetCookie("session_token")
-if err == http.ErrNoCookie {
-    // Cookie doesn't exist
+func groupFor(r *http.Request, userID string) (string, error) {
+    if userID == "" {
+        return anonymous.GetSessionGroup(r, "")
+    }
+    return userID, nil
 }
 ```
 
-**DeleteCookie** - Remove a cookie:
+The catch is the cookie. The fallback trusts `livetemplate-id`, and the handler writes each group ID into that cookie. So a browser keeps a user's group ID after sign-out, and a visitor can send any value. If a group holds anything private, return an error from `Identify` for a visitor who isn't signed in.
 
-```go
-ctx.DeleteCookie("session_token") // Sets MaxAge = -1
-```
-
-### Redirect Operations
-
-```go
-// Redirect to dashboard after login
-ctx.Redirect("/dashboard", http.StatusSeeOther) // 303
-```
-
-The target may be an **absolute-path reference** (`/dashboard`) or a **relative
-reference** (`""`, `.`, `./settings`, `../list`). Relative references are
-emitted as-is in the `Location` header, so the browser resolves them against
-its own request URL.
-
-**Redirecting to your own mount (recipes behind `http.StripPrefix`):** When a
-handler is mounted at a subpath via `http.StripPrefix("/apps/login/", handler)`,
-`r.URL.Path` is stripped before the handler sees it, so the handler can't
-reconstruct its own mount. Use the empty string — "reload self" — and let the
-browser resolve it against the full URL:
-
-```go
-// POST-Redirect-GET back to the recipe's own mount, wherever it's mounted.
-return state, ctx.Redirect("", http.StatusSeeOther)
-```
-
-This lands back at `/apps/login/` in production and at `/` under a root-mounted
-test server — no `mountPath` argument needs threading through the handler.
-
-> **Mount with a trailing slash.** The empty-string "reload self" form resolves
-> to `./` (the current directory), so it relies on the canonical trailing-slash
-> mount `http.StripPrefix("/apps/login/", …)`. An exact-match mount *without* a
-> trailing slash (`http.StripPrefix("/apps/login", …)` serving `/apps/login`)
-> would resolve `./` to the parent path.
-
-**Security:** Relative references are origin-confined (RFC 3986 resolution
-keeps the current scheme+host), so they can't be open-redirect vectors. The
-guard rejects anything that could escape the current origin:
-
-```go
-// Valid redirects
-ctx.Redirect("/dashboard", http.StatusSeeOther)     // OK (absolute path)
-ctx.Redirect("", http.StatusSeeOther)               // OK (reload self)
-ctx.Redirect("./settings", http.StatusSeeOther)     // OK (relative)
-
-// Invalid redirects (rejected with ErrInvalidRedirectURL)
-ctx.Redirect("https://evil.com", http.StatusFound)  // Rejected (has scheme/host)
-ctx.Redirect("//evil.com", http.StatusFound)        // Rejected (protocol-relative)
-ctx.Redirect("/\\evil.com", http.StatusFound)       // Rejected (backslash bypass)
-```
-
-### Error Types
-
-```go
-var (
-    // Returned when HTTP methods are called from WebSocket actions
-    ErrNoHTTPContext = errors.New("HTTP methods require HTTP context")
-
-    // Returned when Redirect is called with non-3xx status
-    ErrInvalidRedirectCode = errors.New("invalid redirect status code (must be 3xx)")
-
-    // Returned when Redirect URL could cause open redirect vulnerability
-    ErrInvalidRedirectURL = errors.New("invalid redirect URL (must be a path or relative reference with no scheme or host)")
-)
-```
-
-## Custom Authenticator Patterns
-
-### JWT Token Authenticator
+### JWT in a cookie
 
 ```go
 type JWTAuthenticator struct {
@@ -263,194 +177,65 @@ type JWTAuthenticator struct {
 }
 
 func (a *JWTAuthenticator) Identify(r *http.Request) (string, error) {
-    // Extract token from Authorization header
-    authHeader := r.Header.Get("Authorization")
-    if authHeader == "" {
-        return "", nil // Anonymous user
+    cookie, err := r.Cookie("token")
+    if err != nil {
+        return "", nil // anonymous
     }
-
-    // Parse "Bearer <token>"
-    parts := strings.SplitN(authHeader, " ", 2)
-    if len(parts) != 2 || parts[0] != "Bearer" {
-        return "", fmt.Errorf("invalid authorization header format")
-    }
-
-    // Validate and parse JWT
-    token, err := jwt.Parse(parts[1], func(t *jwt.Token) (interface{}, error) {
+    token, err := jwt.Parse(cookie.Value, func(t *jwt.Token) (interface{}, error) {
         return a.SecretKey, nil
-    })
+    }, jwt.WithValidMethods([]string{"HS256"}))
     if err != nil {
         return "", fmt.Errorf("invalid token: %w", err)
     }
-
-    claims := token.Claims.(jwt.MapClaims)
-    return claims["sub"].(string), nil
+    return token.Claims.GetSubject()
 }
 
 func (a *JWTAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
-    if userID == "" {
-        // Anonymous users get browser-based grouping
-        return generateBrowserSessionID(r)
-    }
-    return userID, nil // 1:1 mapping for authenticated users
+    return groupFor(r, userID)
 }
 ```
 
-### Multi-Tenant Authenticator
+The token travels in a cookie because a browser can't add an `Authorization` header to a WebSocket handshake.
 
-For applications where multiple users share state (e.g., collaborative workspaces):
+### Session cookie from your middleware
 
 ```go
-type TenantAuthenticator struct {
-    SessionStore sessions.Store // Your session middleware
+type SessionAuthenticator struct {
+    Sessions sessions.Store
 }
 
-func (a *TenantAuthenticator) Identify(r *http.Request) (string, error) {
-    // Extract user from session cookie (adapt to your auth system)
-    session, err := a.SessionStore.Get(r, "session-name")
+func (a *SessionAuthenticator) Identify(r *http.Request) (string, error) {
+    session, err := a.Sessions.Get(r, "session-name")
     if err != nil {
-        return "", nil // Anonymous
+        return "", nil // anonymous
     }
     userID, _ := session.Values["user_id"].(string)
     return userID, nil
 }
 
-func (a *TenantAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
-    // Extract tenant from subdomain: "acme.example.com" → "acme"
-    host := r.Host
-    if idx := strings.Index(host, "."); idx > 0 {
-        return host[:idx], nil
-    }
-    // Or from header: X-Tenant-ID
-    if tenantID := r.Header.Get("X-Tenant-ID"); tenantID != "" {
-        return tenantID, nil
-    }
-    // Fallback to user-based grouping
-    return userID, nil
-}
-```
-
-**Example behavior:**
-```
-User "alice" in workspace "acme" → groupID = "acme"
-User "bob" in workspace "acme"   → groupID = "acme" (shares state with alice!)
-User "carol" in workspace "beta" → groupID = "beta" (isolated from acme)
-```
-
-### Session Cookie Authenticator
-
-Integrate with existing session middleware:
-
-```go
-type SessionAuthenticator struct {
-    SessionStore sessions.Store
-}
-
-func (a *SessionAuthenticator) Identify(r *http.Request) (string, error) {
-    session, err := a.SessionStore.Get(r, "session-name")
-    if err != nil {
-        return "", nil // Anonymous
-    }
-
-    userID, ok := session.Values["user_id"].(string)
-    if !ok {
-        return "", nil // Anonymous
-    }
-
-    return userID, nil
-}
-
 func (a *SessionAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
-    if userID == "" {
-        return generateBrowserSessionID(r)
-    }
-    return userID, nil
+    return groupFor(r, userID)
 }
 ```
 
-## Authentication Flow
+### One group per tenant
 
-### HTTP Request Flow
-
-```
-1. HTTP Request arrives
-2. Authenticator.Identify(r) → userID (or "" for anonymous)
-3. Authenticator.GetSessionGroup(r, userID) → groupID
-4. Session store retrieves state (or creates new via Mount())
-5. Handler processes request with session state
-6. Response sent (with cookies if set)
-```
-
-### WebSocket Upgrade Flow
-
-```
-1. WebSocket upgrade request arrives
-2. Authenticator.Identify(r) → userID
-3. Authenticator.GetSessionGroup(r, userID) → groupID
-4. Check connection limits
-5. Set session cookie if new groupID
-6. Upgrade to WebSocket
-7. Get/create state for groupID (Mount() called for new sessions)
-8. Register connection
-9. Call OnConnect() on controller
-10. Send initial template tree
-11. Enter message loop
-```
-
-## Security Best Practices
-
-### Secure Cookie Settings
-
-Always use secure cookie settings for authentication:
+Every member of a workspace shares one group. `Identify` is the same as in the session cookie version.
 
 ```go
-ctx.SetCookie(&http.Cookie{
-    Name:     "session_token",
-    Value:    token,
-    Path:     "/",
-    HttpOnly: true,                    // Prevents JavaScript access (XSS protection)
-    Secure:   true,                    // HTTPS only (prevents sniffing)
-    SameSite: http.SameSiteStrictMode, // CSRF protection
-    MaxAge:   86400 * 30,              // Explicit expiration
-})
-```
-
-### HTTPS Requirement
-
-All authentication mechanisms should use HTTPS in production:
-- Basic Auth credentials are base64-encoded (not encrypted)
-- Session cookies can be stolen over plain HTTP
-- JWT tokens are visible in plain text
-
-### Rate Limiting
-
-Implement rate limiting for login endpoints:
-
-```go
-import "golang.org/x/time/rate"
-
-var loginLimiter = rate.NewLimiter(rate.Every(time.Second), 5) // 5 requests/second
-
-func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
-    if !loginLimiter.Allow() {
-        return state, errors.New("too many login attempts, please try again later")
+func (a *TenantAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
+    // "acme.example.com" -> "acme"
+    if tenant, _, ok := strings.Cut(r.Host, "."); ok {
+        return tenant, nil
     }
-
-    // ... validate credentials and set cookie
-    return state, nil
+    return groupFor(r, userID)
 }
 ```
 
-### Open Redirect Prevention
+Check that the user belongs to the tenant before returning its group. This version trusts the host name alone.
 
-LiveTemplate's `Redirect()` method automatically prevents open redirects by:
-- Only allowing relative paths starting with `/`
-- Rejecting protocol-relative URLs (`//evil.com`)
-- Rejecting absolute URLs (`https://evil.com`)
+## Next steps
 
-## See Also
-
-- [Server Actions Reference](/reference/server-actions) - Push updates from server-side code
-- [Session Reference](/reference/session) - Session stores and connection management
-- [Error Handling](/reference/error-handling) - Validation and error display
-- [Scaling Guide](/guides/scaling) - Redis-backed session stores for distributed deployments
+- [Session reference](/reference/session) — when the server saves a group's persisted fields, and the stores that hold them.
+- [Configuration](/reference/configuration) — every option and environment variable.
+- [Login](/recipes/login/) — a form that sets a cookie and redirects.

@@ -1,187 +1,77 @@
 ---
-title: "Go Library API Reference"
+title: "Server API (Go)"
+description: "Every exported type, function and method an app calls in the livetemplate Go package, with its signature and one line on what it does."
 ---
 
-# Go Library API Reference
+# Server API (Go)
 
-> **Scope:** This reference documents the **`livetemplate` Go library** (`github.com/livetemplate/livetemplate`). For the CLI tool, see the [lvt repository](https://github.com/livetemplate/lvt).
-
-## Quick Start
-
-```go
-package main
-
-import (
-    "log"
-    "net/http"
-
-    "github.com/livetemplate/livetemplate"
-)
-
-type AppController struct {
-    // Dependencies (singleton, never cloned)
-}
-
-type AppState struct {
-    Count int
-}
-
-func (c *AppController) Increment(state AppState, ctx *livetemplate.Context) (AppState, error) {
-    state.Count++
-    return state, nil
-}
-
-func main() {
-    tmpl, err := livetemplate.New("app")
-    if err != nil {
-        log.Fatal(err)
-    }
-    tmpl.Parse(`<h1>Count: {{.Count}}</h1><button name="increment">+</button>`)
-
-    handler := tmpl.Handle(&AppController{}, livetemplate.AsState(&AppState{}))
-    http.Handle("/", handler)
-    log.Fatal(http.ListenAndServe(":8080", nil))
-}
-```
-
----
+The signatures of the Go package `github.com/livetemplate/livetemplate`, with one line on each. The explanation of each group lives on the page linked under it.
 
 ## Template
 
-The `Template` type manages template parsing, execution, and tree-based update generation.
-
-### Creating Templates
-
 ```go
 func New(name string, opts ...Option) (*Template, error)
-```
+func Must(t *Template, err error) *Template
 
-Creates a new template with the given name and options. Auto-discovers template files in the caller's directory.
-
-```go
-tmpl, err := livetemplate.New("todos",
-    livetemplate.WithDevMode(true),
-    livetemplate.WithSessionStore(redisStore),
-)
-```
-
-### Parsing
-
-```go
 func (t *Template) Parse(text string) (*Template, error)
-```
-
-Parses a template string. Supports `{{define}}`, `{{block}}`, and `{{template}}` composition via automatic flattening.
-
-```go
 func (t *Template) ParseFiles(filenames ...string) (*Template, error)
-```
-
-Parses template files. The first file is the main template; additional files provide definitions.
-
-```go
+func (t *Template) ParseFS(fsys fs.FS, patterns ...string) (*Template, error)
 func (t *Template) ParseGlob(pattern string) (*Template, error)
-```
-
-Parses all template files matching the glob pattern.
-
-```go
 func (t *Template) Funcs(funcMap template.FuncMap) *Template
-```
-
-Registers custom template functions. Must be called before `Parse` or `ParseFiles`.
-
-### Mounting
-
-```go
 func (t *Template) Handle(controller interface{}, state State, opts ...HandleOption) LiveHandler
 ```
 
-Creates an HTTP/WebSocket handler from a controller and initial state. The controller is a singleton holding dependencies; state is cloned per session.
-
-```go
-handler := tmpl.Handle(&TodoController{DB: db}, livetemplate.AsState(&TodoState{}))
-```
-
-**HandleOption:**
-
-| Option | Description |
-|--------|-------------|
-| `WithEphemeralSweepTTL(ttl time.Duration)` | How long an idle ephemeral HTTP cache entry survives before eviction (default 30m; no effect in persistent mode) |
-
-> The session store is set at construction via `WithSessionStore` (a `New` option), not per-handler.
-
----
-
-## Validate
-
-```go
-func Validate(templateText string, opts ...ValidateOption) ([]Diagnostic, error)
-```
-
-Parses `templateText` the way the live renderer does — against the framework's real function set and any supplied component templates — and returns the problems found. An empty slice means the template parses cleanly and will be served rather than silently dropped.
-
-**Why this exists:** `Execute` and `ExecuteUpdates` catch a first-render failure and fall back to an HTML-structure tree. A malformed template — an unclosed `{{range}}`, an unknown function, an unresolved `{{template}}` — therefore renders *degraded* and returns no error. A tool that wants to reject a bad template **before** serving it had nothing to call. `Validate` is that call.
-
-```go
-type Diagnostic struct {
-    Line     int      // 1-based line in the supplied text; 0 if the parser reported none
-    Severity Severity // SeverityError today; SeverityWarning is reserved
-    Message  string
-}
-```
-
-| Severity | Meaning |
+| Function | What it does |
 |---|---|
-| `SeverityError` | A problem that prevents the template from being served: the block is dropped at serve time and renders nothing. |
-| `SeverityWarning` | Reserved for problems that degrade a template rather than break it — the home for the data-dependent checks a future sample-data mode would surface. Not emitted today. |
+| `New` | Creates a template and finds the template files in the caller's directory. |
+| `Must` | Wraps `New` and panics on an error, like `html/template.Must`. |
+| `Parse` | Parses a template string. `{{define}}`, `{{block}}` and `{{template}}` work. |
+| `ParseFiles` | Parses files. The first is the main template; the rest supply definitions. |
+| `ParseFS` | Same as `ParseFiles`, reading from an `fs.FS` such as an `embed.FS`. The first match is the main template. |
+| `ParseGlob` | Parses every file that matches the pattern. |
+| `Funcs` | Adds template functions. Call it before any `Parse`. |
+| `Handle` | Returns the [`LiveHandler`](#livehandler) for a controller and its starting state. |
 
-**Diagnostics are not errors.** The returned `error` is reserved for infrastructure failures — a component set that itself fails to parse, or an internal fault. A template that does not parse is *always* reported as a `Diagnostic`, never as an `error`. This mirrors the shape of a linter: problems in the input are data, not errors.
+`Handle` takes one option, `WithEphemeralSweepTTL(ttl time.Duration)`: how long an idle HTTP cache entry lives when the state has no `lvt:"persist"` field. The default is 30 minutes.
 
-```go
-diags, err := livetemplate.Validate(text)
-if err != nil {
-    return fmt.Errorf("validation could not run: %w", err) // infrastructure fault
-}
-for _, d := range diags {
-    fmt.Printf("%s:%d: %s: %s\n", path, d.Line, d.Severity, d.Message)
-}
-if len(diags) > 0 {
-    return errors.New("template rejected")
-}
-```
+### Options for `New`
 
-**What it checks:** the syntax and composition layer — unclosed or malformed actions (`{{range}}`, `{{if}}`, `{{with}}`), unknown functions (checked against the framework's own builtins, which a downstream caller cannot enumerate, so this check cannot be reproduced outside the module), and unresolved component or composition templates.
+[Configuration](/reference/configuration) has the default of each option and the environment variable that sets it. `LoadEnvConfig() (*EnvConfig, error)` reads those variables, and `(*EnvConfig).ToOptions() []Option` turns them into this list.
 
-**What it does not check:** data-dependent problems that only surface when the template is executed against a value. Those are out of scope until a sample-data mode is added.
+| Option | Sets |
+|---|---|
+| `WithDevMode(enabled bool)` | Development mode: any WebSocket origin, verbose logs, `{{.lvt.DevMode}}` |
+| `WithParseFiles(files ...string)` | The template files, skipping discovery |
+| `WithParseFS(fsys fs.FS, patterns ...string)` | Templates from an `fs.FS`. Wins over `WithParseFiles` |
+| `WithTemplateBaseDir(dir string)` | Where discovery starts |
+| `WithIgnoreTemplateDirs(dirs ...string)` | Directories discovery skips |
+| `WithMaxTemplateDepth(depth int)` | How deep `{{template}}` calls may nest |
+| `WithComponentTemplates(sets ...*TemplateSet)` | Component template sets |
+| `WithActionAttributes(names ...string)` | Custom attributes whose value is an action name, so the `Publish` name warning covers them |
+| `WithSessionStore(store SessionStore)` | The [session store](/reference/session) |
+| `WithAuthenticator(auth Authenticator)` | The [authenticator](/reference/authentication) |
+| `WithCookieMaxAge(maxAge time.Duration)` | Session cookie lifetime |
+| `WithAllowedOrigins(origins []string)` | WebSocket origins to accept |
+| `WithPermissiveOriginCheck()` | No origin check, without the rest of dev mode |
+| `WithTrustForwardedHeaders(trust bool)` | Whether the origin check reads `X-Forwarded-Proto` |
+| `WithMaxConnections(max int64)` | Total WebSocket connections |
+| `WithMaxConnectionsPerGroup(max int64)` | Connections per session group |
+| `WithMessageRateLimit(messagesPerSecond float64, burstCapacity int)` | Messages per connection |
+| `WithWebSocketDisabled()` | HTTP only |
+| `WithWebSocketBufferSize(size int)` | Send buffer per connection |
+| `WithWebSocketCompression()` | Per-message compression |
+| `WithDispatchBufferSize(size int)` | Queue of pushed actions per connection |
+| `WithUpgrader(upgrader WSUpgrader)` | A custom WebSocket upgrader |
+| `WithLoadingDisabled()` | No loading indicator |
+| `WithProgressiveEnhancement(enabled bool)` | Form posts without JavaScript |
+| `WithUpload(name string, config UploadConfig)` | An [upload field](/reference/uploads) |
+| `WithTopicACL(fn TopicACLFunc)` | Who may subscribe to a named [topic](#topics) |
+| `WithOpenTopics()` | Any connection may subscribe to any topic |
+| `WithPubSubBroadcaster(broadcaster pubsub.Broadcaster)` | Delivery across [several instances](/guides/scaling) |
 
-**At most one diagnostic per call today.** The underlying parser stops at the first error rather than recovering, so the slice has length 0 or 1. The slice shape anticipates the multi-error reporting a recovering pass could add.
+## Controller and state
 
-### Validating templates that use components
-
-```go
-func WithValidateComponents(sets ...*TemplateSet) ValidateOption
-```
-
-Makes the given component template sets available, so a template invoking `{{template "ns:name" .}}` resolves the same way it does at serve time. Pass the same sets you pass to `New(WithComponentTemplates(...))`; **without them a component reference is reported — correctly — as an unresolved template.**
-
-```go
-diags, err := livetemplate.Validate(text,
-    livetemplate.WithValidateComponents(uiKit),
-)
-```
-
-Each call re-parses the supplied component sets from their `fs.FS`. That suits pre-serve and dev-time validation rather than per-keystroke use against a large component library.
-
-> **Line-number caveat:** HTML comments are stripped before parsing (matching serve), so a diagnostic below a multi-line HTML comment can report a line shifted by the comment's height.
-
----
-
-## Controller+State Pattern
-
-For patterns, examples, and usage guide, see [Controller+State Pattern](/reference/controller-pattern).
-
-### State Interface
+[Controller and state](/reference/controller-pattern) explains the split.
 
 ```go
 type State interface {
@@ -189,153 +79,201 @@ type State interface {
     encoding.BinaryUnmarshaler
     Inner() any
 }
-```
 
-State represents serializable session data. Use `AsState[T]()` instead of implementing directly.
-
-### AsState
-
-```go
 func AsState[T any](s *T) State
-```
-
-Wraps a plain struct pointer to satisfy the `State` interface using JSON serialization.
-
-### Lifecycle Methods
-
-Controllers may implement these optional lifecycle methods:
-
-```go
-// Called on every HTTP request (GET and POST) and every WebSocket connect (new and reconnect)
-func (c *Controller) Mount(state S, ctx *livetemplate.Context) (S, error)
-
-// Called on each WebSocket connect (including reconnects)
-func (c *Controller) OnConnect(state S, ctx *livetemplate.Context) (S, error)
-
-// Called when a WebSocket disconnects
-func (c *Controller) OnDisconnect()
-```
-
-### Action Methods
-
-Action methods handle user interactions. They receive the current state and return the modified state:
-
-```go
-func (c *Controller) ActionName(state S, ctx *livetemplate.Context) (S, error)
-```
-
-Action dispatch is automatic: `<button name="addItem">` dispatches to `AddItem()`.
-
-### Struct Tags
-
-| Tag | Description |
-|-----|-------------|
-| `lvt:"persist"` | Field is persisted to SessionStore, survives page refresh. Fields without this tag are ephemeral. |
-
-### Testing
-
-```go
 func AssertPureState[T any](t *testing.T)
 ```
 
-Validates that a state type contains only serializable data (no `*sql.DB`, `*slog.Logger`, etc.).
+| Name | What it does |
+|---|---|
+| `AsState` | Wraps a struct pointer as a `State`, stored as JSON. Panics if the struct holds a dependency such as `*sql.DB`. |
+| `AssertPureState` | Fails the test if the state type holds a dependency. |
+| `lvt:"persist"` | Struct tag. The session store saves the field, so it survives a refresh. |
 
----
+### Lifecycle methods
+
+A controller may define any of these. `S` is the state type.
+
+```go
+func (c *Controller) Mount(state S, ctx *livetemplate.Context) (S, error)
+func (c *Controller) OnConnect(state S, ctx *livetemplate.Context) (S, error)
+func (c *Controller) OnDisconnect()
+```
+
+| Method | Runs |
+|---|---|
+| `Mount` | On every HTTP request and every WebSocket connect, reconnects included. `ctx.Action()` is `""` here. |
+| `OnConnect` | On every WebSocket connect, after `Mount`. |
+| `OnDisconnect` | When a WebSocket closes. |
+
+### Action methods
+
+```go
+func (c *Controller) AddItem(state S, ctx *livetemplate.Context) (S, error)
+```
+
+`<button name="addItem">` runs `AddItem`. [Standard HTML reactivity](/guides/standard-html-reactivity) has the naming rules.
 
 ## Context
 
-`Context` is the unified context for all lifecycle and action methods. It embeds `context.Context`.
+Every lifecycle and action method gets a `*Context`. It embeds `context.Context`.
 
-### Constructor
+### Action and identity
+
+| Method | Returns |
+|---|---|
+| `Action() string` | The action name. |
+| `Submitter() string` | The `name` of the submit button the user clicked, or `""`. |
+| `UserID() string` | The signed-in user's ID, or `""`. |
+| `GroupID() string` | The session group. |
+| `Session() Session` | The [`Session`](#session) for pushing actions from the server. |
+| `IsHTTP() bool` | Whether this call serves an HTTP request, not a WebSocket message. |
+| `IsInitialMount() bool` | In `Mount`: an HTTP GET, so a page load or refresh. |
+| `IsNewConnect() bool` | In `Mount` or `OnConnect`: a WebSocket connect that found no saved state. |
+| `IsReconnect() bool` | In `Mount` or `OnConnect`: a WebSocket connect that restored saved state. The first connect after a page load counts, because the GET saved it. |
+
+### Data extraction
+
+| Method | Returns |
+|---|---|
+| `GetString(key string) string` | A field as a string. |
+| `GetInt(key string) int` | A field as an integer. |
+| `GetFloat(key string) float64` | A field as a float. |
+| `GetBool(key string) bool` | A field as a bool. Use it for checkboxes. |
+| `Has(key string) bool` | Whether the action sent the key. |
+| `Get(key string) interface{}` | The raw value. |
+| `Bind(v interface{}) error` | Copies the fields into a struct. |
+| `BindAndValidate(v interface{}, validate *validator.Validate) error` | `Bind`, then the struct's `validate` tags. |
+| `ValidateForm() error` | Checks the fields against the form's HTML attributes (`required`, `pattern`, `min`). Returns a `MultiError` or `nil`. |
+
+A checkbox arrives as a bool over the WebSocket and as the string `"on"` or its `value` in a plain form post. An unchecked box sends nothing. `GetBool` reads all three, so one handler works with and without JavaScript. `GetString` doesn't.
+
+### Cookies and redirects
+
+These return `ErrNoHTTPContext` in a WebSocket action. [Authentication](/reference/authentication) shows them in a login flow.
+
+| Method | What it does |
+|---|---|
+| `SetCookie(cookie *http.Cookie) error` | Sets a cookie. |
+| `GetCookie(name string) (*http.Cookie, error)` | Reads a cookie. |
+| `DeleteCookie(name string) error` | Deletes a cookie. |
+| `Redirect(url string, code int) error` | Sends a redirect. |
+
+`Redirect` takes a 3xx code and a target on the same origin: a path (`/dashboard`), a relative reference (`settings`, `./settings`, `../list`) or `""`, which reloads the current URL. It refuses a target with a scheme or a host, and `//host`, with `ErrInvalidRedirectURL`.
+
+### Flash messages
+
+```go
+func (c *Context) SetFlash(key, message string, opts ...FlashOption)
+func (c *Context) ClearFlash(key string)
+func (c *Context) ClearAllFlash()
+func FlashExpiry(d time.Duration) FlashOption
+```
+
+A flash stays until `ClearFlash`, `ClearAllFlash` or its `FlashExpiry` removes it. [Flash message lifecycle](/reference/error-handling#flash-message-lifecycle) covers how it behaves over HTTP and across tabs.
+
+### Uploads
+
+| Method | Returns |
+|---|---|
+| `HasUploads(name string) bool` | Whether the field has uploads. |
+| `GetCompletedUploads(name string) []*UploadEntry` | The finished uploads for the field. |
+
+```go
+type UploadConfig struct {
+    Accept      []string   // MIME types or extensions
+    MaxEntries  int        // files per field, 0 for no limit
+    MaxFileSize int64      // bytes per file, 0 for no limit
+    AutoUpload  bool       // start when the user picks a file
+    ChunkSize   int        // WebSocket chunk size
+    Mode        UploadMode // UploadModeVolume (default), Direct, Proxied or Preview
+    External    Presigner  // required for UploadModeDirect
+    Dir         string     // where UploadModeVolume keeps files; a temp dir if empty
+}
+```
+
+[Uploads](/reference/uploads) lists `UploadEntry`, `Presigner` and what each mode does.
+
+<details class="more">
+<summary>Building a Context in a test</summary>
 
 ```go
 func NewContext(ctx context.Context, action string, data map[string]interface{}) *Context
 ```
 
-Primarily useful in tests. In production, Context is created internally and passed to controller methods.
+Each of these returns a copy with one value set: `WithUserID(userID string)`, `WithSession(session Session)`, `WithHTTP(w http.ResponseWriter, r *http.Request)`, `WithAction(action string)`, `WithData(data map[string]interface{})`, `WithUploads(uploads UploadAccessor)`, `WithFlashSetter(setter FlashSetter)`, `WithFormSchema(schema *FormSchema)`, `WithConnectKind(kind ConnectKind)`.
 
-### Action and Identity
+</details>
 
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `Action` | `() string` | Returns the action name that triggered this context |
-| `UserID` | `() string` | Returns the authenticated user's ID |
-| `Session` | `() Session` | Returns the Session for server-initiated actions |
-| `IsHTTP` | `() bool` | Whether this is an HTTP (not WebSocket) context |
-| `SelfTopic` | `() string` | Returns the reserved-namespace topic (`lvt:session:<groupID>`) that identifies this session's own connections. ACL-exempt — always subscribable. |
-| `Subscribe` | `(topic string) error` | Subscribes the calling connection to a topic. `SelfTopic()` bypasses the ACL; developer topics run `WithTopicACL`. Returns `*TopicForbiddenError` when the ACL denies. |
-| `Unsubscribe` | `(topic string) error` | Removes the calling connection's subscription. |
-| `Publish` | `(topic, action string, data map[string]interface{})` | Queues a named action dispatch to every connection subscribed to the topic. Fan-out is opt-in — only Subscribers receive it. Deferred until the current action completes successfully. |
+## Topics
 
-### Data Extraction
-
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `GetString` | `(key string) string` | Get a string value from action data |
-| `GetInt` | `(key string) int` | Get an integer value |
-| `GetFloat` | `(key string) float64` | Get a float value |
-| `GetBool` | `(key string) bool` | Get a boolean value — this is the accessor for checkbox state (see below) |
-| `Has` | `(key string) bool` | Check if a key exists in action data |
-
-**Reading a checkbox.** Use `GetBool`, not `GetString`. The same box reaches the
-handler as a different type depending on how the form was submitted: over the
-WebSocket the client sends `input.checked` (a bool — the `value` attribute is
-discarded), while a plain POST carries the `value` attribute as a string
-(`"1"`, or `"on"` when the input has no `value`). An unchecked box is not
-posted at all, so the key is simply absent. `GetBool` accepts all of these and
-reads an absent key as `false`, which is what lets one handler serve both
-transports:
+[Sync across tabs and users](/recipes/pubsub) teaches these calls. The rules below are the full list.
 
 ```go
-enabled := ctx.GetBool("notifications")  // correct with and without JS
+func (c *Context) SelfTopic() string
+func (c *Context) Subscribe(topic string) error
+func (c *Context) Unsubscribe(topic string)
+func (c *Context) Publish(topic, action string, data map[string]interface{}) error
+
+func UserTopic(userID string) string
+type TopicACLFunc func(topic string, userID string, r *http.Request) (allowed bool, err error)
 ```
-| `Get` | `(key string) interface{}` | Get a raw value |
-| `Bind` | `(v interface{}) error` | Unmarshal action data into a struct |
-| `BindAndValidate` | `(v interface{}, validate *validator.Validate) error` | Bind and validate in one step |
 
-### HTTP Operations
+| Call | What it does |
+|---|---|
+| `SelfTopic` | Returns `lvt:user:<userID>` for a signed-in user and `lvt:session:<groupID>` for an anonymous one. |
+| `Subscribe` | Adds the calling connection to a topic. |
+| `Unsubscribe` | Removes it. Runs no ACL. |
+| `Publish` | Runs `action` on every other connection subscribed to `topic`, once the current action returns without an error. |
+| `UserTopic` | Returns `lvt:user:<userID>`, for publishing to one user from server code. |
 
-These methods return `ErrNoHTTPContext` when called from a WebSocket action.
+### Topic names
 
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `SetCookie` | `(cookie *http.Cookie) error` | Set an HTTP cookie |
-| `DeleteCookie` | `(name string) error` | Delete an HTTP cookie |
-| `GetCookie` | `(name string) (*http.Cookie, error)` | Get an HTTP cookie |
-| `Redirect` | `(url string, code int) error` | Send an HTTP redirect (3xx only, relative paths only) |
+| Kind | Form | `Subscribe` accepts it when |
+|---|---|---|
+| Reserved | Starts with `lvt:` | It equals the caller's own `SelfTopic()`. No ACL runs. |
+| Named | Segments of `[a-zA-Z0-9_-]+` joined by `/`, such as `room/42` | `WithTopicACL` returns `true`, or `WithOpenTopics` is set. The default refuses. |
+| Wildcard | A named topic with `*` as a whole segment, such as `room/*` or `*/alice` | The same. The ACL gets the literal `room/*`. |
 
-### Upload Access
+- A `*` matches exactly one segment. `room/*` matches `room/42` and not `room/42/log`.
+- `Publish` needs a concrete topic and returns an error for a wildcard.
+- `Publish` runs no ACL, and it accepts any `lvt:` topic.
+- An empty topic, an empty segment or an empty action name returns an error.
+- One action may queue 100 publishes (`MaxPublishesPerAction`). The next one returns an error and the library logs it.
+- An action that a `Publish` or `TriggerAction` started can't publish again. The library drops that call and logs it.
+- The same kind of action can't subscribe to a named topic either, because the ACL has no request to check. `Subscribe` returns a `TopicForbiddenError` whose `Cause` is `ErrNoRequestContext`.
 
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `HasUploads` | `(name string) bool` | Check if uploads exist for a field |
-| `GetCompletedUploads` | `(name string) []*UploadEntry` | Get completed upload entries |
+### A refused `Subscribe`
 
-### Flash Messages
+`Subscribe` returns a `*TopicForbiddenError` when the ACL refuses. `errors.Is(err, ErrTopicForbidden)` matches it.
 
 ```go
-func (c *Context) SetFlash(key, message string, opts ...FlashOption)
-func (c *Context) ClearFlash(key string)
-func FlashExpiry(d time.Duration) FlashOption
+type TopicForbiddenError struct {
+    Topic string
+    Cause error
+}
 ```
 
-Manages flash messages available in templates via `.lvt.Flash(key)`. Common keys: `"success"`, `"error"`, `"info"`, `"warning"`.
+What happens next depends on where `Mount` returned that error.
 
-Flash **persists until explicitly cleared** with `ClearFlash` (or until `FlashExpiry` elapses). Background updates such as `TriggerAction` or scan-loop refreshes do not touch flash. See [Flash Message Lifecycle](/reference/error-handling#flash-message-lifecycle) for the full lifecycle, multi-tab behavior, and v0.8 → v0.9 migration guidance.
+| Where `Mount` ran | Result |
+|---|---|
+| HTTP GET | An HTTP 500. Skip the `Subscribe` when `ctx.IsInitialMount()` is true to avoid it. |
+| WebSocket connect | The connection stays open and the page renders. The client gets `{"type":"error","code":"topic_forbidden","topic":"room/42"}` and the server logs a warning. |
 
-### Context Builders
+The client turns that message into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. Because the event doesn't bubble, listen on the wrapper, or on `document` in the capture phase:
 
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `WithUserID` | `(userID string) *Context` | Returns new Context with user ID |
-| `WithSession` | `(session Session) *Context` | Returns new Context with session |
-| `WithHTTP` | `(w http.ResponseWriter, r *http.Request) *Context` | Returns new Context with HTTP |
-| `WithAction` | `(action string) *Context` | Returns new Context with action name |
-| `WithData` | `(data map[string]interface{}) *Context` | Returns new Context with data |
-| `WithUploads` | `(uploads UploadAccessor) *Context` | Returns new Context with uploads |
-| `WithFlashSetter` | `(setter FlashSetter) *Context` | Returns new Context with flash setter |
+```js
+document.addEventListener("lvt:error", (event) => {
+  if (event.detail.code === "topic_forbidden") {
+    // event.detail.topic names the refused topic
+  }
+}, true);
+```
 
----
+A `Mount` that drops the error sends nothing: no message, no warning, no event.
+
+Forms fire an event with the same name. That one targets the `<form>` and its `detail` holds the response metadata, so check `event.target` before reading `detail`.
 
 ## Session
 
@@ -345,29 +283,9 @@ type Session interface {
 }
 ```
 
-Enables server-initiated actions for every connection in the current
-session group. Use cases: timers, background job notifications,
-webhook-triggered updates.
+`ctx.Session()` returns it. `TriggerAction` runs an action on every connection in the session group and renders each one. The handle is safe to keep and call from a goroutine. With no broadcaster set, it returns `ErrSessionDisconnected` once the group has no connections.
 
-**Scope** — `Session.TriggerAction` targets a session group (groupID),
-not a user identity (userID). For the typical anonymous flow where each
-browser session maps to one group via cookie, this is equivalent to
-"all tabs of this browser". For authenticated flows the mapping depends
-on how the `Authenticator` assigns groupIDs:
-
-- If `GetSessionGroup` returns a stable groupID keyed on userID, all of
-  a user's devices share one group and `TriggerAction` fans out to all
-  of them.
-- If `GetSessionGroup` returns a per-session groupID, each device has
-  its own group and `TriggerAction` only fans out within a single
-  device's tabs.
-
-Accessed via `ctx.Session()` inside your controller's `OnConnect(state, ctx)`
-lifecycle method (or any action method). The returned `Session` handle
-can be captured and used from background goroutines. See
-[Server Actions](/reference/server-actions) for examples.
-
----
+A group is one browser by default. An `Authenticator` that returns the same group for every device of a user widens it. [Server actions](/reference/server-actions) has the full contract.
 
 ## Async
 
@@ -379,81 +297,16 @@ func Async[S any, R any](
 )
 ```
 
-Runs `work` off the connection event loop, then re-enters the loop to apply
-its result to the **current** session state and re-render the originating
-connection. Reduces the [manual two-action loading pattern](/recipes/server-push#slow-work-from-a-click)
-from ~15 lines / 2 methods to ~7 lines / 1 method.
+`Async` runs `work` in a goroutine, then runs `apply` on the result and renders again. [Server push and slow work](/recipes/server-push#slow-work-from-a-click) shows it on a button.
 
-- **`work`** runs in a supervised goroutine. It receives a `context.Context`
-  tied to the connection's lifetime (cancelled on disconnect). It must not
-  touch session state — only its own inputs.
-- **`apply`** runs **on the event loop** against the latest state at
-  completion time, not a snapshot from when `work` started. Any state
-  changes from other actions during the async window are visible. Mutate
-  only the fields you own.
-- If the connection closes before `work` completes, the goroutine is
-  cancelled and `apply` never runs.
-- Render scope is **per-connection** — only the connection that called
-  `Async` gets the completion render. For group-wide fan-out, capture
-  `session := ctx.Session()` before defining `apply`, then call
-  `session.TriggerAction()` from within the `apply` closure (`ctx`
-  itself is not in scope inside `apply`).
-- **`apply` receives only `(state, result, err)`** — there is no `*Context`,
-  so the completion render cannot set a flash, write a cookie, or navigate.
-  Anything that needs `ctx` on the *second* render has to arrive as a real
-  action: keep the manual two-action pattern, or capture the session and
-  `TriggerAction` from inside `apply`. State changes are unaffected — those
-  are what `apply` returns.
+- `work` gets a context that ends when the connection closes. It must not touch the state.
+- `apply` gets the state as it stands when `work` finishes, not a copy from when it started.
+- If the connection closes first, `apply` never runs.
+- Only the connection that called `Async` gets the second render. To reach the whole group, keep `ctx.Session()` in a variable and call `TriggerAction` inside `apply`.
+- `apply` has no `*Context`, so the second render can't set a flash, write a cookie or redirect.
+- `Async` works in an action that arrived over the WebSocket. In `Mount`, `OnConnect`, an HTTP POST, an upload handler, or an action started by `Publish` or `TriggerAction`, the library logs a warning and drops the work.
 
-**Example:**
-
-```go
-func (c *Controller) Greet(state State, ctx *livetemplate.Context) (State, error) {
-    state.Loading = true
-    name := strings.TrimSpace(ctx.GetString("name"))
-    livetemplate.Async(ctx,
-        func(ctx context.Context) (string, error) {
-            time.Sleep(700 * time.Millisecond) // simulate slow work
-            return name, nil
-        },
-        func(s State, name string, err error) (State, error) {
-            s.Name = name
-            s.Loading = false
-            return s, nil
-        },
-    )
-    return state, nil // render #1: Loading=true (spinner on)
-    // render #2 happens automatically when work completes: Loading=false
-}
-```
-
-**Scope:** `Async` is supported only inside **action handlers** (e.g.
-`Greet`, `Save`) that run on the per-connection WebSocket event loop.
-Calling `Async` in `Mount()`, `OnConnect()`, dispatched actions, server-
-initiated actions, upload handlers, or HTTP POST handlers logs a warning
-and drops the operation — there is no persistent connection or event loop
-to re-enter.
-
-**`{{.lvt.Pending}}`:** A framework-provided template variable that is `true`
-on the render that registered async work and `false` on all other renders.
-It has **per-render** semantics: if another action or a peer dispatch
-triggers a render on the same connection while async work is still in
-flight, that render will see `Pending=false` (it did not register async
-work). For loading indicators that must stay visible across interleaved
-renders, use an explicit `Loading bool` field in your state instead.
-Use `{{.lvt.Pending}}` when the loading indicator is purely visual and
-single-action flows are the norm:
-
-```html
-<button name="greet" {{if .lvt.Pending}}disabled{{end}}>
-    {{if .lvt.Pending}}Loading...{{else}}Greet{{end}}
-</button>
-```
-
-See [Server push and slow work](/recipes/server-push#which-call-to-use)
-for the comparison of loading approaches.
-
----
+`{{.lvt.Pending}}` is `true` on the render that called `Async` and `false` on every other render. A render from another action while `work` is running sees `false`. Use a `Loading bool` field in the state when the indicator has to survive that.
 
 ## LiveHandler
 
@@ -467,94 +320,86 @@ type LiveHandler interface {
 }
 ```
 
-Returned by `Template.Handle()`. Serves both HTTP and WebSocket requests.
+| Method | What it does |
+|---|---|
+| `ServeHTTP` | Serves the GET render, form posts and the WebSocket upgrade. |
+| `Shutdown` | Stops accepting connections, closes the open ones and waits until the context ends. |
+| `MetricsHandler` | Returns the Prometheus endpoint. [Observability](/guides/observability) lists the metrics. |
+| `Publish` | Publishes to a [topic](#topics) from outside an action: a cron job, a webhook. |
+| `Func` | Returns `ServeHTTP` as an `http.HandlerFunc`. |
 
-| Method | Description |
-|--------|-------------|
-| `ServeHTTP` | Handles HTTP requests and WebSocket upgrades |
-| `Shutdown` | Gracefully drains connections with context timeout |
-| `MetricsHandler` | Returns Prometheus metrics endpoint handler |
-| `Publish` | Fans a topic action out to subscribers from outside an action handler ([PubSub](/reference/pubsub)) |
-| `Func` | Returns `ServeHTTP` as an `http.HandlerFunc` |
-
-### Standard library integration
-
-A `LiveHandler` is an ordinary `net/http` handler — one `ServeHTTP` serves the
-initial GET render, form-action POSTs, and the WebSocket upgrade. It composes
-with `net/http` routing directly, and `Func()` covers the entry points that take
-a function instead of an `http.Handler`:
+`handler.Publish` follows the topic name rules above, with four differences. It sends at once. Every subscriber gets it. It has no cap of 100. And it skips the warning that `ctx.Publish` logs when the action name matches one a button already runs.
 
 ```go
-handler := tmpl.Handle(&CounterController{}, livetemplate.AsState(&CounterState{}))
-
-http.Handle("/counter", handler)                  // http.Handler
-mux.Handle("/counter", handler)                   // ServeMux
-http.HandleFunc("/counter", handler.Func())       // http.HandlerFunc
-mux.HandleFunc("GET /counter", handler.Func())    // Go 1.22+ method patterns
-mux.HandleFunc("POST /counter", handler.Func())   // form actions still dispatch
+http.Handle("/counter", handler)
+mux.HandleFunc("GET /counter", handler.Func())
+mux.HandleFunc("POST /counter", handler.Func())
 ```
 
-`Func()` is exactly `handler.ServeHTTP` — neither form is preferred, and taking
-it does not give up `Shutdown`, `Publish` or `MetricsHandler`, which stay on the
-`LiveHandler` it came from.
+Mounting under `http.StripPrefix` works. The handler reads the path as rewritten.
 
-Mounting under a subtree with `http.StripPrefix` is supported; the handler reads
-the request path as rewritten.
+<details class="more">
+<summary>Middleware that wraps the response writer</summary>
 
-**Middleware must forward `http.Hijacker`.** A WebSocket upgrade takes over the
-raw connection, so it needs the `http.ResponseWriter` to implement
-`http.Hijacker`. Middleware that only observes the request is fine; middleware
-that *wraps* the writer (logging, gzip, status capture) hides `Hijack` unless it
-forwards the method:
+A WebSocket upgrade needs the `http.ResponseWriter` to implement `http.Hijacker`. Middleware that wraps the writer for logging, gzip or status capture hides `Hijack` unless it forwards the method:
 
 ```go
-// Breaks the upgrade: embedding promotes Write/Header/WriteHeader, not Hijack.
+// Breaks the upgrade: embedding promotes Write, Header and WriteHeader, not Hijack.
 type wrapped struct{ http.ResponseWriter }
 ```
 
-The failure is partial and easy to miss — GET and POST keep rendering, only the
-upgrade is refused with a 500 — so a failed upgrade logs a `hint` naming
-middleware whenever the writer is not hijackable. To keep such middleware,
-either forward `Hijack` to the underlying writer, or leave the writer unwrapped
-when `livetemplate.WSIsUpgrade(r)` is true.
+GET and POST keep working and only the upgrade fails with a 500, so it's easy to miss. The failed upgrade logs a `hint` that names middleware whenever the writer can't hijack. Either forward `Hijack`, or leave the writer unwrapped when `livetemplate.WSIsUpgrade(r)` is true.
 
-The hint is attached on the writer's own defect, which need not be what the
-accompanying `error` reports — an upgrader can reject a handshake earlier (a
-disallowed `Origin`, say) and never reach the hijack. Read it as a second
-failure the upgrade would have hit regardless, not as the reported cause.
+The hint describes the writer. The `error` beside it may name something earlier, such as a refused `Origin`.
 
----
+</details>
 
-## Authentication
+## Validate
 
-### Authenticator Interface
+```go
+func Validate(templateText string, opts ...ValidateOption) ([]Diagnostic, error)
+func WithValidateComponents(sets ...*TemplateSet) ValidateOption
+
+type Diagnostic struct {
+    Line     int      // 1-based; 0 if the parser gave none
+    Severity Severity // SeverityError or SeverityWarning
+    Message  string
+}
+```
+
+`Validate` parses a template the way the server does and returns what's wrong with it. A template that fails to parse renders nothing when served and returns no error there, so call `Validate` first to reject it.
+
+```go
+diags, err := livetemplate.Validate(text, livetemplate.WithValidateComponents(uiKit))
+if err != nil {
+    return err // Validate itself couldn't run
+}
+for _, d := range diags {
+    fmt.Printf("%s:%d: %s: %s\n", path, d.Line, d.Severity, d.Message)
+}
+```
+
+- It checks syntax: unclosed or malformed `{{range}}`, `{{if}}` and `{{with}}`, unknown functions, and `{{template}}` calls that resolve to nothing.
+- It doesn't run the template, so it can't find a problem that depends on the data.
+- A bad template comes back as a `Diagnostic`. The `error` is for a component set that won't parse, or an internal fault.
+- The slice holds zero or one entry, because the parser stops at the first problem.
+- Every diagnostic is a `SeverityError`. Nothing returns `SeverityWarning`.
+- Pass `WithValidateComponents` the same sets as `WithComponentTemplates`. Without them, `{{template "ns:name" .}}` comes back as unresolved.
+- Each call parses the component sets again. That's fine before serving and slow on every keystroke.
+- The server strips HTML comments before parsing, and so does `Validate`. A line number below a multi-line comment can be off by the comment's height.
+
+## Authenticators and session stores
 
 ```go
 type Authenticator interface {
     Identify(r *http.Request) (userID string, err error)
     GetSessionGroup(r *http.Request, userID string) (groupID string, err error)
 }
-```
 
-Maps HTTP requests to user IDs and session groups.
-
-### Built-in Authenticators
-
-**AnonymousAuthenticator** (default): Browser-based session grouping via persistent cookie. All tabs in the same browser share state. No configuration needed.
-
-**BasicAuthenticator**: HTTP Basic Auth with user-provided validation.
-
-> **Security:** Always use HTTPS. No built-in rate limiting or account lockout -- enforce brute-force protection externally.
-
-```go
 func NewBasicAuthenticator(validateFunc func(username, password string) (bool, error)) *BasicAuthenticator
 ```
 
----
-
-## Session Stores
-
-### SessionStore Interface
+`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. [Authentication](/reference/authentication) covers both and how to write one.
 
 ```go
 type SessionStore interface {
@@ -563,191 +408,34 @@ type SessionStore interface {
     Delete(ctx context.Context, groupID string)
     List(ctx context.Context) []string
 }
-```
 
-### SingleStoreSetter Interface
-
-Optional optimization for targeted persistence of individual stores:
-
-```go
-type SingleStoreSetter interface {
-    SetStore(ctx context.Context, groupID string, storeName string, store interface{})
-}
-```
-
-### MemorySessionStore
-
-In-memory store with automatic cleanup. Suitable for single-instance deployments.
-
-```go
 func NewMemorySessionStore(opts ...SessionStoreOption) *MemorySessionStore
-```
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `WithCleanupTTL(ttl)` | 24h | TTL for inactive session groups |
-| `WithCleanupInterval(interval)` | 1h | Cleanup goroutine interval |
-
-### RedisSessionStore
-
-Redis-backed store for distributed deployments. Supports Redis, Redis Cluster, Ring, and Sentinel.
-
-```go
 func NewRedisSessionStore(client redis.UniversalClient, opts ...RedisSessionStoreOption) *RedisSessionStore
 ```
 
-| Option | Default | Description |
-|--------|---------|-------------|
-| `WithSessionTTL(ttl)` | 24h | Session expiry in Redis |
-| `WithMaxRetries(n)` | 3 | Retry attempts with exponential backoff |
-| `WithRetryDelay(delay)` | 100ms | Base delay between retries |
+The memory store takes `WithCleanupTTL(ttl)` and `WithCleanupInterval(interval)`. The Redis store takes `WithSessionTTL(ttl)`, `WithMaxRetries(n)` and `WithRetryDelay(delay)`. [Session](/reference/session) has the defaults and what each store saves.
 
-Both implementations satisfy `SingleStoreSetter`.
-
----
-
-## Configuration
-
-### Environment Variables
-
-```go
-func LoadEnvConfig() (*EnvConfig, error)
-```
-
-Load configuration from environment variables with `LVT_` prefix. Call `config.ToOptions()...` to convert to template options.
-
-| Variable | Type | Default | Description |
-|----------|------|---------|-------------|
-| `LVT_MAX_CONNECTIONS` | int64 | 0 (unlimited) | Max concurrent WebSocket connections |
-| `LVT_MAX_CONNECTIONS_PER_GROUP` | int64 | 0 (unlimited) | Max connections per session group |
-| `LVT_ALLOWED_ORIGINS` | string | "" | Comma-separated allowed WebSocket origins |
-| `LVT_DEV_MODE` | bool | false | Enable development mode |
-| `LVT_WEBSOCKET_DISABLED` | bool | false | HTTP-only mode |
-| `LVT_LOADING_DISABLED` | bool | false | Disable automatic loading indicator |
-| `LVT_TEMPLATE_BASE_DIR` | string | "" | Base directory for template discovery |
-| `LVT_PROGRESSIVE_ENHANCEMENT` | bool | true | Enable non-JS form submission |
-| `LVT_WS_BUFFER_SIZE` | int | 50 | WebSocket send buffer size per connection |
-
-### Template Option Functions
-
-Options passed to `New()`:
-
-| Option | Signature | Description |
-|--------|-----------|-------------|
-| `WithDevMode` | `(enabled bool)` | Enable dev mode: allows all WS origins, verbose logging, `{{.lvt.DevMode}}` |
-| `WithSessionStore` | `(store SessionStore)` | Set session store |
-| `WithAuthenticator` | `(auth Authenticator)` | Set authenticator |
-| `WithAllowedOrigins` | `(origins []string)` | Allowed WebSocket origins |
-| `WithPermissiveOriginCheck` | `()` | Bypass origin check without dev mode (`WithDevMode` already relaxes origins) |
-| `WithMaxConnections` | `(max int64)` | Max WebSocket connections |
-| `WithMaxConnectionsPerGroup` | `(max int64)` | Max connections per group |
-| `WithWebSocketDisabled` | `()` | HTTP-only mode |
-| `WithWebSocketBufferSize` | `(size int)` | WebSocket send buffer size |
-| `WithLoadingDisabled` | `()` | Disable loading indicator |
-| `WithMessageRateLimit` | `(messagesPerSecond float64, burstCapacity int)` | WebSocket rate limiting |
-| `WithCookieMaxAge` | `(maxAge time.Duration)` | Session cookie max age |
-| `WithUpgrader` | `(upgrader *websocket.Upgrader)` | Custom WebSocket upgrader |
-| `WithParseFiles` | `(files ...string)` | Explicit template files |
-| `WithParseFS` | `(fsys fs.FS, patterns ...string)` | Templates from an `fs.FS` (e.g. `embed.FS`); precedence over `WithParseFiles` |
-| `WithTemplateBaseDir` | `(dir string)` | Template discovery base dir |
-| `WithIgnoreTemplateDirs` | `(dirs ...string)` | Skip directories during discovery |
-| `WithUpload` | `(name string, config UploadConfig)` | Configure upload field |
-| `WithPubSubBroadcaster` | `(broadcaster pubsub.Broadcaster)` | Enable cross-instance peer fan-out via Redis Pub/Sub |
-| `WithComponentTemplates` | `(sets ...*TemplateSet)` | Register component templates |
-| `WithProgressiveEnhancement` | `(enabled bool)` | Non-JS form submission support |
-
----
-
-## Uploads
-
-### UploadConfig
-
-```go
-type UploadConfig struct {
-    Accept      []string  // Allowed MIME types or extensions
-    MaxEntries  int       // Max concurrent files (0 = unlimited)
-    MaxFileSize int64     // Max file size in bytes (0 = unlimited)
-    AutoUpload  bool      // Start upload on file selection
-    ChunkSize   int       // WebSocket chunk size (default: 256KB)
-    External    Presigner // Optional presigner for direct-to-storage uploads
-}
-```
-
-### UploadEntry
-
-```go
-type UploadEntry struct {
-    ID          string
-    ClientName  string    // Original filename
-    ClientType  string    // MIME type
-    ClientSize  int64     // File size in bytes
-    Progress    int       // 0-100
-    Done        bool      // Upload completed
-    Error       string    // Error message
-    TempPath    string    // Server-side temp file (server uploads)
-    ExternalRef string    // Storage reference (external uploads)
-}
-```
-
-### Presigner
-
-```go
-type Presigner interface {
-    Presign(entry *UploadEntry) (UploadMeta, error)
-}
-
-type UploadMeta struct {
-    Uploader string            // Provider name (e.g., "s3")
-    URL      string            // Presigned upload URL
-    Fields   map[string]string // Form fields for multipart POST
-    Headers  map[string]string // HTTP headers for PUT
-}
-```
-
-For complete upload documentation including S3 configuration, see [Upload Reference](/reference/uploads).
-
----
-
-## Health Checks
-
-### HealthHandler
-
-```go
-func NewHealthHandler(timeout time.Duration) *HealthHandler
-```
-
-Provides Kubernetes-ready `/health/live` and `/health/ready` endpoints. Register checkers via `health.RegisterChecker(name, checker)`.
-
-### HealthChecker Interface
+## Health checks
 
 ```go
 type HealthChecker interface {
     Check(ctx context.Context) error
 }
+
+func NewHealthHandler(timeout time.Duration) *HealthHandler
+func (h *HealthHandler) RegisterChecker(name string, checker HealthChecker)
+func (h *HealthHandler) Live(w http.ResponseWriter, r *http.Request)
+func (h *HealthHandler) Ready(w http.ResponseWriter, r *http.Request)
+
+func NewSessionStoreHealthChecker(store SessionStore) *SessionStoreHealthChecker
+func NewRedisHealthChecker(store *RedisSessionStore) *RedisHealthChecker
 ```
 
-Built-in: `NewSessionStoreHealthChecker(store)`, `NewRedisHealthChecker(store)`.
+`Live` answers 200 while the process runs. `Ready` answers 200 when every checker passes and 503 when one fails. A `timeout` of 0 means 5 seconds. Mount them at `/health/live` and `/health/ready`.
 
----
+## Error types
 
-## PubSub (Cross-Instance Peer Fan-Out)
-
-Package `pubsub` provides cross-instance messaging for horizontally scaled deployments. See the [PubSub Reference](/reference/pubsub) for the complete API including `Broadcaster`, `DynamicSubscriber`, the `livetemplate:broadcast:*` channel namespace, channel schema, and subscription lifecycle.
-
----
-
-## Error Types
-
-### Sentinel Errors
-
-| Error | Description |
-|-------|-------------|
-| `ErrNoHTTPContext` | HTTP method called from WebSocket action |
-| `ErrInvalidRedirectCode` | Redirect status code is not 3xx |
-| `ErrInvalidRedirectURL` | Redirect URL is not a valid relative path |
-| `ErrMethodNotFound` | No controller method matches the action name |
-
-### FieldError
+[Validation and errors](/reference/error-handling) shows how an action returns these and how a template displays them.
 
 ```go
 type FieldError struct {
@@ -755,34 +443,28 @@ type FieldError struct {
     Message string
 }
 
-func NewFieldError(field string, err error) FieldError
-```
-
-### MultiError
-
-```go
 type MultiError []FieldError
-```
 
-A collection of field errors. Implements the `error` interface. Return from action methods to display per-field validation errors in templates.
-
-### ValidationToMultiError
-
-```go
+func NewFieldError(field string, err error) FieldError
 func ValidationToMultiError(err error) MultiError
 ```
 
-Converts `go-playground/validator` errors to `MultiError`.
+| Name | What it is |
+|---|---|
+| `FieldError` | One message for one field. |
+| `MultiError` | Several field errors. Return it from an action. |
+| `ValidationToMultiError` | Converts `go-playground/validator` errors to a `MultiError`. |
+| `ErrNoHTTPContext` | A cookie or redirect call in a WebSocket action. |
+| `ErrInvalidRedirectCode` | A `Redirect` code outside 3xx. |
+| `ErrInvalidRedirectURL` | A `Redirect` target with a scheme or a host. |
+| `ErrMethodNotFound` | No controller method matches the action name. |
+| `ErrTopicForbidden` | The ACL refused a `Subscribe`. |
+| `ErrNoRequestContext` | The `Cause` when an action started by `Publish` or `TriggerAction` subscribes to a named topic. The ACL needs a request and there is none. |
+| `ErrSessionDisconnected` | `TriggerAction` found no connection in the group, and no broadcaster is set. |
+| `ErrUploadTooLarge` | A streamed upload went past `MaxFileSize`. |
 
----
+## Next steps
 
-## See Also
-
-- [Controller+State Pattern](/reference/controller-pattern) - Architecture guide
-- [Upload Reference](/reference/uploads) - File upload system
-- [Configuration](/reference/configuration) - Environment and option configuration
-- [Authentication](/reference/authentication) - Auth setup
-- [Session Management](/reference/session) - Session stores and persistence
-- [Server Actions](/reference/server-actions) - Peer fan-out and server-initiated updates
-- [Error Handling](/reference/error-handling) - Validation and error display
-- [Client Attributes](/reference/client-attributes) - Template attribute reference
+- [Client attributes](/reference/client-attributes): every `lvt-*` attribute a template can use.
+- [Configuration](/reference/configuration): the default of each option and its environment variable.
+- [Controller and state](/reference/controller-pattern): what belongs in each, and when `Mount` runs.

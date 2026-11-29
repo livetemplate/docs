@@ -1,111 +1,80 @@
 ---
-title: "Current Limitations"
+title: "Limitations"
 ---
 
-# Current Limitations
+# Limitations
 
-Known limitations of LiveTemplate, organized by category. Each entry includes the impact, workaround, and current status. For planned improvements, see the [Roadmap](https://github.com/livetemplate/livetemplate/blob/v0.27.1/ROADMAP.md).
+What the library can't do, and what to do in its place. Each table gives the limit and the way around it.
 
-All limitations verified against the current codebase.
+## Templates
 
----
+Seven `html/template` constructs, `{{break}}` and `{{continue}}` among them, render correctly but lose the fine-grained update. [Template Support](/reference/template-support-matrix#constructs-that-fall-back) lists them with a replacement for each.
 
-## Template Features
+## Without JavaScript
 
-These Go template constructs trigger a fallback to HTML segmentation, which produces coarser diffs (no range operations, larger update payloads). Templates still render correctly — only the diff granularity is affected.
+A page with no JavaScript submits forms and gets a full page back. These features need the client script:
 
-| Construct | Workaround | Status |
-|-----------|-----------|--------|
-| Dynamic template indirection (`{{template (printf ...)}}`) | Use static template names | By design (fallback) |
-| Channel ranges (`{{range .Stream}}`) | Collect channel to slice before passing to template | Blocked on Go templates |
-| Integer literal ranges (`{{range 3}}`) | Range over a pre-built slice | Blocked on Go templates |
-| `{{break}}` / `{{continue}}` (Go 1.23+) | Restructure template logic to avoid control flow | Planned — LiveTemplate parser doesn't yet handle BreakNode/ContinueNode |
-| `{{block}}` with dynamic template names | Use `{{template "name" .}}` with static names | By design (fallback) |
-| `iter.Seq` ranges | Collect iterator to slice before passing to template | Blocked on Go templates |
+| Feature | With no JavaScript |
+|---------|--------------------|
+| A button outside a `<form>` | Nothing happens. Wrap it in `<form method="POST">` |
+| Live input through `Change()` | Input arrives on submit only |
+| A `<form name="...">` picking the action | The browser doesn't send the form's name. Put the name on the button |
+| `lvt-*` attributes | The browser ignores them. [When HTML isn't enough](/guides/progressive-complexity) names the HTML equivalent where one exists |
+| Updates from the server or another tab | None arrive until the next page load |
+| Links that swap the page in place | The browser loads the full page |
 
-See [HTML Fallback Coverage](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/roadmap/html-fallback-coverage.md) for test coverage details and [Template Support Matrix](/reference/template-support-matrix) for full Go template feature support.
+[Transports and no JavaScript](/recipes/progressive-enhancement/#what-each-mode-cant-do) explains each mode.
 
----
+## HTTP vs WebSocket feature split
 
-## JavaScript Requirements
+Some `Context` methods work over one transport only. Call `ctx.IsHTTP()` in an action to find out which one carried the request.
 
-These features require the JavaScript client (fetch or WebSocket transport). Standard HTML form submission (no-JS) does not support them.
+| HTTP only | WebSocket only |
+|-----------|----------------|
+| `ctx.SetCookie()`, `ctx.GetCookie()`, `ctx.DeleteCookie()` | `ctx.Publish()` reaching other tabs and users |
+| `ctx.Redirect()` | `Session.TriggerAction()` |
+| Query parameters merged into the form data | Updates the user didn't ask for |
 
-| Feature | No-JS Alternative | Why |
-|---------|-------------------|-----|
-| Standalone buttons outside `<form>` | Wrap in `<form method="POST">` | Button click events require JS to intercept |
-| `Change()` live input binding | N/A — form is submit-only | Requires client to detect input changes and send to server |
-| `form.name` routing | Use `button name` instead | JS client reads `form.name` as an action router — standard HTML POST ignores it as a routing signal |
-| `lvt-*` attributes | Use standard HTML equivalents (see [Progressive Complexity Guide](/guides/progressive-complexity)) | Custom attributes require JS to interpret |
-| Server push / broadcast | N/A — poll or page reload | Requires WebSocket connection |
-| SPA navigation (link interception) | Standard full-page navigation | Requires JS to intercept clicks and use `fetch()` |
+The cookie methods and `ctx.Redirect()` return `ErrNoHTTPContext` from a WebSocket action. `ctx.Publish()` from an HTTP action still runs for the tab that sent it. Other tabs get it only if they hold an open WebSocket.
 
-[Transports and no JavaScript](/recipes/progressive-enhancement/#what-each-mode-cant-do) lists what each transport can't do.
+## State and sessions
 
----
+| Limit | Detail | What to do |
+|-------|--------|------------|
+| State must survive JSON | The server copies state through a JSON round trip. Functions, channels and unexported fields don't survive it | Keep a database handle or a client on the controller |
+| State is copied once per session | Large state costs more on each new session | Keep state structs small |
+| `AsState[T]()` catches known dependency types only | It panics on `*sql.DB`, `*http.Client`, `*redis.Client` and a few others. Your own wrapper type passes unnoticed | `AssertPureState[T](t)` runs the same check in a test. Review wrapper types by hand |
+| Tabs don't update each other by default | Each connection holds its own copy of state | Subscribe to a topic. See [Sync across tabs and users](/recipes/pubsub) |
+| One HTTP action at a time per session group | A lock makes HTTP requests from the same group wait their turn | Nothing. The lock prevents a data race |
+| Session isolation depends on the authenticator | An authenticator that returns the same group ID for two users gives them the same state | Return a distinct group per user. See [Authentication](/reference/authentication) |
 
-## State & Serialization
-
-| Limitation | Detail | Workaround |
-|-----------|--------|-----------|
-| JSON serialization overhead | State is cloned via JSON marshal/unmarshal per session | Keep state structs small; avoid large nested structures |
-| State must be JSON-serializable | Functions, channels, and unexported fields cannot be in state | Put non-serializable dependencies in the controller |
-| Dependency detection is heuristic | `AsState[T]()` only catches 9 known dependency patterns (stdlib + `*redis.Client`) | Add `AssertPureState[T](t)` to test files for stricter validation |
-
-See [Session Reference — State Safety](/reference/session#state-safety) for the full enforcement architecture.
-
----
-
-## Session Behavior
-
-| Limitation | Detail | Workaround |
-|-----------|--------|-----------|
-| Tabs don't update each other by default | Each connection owns its state independently (peer fan-out is opt-in) | Subscribe to `ctx.SelfTopic()` in `Mount`, then `ctx.Publish(ctx.SelfTopic(), "Action", data)` from the action that mutated shared state |
-| Concurrent HTTP requests serialized | Per-group mutex in HTTP mode processes one action at a time | By design — prevents data races on shared state |
-
-See [Session Reference](/reference/session) for session stores and connection management.
-
----
-
-## HTTP vs WebSocket Feature Split
-
-Some features are only available in one transport mode. This is by design — each transport has different capabilities.
-
-| HTTP-Only | WebSocket-Only |
-|-----------|---------------|
-| `ctx.SetCookie()` / `ctx.GetCookie()` / `ctx.DeleteCookie()` | `ctx.Publish()` peer fan-out (HTTP POSTs queue+drain locally; cross-tab dispatch requires a live WS receiver) |
-| `ctx.Redirect()` | Server push via `Session.TriggerAction()` |
-| Query params merged with form data | Real-time bidirectional communication |
-
-Use `ctx.IsHTTP()` to check which transport is active in an action method.
-
----
+[Session](/reference/session) covers stores and the state checks in full.
 
 ## Validation
 
-| Limitation | Detail | Workaround |
-|-----------|--------|-----------|
-| `ctx.ValidateForm()` merges all forms in a template into one schema | `ExtractFormSchema` builds a single schema for the whole template, so multiple distinct forms share one rule set | Use `ctx.BindAndValidate()` with struct tags for per-form rules |
-| `formnovalidate` skip needs an empty-value button on the no-JS tier | The no-JS submitter is identified by its empty-value form field, so a `formnovalidate` button carrying a `value` isn't recognized as the submitter without JavaScript (JS tiers send an explicit submitter and are unaffected) | Omit `value` on no-JS draft buttons, or skip validation explicitly in the action |
+| Limit | Detail | What to do |
+|-------|--------|------------|
+| `ctx.ValidateForm()` uses one rule set per template | The rules of every form in the template merge into one schema | Use `ctx.BindAndValidate()` with struct tags when two forms need different rules |
+| `formnovalidate` with no JavaScript needs a button without a `value` | The server finds the button that submitted by its empty form value. A button that sends a `value` goes unrecognised, and validation runs | Leave `value` off the draft button, or skip validation in the action |
 
----
+[Validation and errors](/reference/error-handling) teaches both validators.
 
-## Performance
+## Compared with Phoenix LiveView
 
-| Limitation | Detail | Status |
-|-----------|--------|--------|
-| TreeNode allocations (22.7% of memory) | Inherent cost of tree-based diffing architecture | Investigated — `sync.Pool` yielded only 2.7% allocation reduction, not worth the complexity |
-| State cloning JSON round-trip | Per-session cost on first request | Keep state small; subsequent renders are fast (~3 KB, 61 allocs) |
-| HTML fallback parsing (3.05% of allocations) | Triggered by unsupported template constructs (see Template Features above) | Improve template construct coverage to reduce fallback frequency |
+LiveView is the older and larger project, and it has features this library doesn't.
 
-See [Known Bottlenecks](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/performance/known-bottlenecks.md) for detailed profiling data and optimization history.
+| LiveView feature | Here |
+|------------------|------|
+| `LiveComponent`, with its own state and events | A `{{template}}` has no state of its own. Its buttons call the page's controller |
+| `stream/3`, a list the server doesn't keep in memory | The whole list lives in state |
+| `JS` commands the server composes | [`lvt-el:` attributes](/reference/client-attributes) written in the template. They cover classes, attributes and form reset |
+| `Phoenix.Presence` | Not built in. Build it on [pubsub](/recipes/pubsub) |
+| `live/2` and `render_click/3` test helpers | `AssertPureState` is the only test helper. Test a page with a browser |
 
----
+The [comparison on the home page](/#compare) also covers htmx, templ, Alpine.js and React.
 
-## See Also
+## Next steps
 
-- [Roadmap](https://github.com/livetemplate/livetemplate/blob/v0.27.1/ROADMAP.md) — Planned improvements and feature timeline
-- [Session Reference — State Safety](/reference/session#state-safety) — Enforcement layers for state purity and session isolation
-- [Template Support Matrix](/reference/template-support-matrix) — Supported Go template features
-- [HTML Fallback Coverage](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/roadmap/html-fallback-coverage.md) — Fallback trigger test coverage
-- [Known Bottlenecks](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/performance/known-bottlenecks.md) — Performance profiling and optimization
+- [Template Support](/reference/template-support-matrix) lists every template construct and its status.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/) shows one controller under all three modes.
+- [Session](/reference/session) lists what state survives a reload, a reconnect and a restart.

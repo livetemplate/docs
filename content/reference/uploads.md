@@ -1,77 +1,88 @@
 ---
-title: "Upload Reference"
+title: "Uploads"
 ---
 
-# Upload Reference
+# Uploads
 
-## Overview
-
-LiveTemplate provides a file upload system with four **modes**, chosen purely by
-server config on an otherwise identical `<input lvt-upload>`:
-
-| Mode | Bytes path | Server sees bytes? | Local disk? | Config |
-|------|------------|--------------------|-------------|--------|
-| **Volume** *(default)* | browser → server → retained directory | yes | yes | `Mode: UploadModeVolume, Dir: "..."` |
-| **Direct** | browser → cloud via presigned URL | no | no | `Mode: UploadModeDirect, External: presigner` |
-| **Proxied** | browser → server → remote storage, streamed | yes | **no** | `Mode: UploadModeProxied` + `OnUpload` |
-| **Preview** | stays on the device | metadata only | no | `Mode: UploadModePreview` |
+Every upload option: the four modes, `UploadConfig`, the entry an action reads, the template helpers and the client events. Two apps show uploads working: [Avatar Upload](/recipes/apps/avatar-upload) for one mode, and [Upload Modes](/recipes/apps/upload-modes) for all four.
 
 ```go
-livetemplate.WithUpload("avatar", livetemplate.UploadConfig{
-    Mode:        livetemplate.UploadModeProxied, // stream to remote storage, zero disk
-    Accept:      []string{"image/*"},
-    MaxFileSize: 5 << 20,
-})
+tmpl := livetemplate.New("profile",
+    livetemplate.WithUpload("avatar", livetemplate.UploadConfig{
+        Mode:        livetemplate.UploadModeVolume,
+        Dir:         "data/avatars",
+        Accept:      []string{"image/*"},
+        MaxFileSize: 5 << 20,
+        MaxEntries:  1,
+        AutoUpload:  true,
+    }),
+)
 ```
 
-The mode is delivered to the client per-entry, so the same markup and the same
-`ctx.GetCompletedUploads(name)` consumption work across every mode. See
-[Upload modes](#upload-modes) below and the `upload-modes` example.
+```html
+<input type="file" lvt-upload="avatar" accept="image/*" />
+```
+
+`WithUpload` declares a field by name, and `lvt-upload` on a file input points at it. The markup is the same in every mode. Only the config changes.
 
 ## Upload modes
 
+`UploadConfig.Mode` picks where the bytes go.
+
+| Mode | Path of the bytes | Server sees the bytes | Uses local disk | Config |
+|------|-------------------|-----------------------|-----------------|--------|
+| Volume (default) | browser → server → a directory | yes | yes | `Mode: UploadModeVolume`, `Dir` |
+| Direct | browser → cloud storage, through a presigned URL | no | no | `Mode: UploadModeDirect`, `External` |
+| Proxied | browser → server → remote storage, streamed | yes | no | `Mode: UploadModeProxied`, plus an `OnUpload` method |
+| Preview | stays on the device | name, type and size only | no | `Mode: UploadModePreview` |
+
+Every mode reports its result through `ctx.GetCompletedUploads(name)`.
+
 ### Volume — staged to the server's disk
 
-`Mode: UploadModeVolume` (the default) stages bytes to the server's filesystem.
-With `Dir` set the file is **retained** there and the app owns its lifecycle; with
-no `Dir` it stages to a temp dir that is cleaned up when the connection closes
-(the legacy stage-then-move pattern). Read the path from `entry.TempPath`.
+`UploadModeVolume` writes the bytes to the server's filesystem. Read the path from `entry.TempPath`.
+
+| `Dir` | Where the file goes | Who removes it |
+|-------|---------------------|----------------|
+| set | `<Dir>/<field name>/<entry ID>` | The app. The server never deletes it |
+| empty | `./.uploads/.tmp/<session group>/<field name>/<entry ID>` | The server, when the WebSocket closes. Move the file before then |
 
 ### Direct — browser uploads straight to cloud storage
 
-`Mode: UploadModeDirect` with an `External` presigner has the browser PUT bytes
-straight to S3/GCS/etc. via a presigned URL — they never touch the server. Read
-the reference from `entry.ExternalRef`. (Setting `External` without an explicit
-`Mode` is treated as Direct for backward compatibility.)
+`UploadModeDirect` needs an `External` presigner. The server asks the presigner for a URL, and the browser PUTs the bytes to S3, GCS or similar. They never touch the server. Read the presigned URL from `entry.ExternalRef`.
+
+A config that sets `External` and no `Mode` also uses Direct. [S3 / external uploads](#s3--external-uploads) has the presigner.
 
 ### Proxied — stream through the server with zero local disk
 
-`Mode: UploadModeProxied` streams the in-flight bytes straight to a handler with
-no local-disk staging — ideal for forwarding to remote object storage. The
-controller implements `UploadStreamer`:
+`UploadModeProxied` hands the bytes to the controller while they are still arriving. Nothing stages to disk, so an app that uses only Proxied needs no writable directory. The controller implements `UploadStreamer`:
 
 ```go
 func (c *Controller) OnUpload(part *livetemplate.UploadPart, ctx *livetemplate.Context) error {
-    // "id" must be marked lvt-upload-with and ordered before the file input
-    // in the form (see below).
     ref, err := myBackend.Put(ctx, ctx.GetString("id"), part.Filename, part)
     if err != nil {
         return err
     }
-    part.SetResult(ref) // surfaced via GetCompletedUploads(...).ExternalRef
+    part.SetResult(ref)
     return nil
 }
 ```
 
-Inside `OnUpload`, `ctx` carries the request identity (`ctx.UserID()`,
-`ctx.GroupID()`) **and** the form fields the upload was told to carry, read via
-`ctx.GetString(...)`.
+`part` is an `io.Reader`. `part.SetResult(ref)` records where the file went, and the action reads it back from `entry.ExternalRef`.
+
+| Inside `OnUpload` | Detail |
+|-------------------|--------|
+| `ctx.UserID()`, `ctx.GroupID()` | Available |
+| `ctx.GetString(name)` | Only the fields marked `lvt-upload-with` |
+| State | Not available. `OnUpload` runs before the action |
+| `ctx.Publish()` | Doesn't carry over to the action that follows |
+| A file over `MaxFileSize` | The read returns `ErrUploadTooLarge`, not `io.EOF`. Return the error so that no partial object is stored |
+
+A Proxied field sends every multipart POST on that handler through the streaming path, including a request that carries only Volume fields. The Volume files still land on disk as usual, so mixing modes on one handler works.
 
 #### Sending form fields with an upload
 
-A Proxied upload auto-fires the moment a file is selected — there is no submit
-for the user to review — so nothing from the enclosing form travels unless you
-mark it with `lvt-upload-with`:
+A Proxied upload starts when the user picks a file. Because no submit happens, nothing else in the form travels with it unless the field carries `lvt-upload-with`:
 
 ```html
 <form>
@@ -81,309 +92,206 @@ mark it with `lvt-upload-with`:
 </form>
 ```
 
-Here `id` reaches `OnUpload` and `csrf` does not. Mark only what the handler
-needs: unmarked fields — session tokens, co-located credentials, anything else
-that happens to share the form — never reach the upload endpoint. Forgetting to
-mark a field you *do* need surfaces as a missing value in `OnUpload`, which is
-why the default is off.
+Here `id` reaches `OnUpload` and `csrf` doesn't. Mark only what the handler needs. A field you forgot to mark shows up as an empty value in `OnUpload`.
 
-Three rules apply on top of the marking:
-
-- **Order matters.** Parts stream in body order, so a marked field is readable
-  mid-stream only if its input precedes the file input. Fields after the file
-  part reach only the follow-on action.
-- **Marking is by name, and form-scoped.** A marked field travels with every
-  upload fired from its form, and marking any one member of a radio or checkbox
-  group opts in the whole group. Which values actually send is still the
-  browser's usual successful-control behaviour — an unchecked box sends nothing.
-- **The file wins a name collision.** If a marked field shares the upload
-  field's name, the file part replaces it.
-
-When one selection carries several files, each is POSTed as its own request and
-the marked fields ride along with every one, so each reaches `OnUpload`
-self-describing.
+| Rule | Detail |
+|------|--------|
+| Order matters | Parts stream in body order. `OnUpload` can read a marked field only if its input comes before the file input. A field after the file reaches only the action that follows |
+| Marking is by name, per form | A marked field travels with every upload from its form. Marking one radio button or checkbox marks its whole group. An unchecked box still sends nothing |
+| The file wins a name collision | If a marked field shares the upload field's name, the file replaces it |
+| Several files | Each file is its own request, and the marked fields go with every one |
+| A field named `data` | The client uses that name for its JSON payload. Don't give a plain text field that name in a multipart form |
 
 #### Marked fields are multipart-only
 
-Marked fields travel on the **multipart** upload path, and only there. Which mode
-you use decides whether that path is taken:
+Marked fields travel on a multipart upload and on nothing else. The mode decides whether the upload is multipart:
 
-| Mode | Transport | Marked fields arrive? |
-| --- | --- | --- |
-| **Proxied** | always multipart | **Yes**, always — `OnUpload` included |
-| **Volume** | chunked over the WebSocket; multipart when the socket is down | Only on the multipart fallback |
-| **Direct** | presigned PUT to storage, then a metadata-only completion | **No**, on any path |
+| Mode | How the bytes travel | Marked fields arrive |
+|------|----------------------|----------------------|
+| Proxied | always multipart | Yes, in `OnUpload` and in the action |
+| Volume | chunks over the WebSocket, or multipart when the socket is down | Only on the multipart path |
+| Direct | a presigned PUT to storage, then a completion message with entry metadata | No |
 
-The chunked WebSocket transport sends bytes and entry ids, and Direct completes
-with a metadata-only message — neither carries form fields, so the server builds
-the `upload_<name>_complete` action's context from an empty map.
+A Volume upload delivers marked fields only when the socket is down, so a handler would see them now and then. Don't depend on that. For Volume and Direct, read the context from the state the controller already holds.
 
-The client logs a console warning when an upload leaves by one of those
-transports from a form that marks fields, so this surfaces as a diagnosable
-message rather than a silently empty value.
-
-Note the asymmetry between the two: a Volume upload *does* deliver marked fields
-when it falls back to multipart, so a handler can see them intermittently
-depending on socket state — don't depend on that. Direct never delivers them at
-all. For either, read the context from the state your controller already holds
-rather than from the upload's form. Tracked as
-[#508](https://github.com/livetemplate/livetemplate/issues/508).
-
-Requires `@livetemplate/client` v0.20.0 or newer.
-
-The reader enforces `MaxFileSize` mid-stream, returning `ErrUploadTooLarge` (a
-distinct sentinel, not `io.EOF`) so a truncated stream aborts instead of
-committing a partial object. Because nothing stages to disk, a pure-Proxied app
-needs no writable working directory and never creates `.uploads`.
-
-> **Note:** Adding a Proxied field routes **every** multipart POST to that
-> handler through the streaming path, including requests carrying only Volume
-> fields. Those Volume parts are staged to disk as usual (equivalent to the
-> default path), so mixing modes on one handler is fine — just be aware the
-> coupling exists.
+The client logs a console warning when a form marks fields and the upload leaves by a path that drops them.
 
 ### Preview — file stays on the device
 
-`Mode: UploadModePreview` keeps the file in the browser; only its metadata
-(name/type/size) reaches the server. Render the on-device preview with the
-template helper:
+`UploadModePreview` keeps the file in the browser. Only its name, type and size reach the server.
 
 ```html
 <input type="file" lvt-upload="draft" accept="image/*" />
 {{.lvt.UploadPreview "draft"}}
 ```
 
-The client fills the placeholder from `URL.createObjectURL` and never uploads the
-bytes. The server records a metadata-only entry (`entry.Preview == true`, no
-`TempPath`/`ExternalRef`) readable via `GetCompletedUploads`.
-
-## Quick Start
-
-### 1. Configure Uploads on Template
-
-Use `WithUpload()` to declare upload fields when creating a template:
-
-```go
-tmpl := livetemplate.New("profile",
-    livetemplate.WithUpload("avatar", livetemplate.UploadConfig{
-        Accept:      []string{"image/*"},
-        MaxFileSize: 5 * 1024 * 1024, // 5MB
-        MaxEntries:  1,
-        AutoUpload:  true,
-    }),
-)
-
-handler := tmpl.Handle(&ProfileController{}, livetemplate.AsState(&ProfileState{}))
-```
-
-### 2. Add Upload Input to Template
-
-```html
-<form method="POST" enctype="multipart/form-data">
-    <input type="file" lvt-upload="avatar" accept="image/*" />
-
-    {{range .lvt.Uploads "avatar"}}
-        <div class="upload-entry">
-            <span>{{.ClientName}}</span>
-            <progress value="{{.Progress}}" max="100"></progress>
-            {{if .Error}}<span class="error">{{.Error}}</span>{{end}}
-        </div>
-    {{end}}
-
-    <button name="saveProfile" type="submit">Save Profile</button>
-</form>
-```
-
-### 3. Process Uploads in Action Handler
-
-Access completed uploads and text fields via the Context. When a form with
-`enctype="multipart/form-data"` is submitted, both file uploads and text fields
-are available in the same action handler.
-
-> **Note:** The field name `data` is reserved for the LiveTemplate client library's
-> JSON encoding. Avoid naming a plain text field `data` in multipart forms.
-
-```go
-func (c *ProfileController) SaveProfile(state ProfileState, ctx *livetemplate.Context) (ProfileState, error) {
-    // Text fields from the same form are available via ctx.GetString()
-    state.Name = ctx.GetString("name")
-    state.Email = ctx.GetString("email")
-
-    // File uploads are available via ctx.GetCompletedUploads()
-    for _, entry := range ctx.GetCompletedUploads("avatar") {
-        // entry.TempPath: server-side temporary file path
-        // entry.ClientName: original filename
-        // entry.ClientType: MIME type
-        // entry.ClientSize: file size in bytes
-        state.AvatarPath = moveToStorage(entry.TempPath)
-    }
-    return state, nil
-}
-```
+The helper renders an empty `<img>`, and the client fills it from `URL.createObjectURL`. The server's entry has `entry.Preview == true` and no `TempPath` or `ExternalRef`.
 
 ## Server API
 
-### WithUpload Option
-
-Configure upload fields at template creation:
+### `WithUpload`
 
 ```go
 func WithUpload(name string, config UploadConfig) Option
 ```
 
-Multiple upload fields can be configured on the same template:
+Pass one `WithUpload` per field. A template can declare several.
 
-```go
-tmpl := livetemplate.New("editor",
-    livetemplate.WithUpload("avatar", livetemplate.UploadConfig{
-        Accept:      []string{"image/*"},
-        MaxFileSize: 5 << 20,
-        MaxEntries:  1,
-    }),
-    livetemplate.WithUpload("documents", livetemplate.UploadConfig{
-        Accept:      []string{".pdf", ".doc", ".docx"},
-        MaxFileSize: 50 << 20,
-        MaxEntries:  10,
-    }),
-)
-```
-
-### UploadConfig
-
-Configures upload behavior for a specific field:
+### `UploadConfig`
 
 ```go
 type UploadConfig struct {
-    Accept      []string  // Allowed MIME types or extensions (e.g., []string{"image/*", ".pdf"})
-    MaxEntries  int       // Maximum number of concurrent files (0 = unlimited)
-    MaxFileSize int64     // Maximum file size in bytes (0 = unlimited)
-    AutoUpload  bool      // Start upload automatically on file selection
-    ChunkSize   int       // Chunk size for WebSocket uploads in bytes (default: 256KB)
-    External    Presigner // Optional presigner for direct-to-storage uploads
+    Accept      []string
+    MaxEntries  int
+    MaxFileSize int64
+    AutoUpload  bool
+    ChunkSize   int
+    Mode        UploadMode
+    External    Presigner
+    Dir         string
 }
 ```
 
-### UploadEntry
+| Field | Meaning | Zero value |
+|-------|---------|------------|
+| `Accept` | Allowed MIME types (`"image/*"`, `"image/png"`) and extensions (`".pdf"`) | Any file |
+| `MaxEntries` | Most files the field holds at once | No limit |
+| `MaxFileSize` | Most bytes per file. The only size limit in Proxied | No limit |
+| `AutoUpload` | Start the upload when the user picks a file | Wait for the form to submit |
+| `ChunkSize` | Declared, but the server doesn't read it. The client sends 256 KB chunks | |
+| `Mode` | `UploadModeVolume`, `UploadModeDirect`, `UploadModeProxied` or `UploadModePreview` | Volume |
+| `External` | The presigner. Direct needs one | None |
+| `Dir` | Where Volume keeps the file | A temp directory |
 
-Represents a single uploaded file:
+### `UploadEntry`
+
+One file. An action gets entries from `ctx.GetCompletedUploads(name)`, and a template gets them from `.lvt.Uploads`.
 
 ```go
 type UploadEntry struct {
-    ID          string    // Server-generated unique ID
-    ClientName  string    // Original filename from client
-    ClientType  string    // MIME type reported by the client
-    ClientSize  int64     // File size in bytes
-    Progress    int       // Upload progress 0-100
-    Valid       bool      // Whether the upload passed validation
-    Done        bool      // Whether the upload has completed
-    Error       string    // Error message if validation or upload failed
-    TempPath    string    // Server-side temporary file path (server uploads only)
-    BytesRecv   int64     // Bytes received so far (for progress tracking)
-    ExternalRef string    // Presigned URL from Presigner (external uploads only)
+    ID          string
+    ClientName  string
+    ClientType  string
+    ClientSize  int64
+    Progress    int
+    Valid       bool
+    Done        bool
+    Error       string
+    TempPath    string
+    BytesRecv   int64
+    ExternalRef string
+    Preview     bool
     CreatedAt   time.Time
     CompletedAt time.Time
 }
 ```
 
-### Context Upload Methods
+| Field | Meaning |
+|-------|---------|
+| `ID` | An ID the server generates |
+| `ClientName`, `ClientType`, `ClientSize` | The filename, MIME type and size the browser reported |
+| `Progress` | 0 to 100 |
+| `Valid`, `Error` | Whether the file passed the config's checks, and the reason if it didn't |
+| `Done` | The upload finished |
+| `TempPath` | The file on the server's disk. Volume only |
+| `BytesRecv` | Bytes received so far |
+| `ExternalRef` | Direct: the presigned URL. Proxied: the value passed to `SetResult` |
+| `Preview` | True in Preview mode, where no bytes arrive |
 
-| Method | Return Type | Description |
-|--------|-------------|-------------|
-| `ctx.HasUploads(name)` | `bool` | Check if any entries exist for a field (including in-progress) |
-| `ctx.GetCompletedUploads(name)` | `[]*UploadEntry` | Get all completed upload entries |
+### `UploadPart`
 
-## Template Helpers
+What `OnUpload` receives in Proxied mode.
 
-### `.lvt.Uploads "name"`
+```go
+type UploadPart struct {
+    io.Reader
+    Field      string
+    Filename   string
+    ClientType string
+    ClientSize int64
+}
 
-Iterate over upload entries for a specific field:
+func (p *UploadPart) SetResult(ref string)
+```
+
+`Field` is the upload field's name, which tells files apart when one `OnUpload` serves several fields. `ClientSize` is -1 when the browser didn't report a size.
+
+### Context methods
+
+| Method | Returns | Meaning |
+|--------|---------|---------|
+| `ctx.HasUploads(name)` | `bool` | The field has an entry, finished or not |
+| `ctx.GetCompletedUploads(name)` | `[]*UploadEntry` | The entries that finished, passed validation and have no error |
+
+Text fields from the same form arrive in the same action through `ctx.GetString()`.
+
+## Template helpers
+
+| Helper | Returns |
+|--------|---------|
+| `.lvt.Uploads "name"` | The field's entries, for `{{range}}` |
+| `.lvt.HasUploadError "name"` | True when an entry has an error |
+| `.lvt.UploadError "name"` | The error message |
+| `.lvt.UploadPreview "name"` | The `<img>` placeholder for Preview mode |
 
 ```html
 {{range .lvt.Uploads "avatar"}}
-    <div class="upload">
-        <span>{{.ClientName}} ({{.ClientSize}} bytes)</span>
-        <progress value="{{.Progress}}" max="100">{{.Progress}}%</progress>
-
-        {{if .Error}}
-            <div class="error">{{.Error}}</div>
-        {{end}}
-
-        {{if .Done}}
-            <span class="badge">Complete</span>
-        {{end}}
-    </div>
+  <div>
+    <span>{{.ClientName}} ({{.ClientSize}} bytes)</span>
+    <progress value="{{.Progress}}" max="100"></progress>
+    {{if .Error}}<span class="error">{{.Error}}</span>{{end}}
+    {{if .Done}}<span>Complete</span>{{end}}
+  </div>
 {{end}}
 ```
 
-### `.lvt.HasUploadError "name"`
+## S3 / external uploads
 
-Check if an upload field has errors:
-
-```html
-{{if .lvt.HasUploadError "avatar"}}
-    <div class="alert alert-error">
-        {{.lvt.UploadError "avatar"}}
-    </div>
-{{end}}
-```
-
-### `.lvt.UploadError "name"`
-
-Get the error message for an upload field:
-
-```html
-<span class="error">{{.lvt.UploadError "documents"}}</span>
-```
-
-## S3 / External Uploads
-
-### Setup S3 Presigner
-
-Import `github.com/livetemplate/lvt/pkg/s3presigner` to use the S3 presigner:
+The `s3presigner` package in `github.com/livetemplate/lvt/pkg/s3presigner` is a ready presigner for S3 and anything that speaks its API.
 
 ```go
-s3Config := s3presigner.S3Config{
+presigner, err := s3presigner.NewS3Presigner(s3presigner.S3Config{
     Bucket:    "my-uploads",
     Region:    "us-east-1",
-    KeyPrefix: "uploads",        // Optional: organizes S3 keys
-    Expiry:    15 * time.Minute, // Presigned URL expiry
-
-    // Option 1: IAM role (recommended for production)
-    // Credentials auto-detected from environment
-
-    // Option 2: Static credentials
-    AccessKeyID:     os.Getenv("AWS_ACCESS_KEY_ID"),
-    SecretAccessKey: os.Getenv("AWS_SECRET_ACCESS_KEY"),
-
-    // Option 3: Custom endpoint (MinIO, LocalStack)
-    Endpoint: "http://localhost:9000",
-}
-
-presigner, err := s3presigner.NewS3Presigner(s3Config)
+    KeyPrefix: "uploads",
+    Expiry:    15 * time.Minute,
+})
 if err != nil {
     log.Fatal(err)
 }
 
 tmpl := livetemplate.New("photos",
     livetemplate.WithUpload("photos", livetemplate.UploadConfig{
+        Mode:        livetemplate.UploadModeDirect,
+        External:    presigner,
         Accept:      []string{"image/*"},
         MaxFileSize: 10 << 20,
-        External:    presigner, // Client uploads directly to S3
     }),
 )
 ```
 
-### S3 Upload Flow
+| `S3Config` field | Meaning |
+|------------------|---------|
+| `Bucket`, `Region` | Where the files go |
+| `KeyPrefix` | Optional. The object key is `<KeyPrefix>/<entry ID>/<filename>` |
+| `Expiry` | How long the URL works. 15 minutes by default |
+| `AccessKeyID`, `SecretAccessKey` | Static credentials. Leave both empty to use the environment or an IAM role |
+| `Endpoint` | A custom endpoint, for MinIO or LocalStack |
 
-1. **Client selects file** - Sends file metadata to server
-2. **Server generates presigned URL** - Calls `Presigner.Presign()`, stores the URL in `UploadEntry.ExternalRef`, and returns `UploadMeta` to the client
-3. **Client uploads directly to S3** - No server bandwidth used
-4. **Client sends `upload_complete`** - Server marks entries as done
-5. **Action handler processes** - Access via `ctx.GetCompletedUploads()`
+The filename in the key is the last path element of the client's filename, with `\` treated as a separator. A name such as `../../etc/passwd` becomes `passwd`.
 
-### Presigner Interface
+The steps of a Direct upload:
 
-For custom external upload providers:
+1. The client sends the file's name, type and size.
+2. The server calls `Presign`, stores the URL in `entry.ExternalRef` and returns the upload details.
+3. The browser sends the bytes to storage.
+4. The client tells the server the upload finished, and the server marks the entry done.
+5. The action reads the entry from `ctx.GetCompletedUploads()`.
+
+The bucket's CORS rules must allow a PUT from the page's origin.
+
+<details class="more">
+<summary>Writing a presigner for another provider</summary>
 
 ```go
 type Presigner interface {
@@ -391,189 +299,70 @@ type Presigner interface {
 }
 
 type UploadMeta struct {
-    Uploader string            // Provider name (e.g., "s3", "gcs", "azure")
-    URL      string            // Presigned upload URL
-    Fields   map[string]string // Form fields for multipart POST providers (nil for PUT-based providers like S3)
-    Headers  map[string]string // HTTP headers for the upload request
+    Uploader string
+    URL      string
+    Fields   map[string]string
+    Headers  map[string]string
 }
 ```
 
-### Custom External Uploader
+| Field | Meaning |
+|-------|---------|
+| `Uploader` | The provider's name, such as `"s3"`, `"gcs"` or `"azure"` |
+| `URL` | The presigned URL |
+| `Fields` | Form fields, for a provider that takes a multipart POST. Nil for a PUT |
+| `Headers` | Headers the browser must send with the bytes |
 
 ```go
-type AzurePresigner struct {
-    config AzureConfig
-}
-
 func (p *AzurePresigner) Presign(entry *livetemplate.UploadEntry) (livetemplate.UploadMeta, error) {
-    sasURL := p.generateSAS(entry.ClientName)
     return livetemplate.UploadMeta{
         Uploader: "azure",
-        URL:      sasURL,
-        Headers: map[string]string{
-            "x-ms-blob-type": "BlockBlob",
-        },
+        URL:      p.generateSAS(entry.ClientName),
+        Headers:  map[string]string{"x-ms-blob-type": "BlockBlob"},
     }, nil
 }
 ```
 
-## Client Library
+</details>
 
-The LiveTemplate client automatically detects `lvt-upload` attributes on file inputs:
+## Client events
 
-```html
-<input type="file" lvt-upload="avatar" accept="image/*" />
-```
+The client dispatches three events on the app's wrapper element.
 
-No manual initialization required.
-
-### Upload Events
+| Event | `event.detail` |
+|-------|----------------|
+| `lvt:upload:progress` | `{ entry }` |
+| `lvt:upload:complete` | `{ uploadName, entries }` |
+| `lvt:upload:error` | `{ entry, error }` |
 
 ```javascript
 const wrapper = document.querySelector('[data-lvt-id]');
 
-// Progress updates
 wrapper.addEventListener('lvt:upload:progress', (e) => {
     const { entry } = e.detail;
     console.log(`${entry.file.name}: ${entry.progress}%`);
 });
-
-// Upload complete
-wrapper.addEventListener('lvt:upload:complete', (e) => {
-    const { uploadName, entries } = e.detail;
-    console.log(`Completed: ${uploadName}`, entries);
-});
-
-// Upload error
-wrapper.addEventListener('lvt:upload:error', (e) => {
-    const { entry, error } = e.detail;
-    console.error(`Error uploading ${entry.file.name}:`, error);
-});
 ```
+
+[Client attributes](/reference/client-attributes) lists `lvt-upload` and `lvt-upload-with`.
 
 ## Validation
 
-Uploads are validated against `UploadConfig`:
+The server checks each file against the field's `UploadConfig` before any action runs.
+
+| Check | Rule |
+|-------|------|
+| Type | The file passes when its extension or its MIME type matches one `Accept` entry |
+| Size | The size the browser reported is at most `MaxFileSize`. Proxied also counts the bytes as they stream |
+| Count | The field holds at most `MaxEntries` files |
+
+A file that fails gets `Valid: false` and a reason in `Error`. It shows in `.lvt.Uploads` so that the page can display the error, and it never appears in `GetCompletedUploads`.
+
+### Content validation
+
+The browser reports the MIME type, and a client can report a false one. For an upload where that matters, read the first bytes of the file in the action:
 
 ```go
-livetemplate.UploadConfig{
-    Accept:      []string{"image/jpeg", "image/png", ".jpg", ".png"},
-    MaxFileSize: 5 * 1024 * 1024,  // 5MB
-    MaxEntries:  3,                 // Max 3 files
-}
-```
-
-**Validation checks:**
-- File type (MIME type or extension)
-- File size
-- File count
-
-**Invalid files:**
-- Marked as `Valid: false`
-- `Error` field set with reason
-- NOT included in `GetCompletedUploads()` results
-- Temp files cleaned up automatically
-
-## Security
-
-### File Type Validation
-
-```go
-Accept: []string{
-    "image/*",        // Any image MIME type
-    "image/jpeg",     // Specific MIME type
-    ".jpg", ".png",   // File extensions
-}
-```
-
-MIME types can be spoofed. Always validate file content in your action handler.
-
-### File Size Limits
-
-```go
-MaxFileSize: 10 * 1024 * 1024, // 10MB limit
-```
-
-### Path Traversal Prevention
-
-S3 keys are sanitized using `filepath.Base()` to extract filename only.
-
-### Temporary File Security
-
-- Created in system temp dir with restricted permissions
-- Random entry IDs prevent guessing
-- Automatic cleanup on connection close
-
-## Performance
-
-### Chunked Upload Sizes
-
-Default: 256KB chunks. Tunable via `ChunkSize`:
-
-```go
-ChunkSize: 512 * 1024, // 512KB chunks
-```
-
-- Smaller chunks = more overhead, better progress granularity
-- Larger chunks = less overhead, coarser progress updates
-
-### Memory Usage
-
-- Chunked uploads: one chunk in memory at a time
-- External uploads: no server memory used
-
-## Troubleshooting
-
-### Upload Not Starting
-
-- Verify `lvt-upload` attribute matches the field name in `WithUpload()`
-- Check browser console for JavaScript errors
-- Ensure the template includes `lvt-upload="fieldName"` on the file input
-- **SSR'd input + `AutoUpload` not firing on first select?** Upgrade to
-  `@livetemplate/client` >= v0.13.1. Before that fix, a server-rendered
-  `lvt-upload` input whose first WebSocket render added no new nodes was left
-  without a change listener (see
-  [#453](https://github.com/livetemplate/livetemplate/issues/453))
-
-### Progress Not Updating
-
-- Progress events require chunked uploads (default 256KB chunks)
-- Very small files may complete in a single chunk with no intermediate progress
-- Check WebSocket connection is active
-
-### File Rejected by Validation
-
-- `Accept` validation checks MIME type and extension — ensure both match
-- `MaxFileSize` is in bytes — use `5 << 20` for 5MB, not `5000000`
-- `MaxEntries` limits concurrent uploads per field
-
-### Temporary Files Not Cleaned Up
-
-- Temp files are cleaned automatically on WebSocket disconnect
-- For HTTP-only mode, implement cleanup in your action handler
-- Check system temp directory permissions if files persist
-
-### External Upload (S3) Errors
-
-- Verify presigner returns valid URLs with correct expiration
-- Check CORS configuration allows PUT from the client origin
-- S3 keys are sanitized via `filepath.Base()` — forward-slash paths are stripped (note: on Unix, backslash-separated paths like `..\..\..\etc\passwd` are treated as literal filenames)
-
-### Content Validation
-
-MIME types can be spoofed. For security-critical uploads, validate actual file content:
-
-```go
-import (
-    "fmt"
-    "io"
-    "net/http"
-    "os"
-    "strings"
-
-    "github.com/livetemplate/livetemplate"
-)
-
 func (c *Controller) SaveAvatar(state State, ctx *livetemplate.Context) (State, error) {
     for _, entry := range ctx.GetCompletedUploads("avatar") {
         detected, err := detectContentType(entry.TempPath)
@@ -601,8 +390,19 @@ func detectContentType(path string) (string, error) {
 }
 ```
 
-## See Also
+## Troubleshooting
 
-- [Controller+State Pattern](/reference/controller-pattern) - Core architecture pattern
-- [Client Attributes Reference](/reference/client-attributes) - `lvt-upload` attribute details
-- [Client Library](https://github.com/livetemplate/client) - TypeScript client
+| Symptom | Check |
+|---------|-------|
+| The upload never starts | The `lvt-upload` value matches the name passed to `WithUpload`. The browser console has no errors |
+| Progress jumps from 0 to 100 | The file is smaller than one 256 KB chunk, so no step in between exists |
+| Progress never moves | Progress comes from chunks over the WebSocket. Check that the socket is open |
+| The server rejects the file | `MaxFileSize` is in bytes: `5 << 20` is 5 MB. `Accept` needs the extension with its dot, such as `".pdf"` |
+| A staged file disappeared | With no `Dir`, the server removes staged files when the WebSocket closes. Set `Dir`, or move the file in the action |
+| A Direct upload fails in the browser | The presigned URL hasn't expired, and the bucket's CORS rules allow the PUT |
+
+## Next steps
+
+- [Avatar Upload](/recipes/apps/avatar-upload) is one Volume field with validation and a saved file.
+- [Upload Modes](/recipes/apps/upload-modes) runs all four modes side by side.
+- [File Upload](/recipes/ui-patterns/forms/file-upload) is the pattern for a plain multipart form.
