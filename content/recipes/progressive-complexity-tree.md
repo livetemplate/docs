@@ -61,13 +61,6 @@ A button inside a `<form>` needs no `lvt-on:click`. If it has `name="Save"`, sub
 
 Tier 2 is for what forms and links can't do, not for everything a React app would do in the browser.
 
-<details class="more">
-<summary>How the diagram renders</summary>
-
-The tree is a `mermaid` code block. The Mermaid runtime that ships with Tinkerdown draws it as SVG in the browser after `DOMContentLoaded`, with no template binding and no server round trip.
-
-</details>
-
 ## Next steps
 
 - [Progressive Complexity](/guides/progressive-complexity) — Tier 1 and Tier 2 in full.
