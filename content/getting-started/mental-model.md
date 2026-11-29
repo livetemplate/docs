@@ -9,6 +9,16 @@ source_path: content/getting-started/mental-model.md
 
 Follow one click from the browser to a Go method and back. Every update takes this path.
 
+The page uses the counter from [Your First App](/getting-started/your-first-app). Its template has a heading and a `+1` button:
+
+```html include="/examples/counter/counter.tmpl" lines="12-16"
+```
+
+The button calls this method:
+
+```go include="/examples/counter-basic/counter.go" lines="18-21"
+```
+
 ## The update cycle
 
 ```mermaid
