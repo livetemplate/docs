@@ -10,7 +10,7 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, merged).
 Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2-5 done on
-`docs-phase-2`, awaiting review. Next: the M1 PR, then M2.
+`docs-phase-2`, awaiting review. Next: the M1 PR. M2 is now `2026-11-29-content-design.md`.
 
 ## Decisions
 

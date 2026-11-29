@@ -1,0 +1,253 @@
+# M2: content design (Phase 6)
+
+State: Done: audit of all 96 pages (2026-11-29, four slices in `audit-2026-11-29/`). Next: plan review, then Phase 6.0.
+
+M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
+itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
+Pages use concepts the nav hasn't reached yet, and many wander into how the site, the sync or the release
+process works. Half the problem comes from mirroring: 28 pages are copied from three upstream repos, so they
+can't be cut, merged or reordered here. This milestone stops the mirror, gives every concept one owning
+page, puts those pages in teaching order, and drops or merges the pages that repeat each other.
+
+## Decisions
+
+- **Stop mirroring.** Run one last sync from each repo's latest release, then cut every entry from
+  `content/_meta/source-of-truth.yaml` except the three changelogs, and strip `source_repo`/`source_path`/
+  `source_ref`/`source_commit` from the cut pages. From then on the docs repo is the only home of these
+  pages; the upstream copies in livetemplate, lvt and client are theirs to keep or delete.
+  alternative: keep mirroring and fix pages upstream (the old M2)
+  because: a mirrored page can't be merged, reordered or dropped here, and every fix waits for a release.
+- **Keep the changelog sync.** `sync.yml` and `cmd/sync` stay, driving only `changelog/{livetemplate,client,cli}.md`.
+  alternative: copy the changelogs by hand at each release
+  because: release notes are written upstream at release time and are the one thing that should track it.
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    rel["Upstream release"] e1@--> sync["sync.yml runs cmd/sync"]
+    sync e2@--> cl["3 changelog pages"]
+    sync -.-> old["28 guide, reference and CLI pages (cut)"]
+    edit["Edit in docs repo"] e3@--> pages["Every other page"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    classDef up fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
+    classDef here fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef gone fill:#FFFFFF,stroke:#B4B0A8,stroke-width:1px,color:#6B6862
+    class rel,sync up
+    class cl,edit,pages here
+    class old gone
+```
+
+- **One owner per concept.** Each concept is explained in depth on exactly one page (§ Concept owners).
+  Every other page that needs it says it in one clause and links to the owner.
+  alternative: allow short restatements where a page reads better standalone
+  because: the audit found the restatements are where the 9 contradictions came from (§ Contradictions).
+- **Concepts in teaching order.** The Learn and Concepts pages form a ladder: each page uses only concepts
+  owned by itself or an earlier page. Plain HTML forms first, then the server model, then sessions, then
+  real time, then `lvt-*` attributes, matching the progressive-complexity rule.
+  alternative: order by topic area (forms, real time, deploy)
+  because: the audit's ordering problems are all a page using a concept the nav introduces later.
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    a["Your first app"] e1@--> b["How a page updates"]
+    b e2@--> c["Forms and actions"]
+    c e3@--> d["Controller and state"]
+    d e4@--> v["Validation and errors"]
+    v e5@--> t["Transports and no JavaScript"]
+    t e6@--> s["Sessions"]
+    s e7@--> p["Sync across tabs and users"]
+    p e8@--> push["Server push and slow work"]
+    push e9@--> l["When HTML isn't enough: lvt-*"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    e6@{ animate: true }
+    e7@{ animate: true }
+    e8@{ animate: true }
+    e9@{ animate: true }
+    classDef learn fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef concept fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    class a,b learn
+    class c,d,v,t,s,p,push,l concept
+```
+
+- **Site meta lives on one page.** "How This Site Works" keeps the release loop and live count, and absorbs
+  what's worth keeping from "Live Releases". Every other page loses site internals, sync and release
+  mechanics, version archaeology ("as of v0.8.38", "Phase 2 of #…", issue numbers), test-harness notes and
+  roadmap labels. Version history goes to the changelogs; test notes go to Contributing.
+  alternative: drop "How This Site Works" too
+  because: reviewer, 2026-11-29: "we can just have one page for that".
+- **Contributor material leaves the app-developer path.** The four Contributing pages become one; maintainer
+  runbooks (npm OIDC, GoReleaser, version sync) are cut, since the repos' own CONTRIBUTING files hold them.
+  alternative: none considered
+- **Moved and dropped URLs redirect.** Add a generic `redirects:` map to tinkerdown's site config
+  (`/old/path: /new/path`, 301), release it with `release.sh`, pin it, and list every moved URL.
+  alternative: let old URLs 404
+  because: the site is linked from READMEs and the three upstream repos' docs. Tinkerdown today only
+  redirects alternate spellings of an existing page (`internal/server/server.go:568`).
+- **Fix contradictions while merging, against the source.** Where two pages disagree, the surviving text
+  is checked against the library, client or lvt source, as M1's Learn notes require.
+  alternative: none considered
+
+## Concept owners
+
+| Concept | Owner (after this milestone) | Today also explained on |
+|---|---|---|
+| Update cycle, diff | Learn: How a page updates (mental-model + architecture-flow) | index, introduction, your-first-app |
+| Button name routes to a method | Concepts: Forms and actions (standard-html-reactivity) | 8 pages incl. apps, decision tree |
+| Controller vs state, Mount/OnConnect | Concepts: Controller and state (controller-pattern) | apps/chat, 4 list patterns |
+| Validation, errors, flash | Concepts: Validation and errors (error-handling) | api, client-attributes, apps/flash-messages, navigate |
+| No-JS, PRG, three transports | Concepts: Transports (recipes/progressive-enhancement) | 9 pages incl. standard-html, guide §12 |
+| Session groups, authenticators, `lvt:"persist"` | Concepts: Sessions (new, from counter deep dive + reference/session) | 7 pages incl. pubsub, todos, login |
+| Subscribe/Publish, topics, ACL | Concepts: Sync across tabs and users (recipes/pubsub) | 9 pages incl. reference/pubsub, server-actions |
+| TriggerAction, Async, pending | Concepts: Server push and slow work (recipes/server-push) | 6 pages; push-vs-Async advice ×3 |
+| `lvt-*` attributes, when to use them | Concepts: When HTML isn't enough (guide + decision tree + reference merged) | 5 pages |
+| Scaling, Redis | Deploy: Scaling | 4 "Before production" tables, pubsub |
+| Options and env vars | Deploy: Configuration | api, session, template matrix |
+
+## Pages: merge and drop
+
+96 pages today (excluding the 4 changelog pages). Target: about 70.
+
+| Page | Verdict | Into |
+|---|---|---|
+| recipes/architecture-flow | MERGE | getting-started/mental-model |
+| recipes/progressive-complexity-tree, reference/progressive-complexity | MERGE | guides/progressive-complexity |
+| recipes/counter (Deep Dive) | MERGE | new Sessions page; Subscribe/Publish parts to pubsub |
+| recipes/apps/counter | DROP | Your First App and Sessions cover it |
+| recipes/apps/progressive-enhancement, apps/ws-disabled | MERGE | Transports page |
+| recipes/apps/flash-messages | MERGE | ui-patterns/feedback/flash-messages, error-handling |
+| recipes/custom-attributes | MERGE (demo only) | guides/custom-attributes |
+| recipes/live-releases | MERGE | recipes/how-this-site-works |
+| ui-patterns/realtime/pubsub | DROP | 95% of recipes/pubsub's message log |
+| ui-patterns/realtime/server-push | MERGE | recipes/server-push |
+| ui-patterns/realtime/multi-user-sync | MERGE | ui-patterns/realtime/presence |
+| ui-patterns lists/click-to-load + infinite-scroll | MERGE | one pagination page |
+| ui-patterns forms/reset-input + preserve-inputs | MERGE | one form-reset page |
+| reference/pubsub | MERGE | topic API to api, Broadcaster/Redis to guides/scaling |
+| reference/session | TRIM | concepts move to Sessions; keep the store and option reference |
+| cli/ai-assistants | DROP | a Copilot system prompt; `lvt install-agent` moves to cli/index |
+| cli/auth-customization | MERGE (~20 lines) | cli/index; drop templates teaching `lvt-click` |
+| contributing/{livetemplate,client,cli,examples} | MERGE | one contributing page |
+| guides/scaling | TRIM (~80%) | cut generic k8s/DB health probes (402-1186), M1-M3 labels |
+| guides/observability, client/index, api, navigate, server-actions | TRIM | drop duplicated sections, archaeology, internals |
+
+Not merged (each keeps one demo and one idiom): click-to-edit/edit-row, modal/confirm dialog,
+animations/highlight, url-filters/tabs.
+
+## Files
+
+- `content/_meta/source-of-truth.{yaml,md}`: changelog entries only
+- `content/**/*.md` with `source_repo`: front matter stripped (28 pages)
+- `CLAUDE.md`: the mirrored-page rule covers the changelogs only
+- `cmd/sync/sync_test.go`: manifest fixture matches the trimmed manifest
+- `content/tinkerdown.yaml`: new nav order, merged/dropped entries removed, `redirects:` map
+- `content/getting-started/mental-model.md`, `content/guides/progressive-complexity.md`,
+  `content/recipes/{pubsub,server-push,progressive-enhancement/index}.md`, `content/reference/*.md`,
+  `content/guides/*.md`, `content/cli/*.md`, `content/contributing/*.md`: merges and trims per § Pages
+- `content/concepts/sessions.md` new?: Sessions concept page
+- `content/recipes/ui-patterns/lists/pagination.md` new?, `.../forms/form-reset.md` new?: merged patterns
+- `e2e/*_test.go`: nav, breadcrumb, IA and staging page lists follow the new nav; a redirect test
+- tinkerdown repo: `internal/config` + `internal/server` `redirects:` support, a test, a release
+- `Dockerfile`: `TINKERDOWN_REF` bumped to the release with redirects
+
+## Assumptions to verify before building
+
+- The last sync's refs: livetemplate v0.27.1 is current; lvt v0.3.2 carries `StartServer` docs; client latest.
+- No e2e test pins the H1 or URL of a page this plan drops (`grep -rn` each path in `e2e/`).
+- Embeds on dropped pages (apps/counter, realtime/pubsub) have another page using the same demo.
+- `repository_dispatch` from the three repos still targets `sync.yml` and needs no change upstream.
+
+## Acceptance criteria
+
+Milestone:
+- [ ] `grep -rl '^source_repo:' content | grep -v changelog/` returns nothing.
+- [ ] `grep -c site_url content/_meta/source-of-truth.yaml` is 3.
+- [ ] Page count (`find content -name '*.md' -not -path '*/changelog/*' -not -path '*/_meta/*' | wc -l`) is 75 or fewer, from 96.
+- [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
+- [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
+- [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
+- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go` new?).
+- [ ] Each item in § Contradictions is resolved, with the source line that settles it.
+- [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
+
+## Contradictions (from the audit; settle each against the source)
+
+- [ ] break/continue: template-support-matrix 102-103 says supported, limitations 26 says planned.
+- [ ] `ClearAllFlash`: navigate 24 uses it, navigate 101 says it hasn't landed.
+- [ ] `sync.Map` registry: controller-pattern 417-453 recommends it, server-actions 298-308 calls it legacy.
+- [ ] `IsReconnect` + `IsNewConnect`: controller-pattern 199 and server-actions 650-663 disagree.
+- [ ] Redirect targets: authentication 204-243 allows relative refs, authentication 448-453 and api 309 don't.
+- [ ] Env vars: api 623-633 lists 9 of configuration's 13.
+- [ ] `UploadConfig`: api 670 and uploads 260 lack `Mode` and `Dir`.
+- [ ] Error display: error-handling recommends `AriaInvalid`/`ErrorTag` but its examples use the long form.
+- [ ] `ctx.Action() == ""`: taught in url-filters, tabs, lazy-loading; controller-pattern 174 calls it the older idiom.
+
+## Constraints
+
+- Keep every demo that survives a merge; a merged page embeds the dropped page's demo if no other page does.
+- One concept in depth per page; a merged page is not two pages concatenated.
+- M1's rules still apply: VOICE.md, show then tell, accordions, `## Next steps`, read-path cut, diagrams.
+- Changelogs stay mirrored and are never hand-edited.
+- Each phase is reviewed in prereview before the next starts.
+
+## Risks
+
+- A merge loses a fact that only the dropped page had. Mitigation: each merge lists the dropped page's
+  facts and where each went, in the phase's Learn note.
+- Upstream docs keep diverging and readers find two versions. Mitigation: a one-line pointer to the docs
+  site at the top of each upstream guide, offered as a PR per repo (not required by this plan).
+
+## Phases
+
+### Phase 6.0: cut the mirror, add redirects
+
+Audit: confirm § Assumptions; list every URL this plan moves.
+Implementation: final sync; trim the manifest and front matter; CLAUDE.md; tinkerdown `redirects:`
+(PR, release, pin); empty `redirects:` list wired in.
+Acceptance: `/simplify`; first two milestone criteria; tinkerdown redirect test passes.
+Learn: —
+
+### Phase 6.1: Learn and Concepts ladder
+
+Audit: re-read each Concepts page against § Concept owners.
+Implementation: the nav order in the ladder diagram; mental-model absorbs architecture-flow; the
+progressive-complexity merge; the Sessions page; Transports absorbs apps/PE and ws-disabled; pubsub and
+server-push absorb their pattern twins; owners keep depth, others link.
+Acceptance: `/simplify`; the audit re-run shows no ordering problem on Learn/Concepts; redirects for every move.
+Learn: —
+
+### Phase 6.2: Recipes, patterns and apps
+
+Audit: list each page's side quests from `audit-2026-11-29/A-core.md` and `B-apps-patterns.md`.
+Implementation: the drops and merges in § Pages for recipes, apps and ui-patterns; replace restated
+concepts with a clause and a link; `ctx.Action()` idiom.
+Acceptance: `/simplify`; page count; meta grep.
+Learn: —
+
+### Phase 6.3: Reference and Deploy
+
+Audit: `audit-2026-11-29/D-reference.md` and § Contradictions.
+Implementation: reference/pubsub merge; trims; scaling and observability cuts; contradictions settled.
+Acceptance: `/simplify`; every contradiction ticked with its source line.
+Learn: —
+
+### Phase 6.4: Ecosystem and site meta
+
+Audit: `audit-2026-11-29/C-guides-cli.md`.
+Implementation: CLI merges, one Contributing page, client trim, the single site page.
+Acceptance: `/simplify`; all milestone criteria; full test run.
+Learn: —
+
+## Tracker
+
+| Item | Type | Severity | Status |
+|---|---|---|---|
+| Shared Notepad overlaps Login (auth) and Todos (CRUD). Drop the page and its example, or keep it as the BasicAuth app? | question | medium | open |
+| Should upstream repos delete their copies of the cut guides, or keep them for contributors? | question | low | open, upstream's call |
+| livetemplate#569 edits an upstream guide this plan stops mirroring; the last sync picks it up only if it's merged and released first. | risk | low | open |
