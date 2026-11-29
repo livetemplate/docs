@@ -27,7 +27,7 @@ Each link carries the full query string, keeping the other parameter as it is. T
 ```go include="/examples/patterns/state_search.go" region="url-filters-state"
 ```
 
-`Mount` reads `status` and `sort` only on a load or a link click (`ctx.Action() == ""`). A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run `Mount`, which reads the query again.
+`Mount` reads `status` and `sort` from the URL query. A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run `Mount`, which reads the query again.
 
 ## When to use
 

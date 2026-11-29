@@ -27,7 +27,7 @@ The tabs are plain links, and the active one gets `aria-current="page"`. Switchi
 ```go include="/examples/patterns/state_navigation.go" region="tabs-state"
 ```
 
-`Mount` reads `tab` when no action is running (`ctx.Action() == ""`), which covers the first load and every tab click. So a bookmark of `?tab=settings` opens on Settings. A value outside `validTabs` resets to Overview.
+`Mount` reads `tab` from the URL query on the first load and on every tab click. So a bookmark of `?tab=settings` opens on Settings. A value outside `validTabs` resets to Overview.
 
 ## When to use
 

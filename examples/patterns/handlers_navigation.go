@@ -60,7 +60,7 @@ type ConfirmDialogController struct{}
 const confirmDialogItemCount = 5
 
 func (c *ConfirmDialogController) Mount(state ConfirmDialogState, ctx *livetemplate.Context) (ConfirmDialogState, error) {
-	if len(state.Items) == 0 && ctx.Action() == "" {
+	if len(state.Items) == 0 {
 		state.Items = getItemPage(1, confirmDialogItemCount)
 	}
 	return state, nil
@@ -91,29 +91,22 @@ func confirmDialogHandler() http.Handler {
 // --- Pattern #19: Tabs ---
 
 // >>> region:tabs
-// Mount-only: tab links use the in-band __navigate__ action, which re-runs
-// Mount with ctx.Action()=="" so the same guard covers initial GET.
+// Mount-only: a tab link re-runs Mount with the link's query, the same as a
+// page load.
 type TabsController struct{}
 
 var validTabs = map[string]bool{"overview": true, "settings": true, "activity": true}
 
 func (c *TabsController) Mount(state TabsState, ctx *livetemplate.Context) (TabsState, error) {
-	if ctx.Action() == "" {
-		t := ctx.GetString("tab")
-		switch {
-		case t != "" && validTabs[t]:
-			state.ActiveTab = t
-		case t != "":
-			// Explicit unknown tab → reset to overview (matches template promise).
-			state.ActiveTab = "overview"
-		case !validTabs[state.ActiveTab]:
-			// First load (no param, empty state) → default to overview.
-			state.ActiveTab = "overview"
-		}
-	}
-	// Invariant: by here ActiveTab is always in validTabs. Belt-and-suspenders
-	// in case a malformed message routes through Mount with ctx.Action() != "".
-	if !validTabs[state.ActiveTab] {
+	t := ctx.GetString("tab")
+	switch {
+	case t != "" && validTabs[t]:
+		state.ActiveTab = t
+	case t != "":
+		// Explicit unknown tab → reset to overview (matches template promise).
+		state.ActiveTab = "overview"
+	case !validTabs[state.ActiveTab]:
+		// First load (no param, empty state) → default to overview.
 		state.ActiveTab = "overview"
 	}
 	return state, nil
@@ -137,16 +130,14 @@ type SPANavController struct{}
 const spaNavMaxStep = 3
 
 func (c *SPANavController) Mount(state SPANavState, ctx *livetemplate.Context) (SPANavState, error) {
-	if ctx.Action() == "" {
-		// Out-of-range or non-integer step → fall through to the default below.
-		if s := ctx.GetString("step"); s != "" {
-			if n, err := strconv.Atoi(s); err == nil && n >= 1 && n <= spaNavMaxStep {
-				state.Step = n
-			}
+	// Out-of-range or non-integer step → fall through to the default below.
+	if s := ctx.GetString("step"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n >= 1 && n <= spaNavMaxStep {
+			state.Step = n
 		}
-		if state.Step == 0 {
-			state.Step = 1
-		}
+	}
+	if state.Step == 0 {
+		state.Step = 1
 	}
 	return state, nil
 }

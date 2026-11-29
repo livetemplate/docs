@@ -21,12 +21,10 @@ type LazyLoadController struct{}
 const lazyLoadDelay = 2 * time.Second
 
 func (c *LazyLoadController) Mount(state LazyLoadState, ctx *livetemplate.Context) (LazyLoadState, error) {
-	// Guard: Mount also fires on POST actions (e.g., Reload). Without this,
-	// the POST would reset Data/Loading and stomp on the action's own return.
-	if ctx.Action() == "" {
-		state.Loading = true
-		state.Data = ""
-	}
+	// Every Mount starts in the loading state. An action such as Reload runs
+	// after Mount and returns its own state.
+	state.Loading = true
+	state.Data = ""
 	return state, nil
 }
 
