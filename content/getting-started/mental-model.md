@@ -98,3 +98,8 @@ The state stays on the server, one copy per [session](/guides/sessions). With Ja
 - [Delete Row](/recipes/ui-patterns/lists/delete-row) — a keyed list that removes one row.
 - [Highlight on Change](/recipes/ui-patterns/feedback/highlight) — flash the part of the page a patch touched.
 - [Large Table](/recipes/ui-patterns/lists/large-table) — a 10,000-row table that filters, sorts and updates.
+
+## Reference
+
+- [Template Support](/reference/template-support-matrix) — which template constructs the diff handles.
+- [Limitations](/reference/limitations) — what the model can't do.

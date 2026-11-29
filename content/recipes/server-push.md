@@ -124,3 +124,8 @@ Open the dashboard in two tabs, and both advance together. Every connection subs
 - [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — a server-driven bar, one `TriggerAction` per step.
 - [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — load slow data after the page shows.
 - [Login](/recipes/login/) — `OnConnect` pushes a welcome message with `TriggerAction`.
+
+## Reference
+
+- [Async](/reference/api#async) — the `Async` signature and its rules.
+- [Server Actions](/reference/server-actions) — `Session`, `TriggerAction`, and what happens on disconnect.

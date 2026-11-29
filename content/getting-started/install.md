@@ -43,7 +43,11 @@ cd myapp && lvt serve
 
 - [Forms and actions](/guides/standard-html-reactivity) — buttons, forms and their data.
 - [When HTML isn't enough](/guides/progressive-complexity) — when plain HTML is enough and when to add an `lvt-*` attribute.
-- [Server API reference](/reference/api) — `New`, `Handle`, `Context` and action dispatch.
+
+## Reference
+
+- [Server API (Go)](/reference/api) — `New`, `Handle`, `Context` and action dispatch.
+- [Configuration](/reference/configuration) — environment variables and options.
 
 ## Appendix
 

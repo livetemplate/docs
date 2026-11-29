@@ -110,8 +110,12 @@ Then `ctx.Publish` warns when it publishes an action an element on the page also
 ## Next steps
 
 - [Recipes](/recipes/) — examples to copy.
-- [Client attributes](/reference/client-attributes) — the built-in attributes, to check before writing your own.
 - [Source on GitHub](https://github.com/livetemplate/docs/tree/main/examples/custom-attributes) — the app on this page.
+
+## Reference
+
+- [Client Attributes](/reference/client-attributes) — the built-in attributes, to check before writing your own.
+- [TypeScript Client](/client/) — the client's own API.
 
 ## Appendix
 

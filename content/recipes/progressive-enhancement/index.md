@@ -152,13 +152,17 @@ Most CRUD forms hit none of these.
 ## Next steps
 
 - [Sessions](/guides/sessions) — which tabs and users share state, and the fields that survive a reload.
-- [Server actions reference](/reference/server-actions) — how the form name, the button name and action priority resolve.
 
 ## Recipes and patterns
 
 - [Todos](/recipes/todos/) — the same form actions with sign-in, a database and components.
 - [File Upload](/recipes/ui-patterns/forms/file-upload) — a plain multipart form, then chunks over the WebSocket.
 - [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — what happens when the WebSocket drops.
+
+## Reference
+
+- [Limitations](/reference/limitations#http-vs-websocket-feature-split) — which features need a WebSocket.
+- [Configuration](/reference/configuration) — the options that turn a transport on or off.
 
 ## Appendix
 

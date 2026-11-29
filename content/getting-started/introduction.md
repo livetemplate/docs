@@ -126,3 +126,7 @@ Use it for Go apps with live forms, dashboards and views shared between users. C
 - [Counter](/recipes/apps/counter) — this counter, with its full source.
 - [UI patterns](/recipes/ui-patterns/) — one idiom per page, each with a live demo.
 - [App recipes](/recipes/apps/) — complete apps to run.
+
+## Reference
+
+- [Server API (Go)](/reference/api) — `New`, `Handle`, `Context` and the rest of the Go API.

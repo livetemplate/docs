@@ -208,7 +208,6 @@ Give the controller a `Change` method and every input whose value comes from the
 - [Validation and errors](/reference/error-handling) — return an error from an action and show it by the field.
 - [Sessions](/guides/sessions) — which tabs share a state, and which fields survive a reload.
 - [Server push and slow work](/recipes/server-push) — update the page from a goroutine.
-- [API reference](/reference/api#context) — every `ctx` method.
 
 ## Recipes and patterns
 
@@ -216,6 +215,11 @@ Give the controller a `Change` method and every input whose value comes from the
 - [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — load slow data after the page shows.
 - [Login](/recipes/login/) — sign-in as a controller action, with a push from `OnConnect`.
 - [Todos](/recipes/todos/) — a controller backed by a database.
+
+## Reference
+
+- [Context](/reference/api#context) — every `ctx` method.
+- [Lifecycle methods](/reference/api#lifecycle-methods) — the signatures of `Mount`, `OnConnect` and `OnDisconnect`.
 
 ## Appendix
 

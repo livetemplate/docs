@@ -173,7 +173,6 @@ Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:o
 ## Next steps
 
 - [Custom attributes](/guides/custom-attributes) — write your own `lvt-x:*` attribute when no family fits.
-- [Client attributes](/reference/client-attributes) — every attribute, value and trigger.
 - [Transports and no JavaScript](/recipes/progressive-enhancement/) — what still works when the attributes can't.
 
 ## Recipes and patterns
@@ -183,3 +182,7 @@ Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:o
 - [Keyboard Shortcuts](/recipes/ui-patterns/navigation/keyboard-shortcuts) — a key press runs an action.
 - [Loading States](/recipes/ui-patterns/feedback/loading-states) — feedback while an action runs.
 - [Animations](/recipes/ui-patterns/feedback/animations) — a one-shot animation on a newly added element.
+
+## Reference
+
+- [Client Attributes](/reference/client-attributes) — every attribute, value and trigger.

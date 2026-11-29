@@ -186,6 +186,11 @@ Over a WebSocket a flash stays until `ctx.ClearFlash(key)` or `ctx.ClearAllFlash
 - [Flash Messages](/recipes/ui-patterns/feedback/flash-messages) — toasts that set, expire and dismiss.
 - [Skip validation with `formnovalidate`](/recipes/formnovalidate) — a draft button that skips validation.
 
+## Reference
+
+- [Error types](/reference/api#error-types) — `FieldError`, `MultiError` and the sentinel errors.
+- [Flash methods](/reference/api#flash-messages) — every flash method on `ctx`.
+
 ## Appendix
 
 ### Flash helpers

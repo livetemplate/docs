@@ -104,3 +104,8 @@ There is a cost. Every form in the app talks to the server, so the markup doesn'
 - [Bulk Update](/recipes/ui-patterns/forms/bulk-update) — one form, many checkboxes.
 - [Delete Row](/recipes/ui-patterns/lists/delete-row) — a button that carries an id.
 - [Todos](/recipes/todos/) — these forms in a complete app.
+
+## Reference
+
+- [Reading fields](/reference/api#data-extraction) — every `ctx.Get*` method, `Has` and `Bind`.
+- [Client Attributes](/reference/client-attributes) — how the client picks the action for a form or button.

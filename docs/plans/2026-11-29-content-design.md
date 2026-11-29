@@ -197,7 +197,7 @@ Milestone:
 - M1's rules still apply: VOICE.md, show then tell, accordions, `## Next steps`, read-path cut, diagrams.
 - A Learn or Concepts page ends with `## Next steps`, which follows the nav order (next page first, no links
   back up the ladder), then `## Recipes and patterns`, which links the recipes, UI patterns and apps that use
-  the concept (reviewer, 6.1).
+  the concept, then `## Reference`, which links the reference pages for its API (reviewer, 6.1).
 - Changelogs stay mirrored and are never hand-edited.
 - Each phase is reviewed in prereview before the next starts.
 

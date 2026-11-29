@@ -199,3 +199,8 @@ The mutex works on one process. On several replicas `c.messages` moves to a shar
 - [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
 - [Chat](/recipes/apps/chat) — a message log your tabs share.
 - [Seat Picker](/recipes/apps/seat-picker) — one seat map, many users.
+
+## Reference
+
+- [Pub/Sub](/reference/pubsub) — topic rules, the Redis setup and what an operator must provide.
+- [Scaling](/guides/scaling) — sync across several server instances.

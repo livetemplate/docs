@@ -146,11 +146,14 @@ tmpl, err := livetemplate.New("app", livetemplate.WithSessionStore(store))
 ## Next steps
 
 - [Sync across tabs and users](/recipes/pubsub) — the publish that makes both counters tick.
-- [Authentication reference](/reference/authentication) — sign-in, cookies and redirects from actions.
-- [Session reference](/reference/session) — store options, the persistence schedule and connection limits.
 
 ## Recipes and patterns
 
 - [Shared Notepad](/recipes/shared-notepad/) — one group per user, behind `BasicAuthenticator`.
 - [Login](/recipes/login/) — a sign-in cookie set from an action.
 - [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — persisted fields after a dropped connection.
+
+## Reference
+
+- [Session](/reference/session) — store options, the persistence schedule and connection limits.
+- [Authentication](/reference/authentication) — sign-in, cookies and redirects from actions.
