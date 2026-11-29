@@ -9,7 +9,7 @@ source_path: content/getting-started/mental-model.md
 
 Follow one click from the browser to a Go method and back. Every update takes this path.
 
-The page uses the counter from [Your First App](/getting-started/your-first-app):
+The page uses the counter from the [Introduction](/getting-started/introduction):
 
 ```html include="/examples/counter/counter.tmpl" lines="12-16"
 ```

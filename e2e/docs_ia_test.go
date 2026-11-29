@@ -51,7 +51,7 @@ func TestDocsIASidebarSections(t *testing.T) {
 }
 
 // TestDocsIAIntroduction asserts the new Introduction page renders with its
-// heading and the three "Next steps" links into the Learn spine.
+// heading and its "Next steps" links to the rest of Learn.
 func TestDocsIAIntroduction(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
@@ -71,7 +71,7 @@ func TestDocsIAIntroduction(t *testing.T) {
 	if !strings.Contains(h1, "Introduction") {
 		t.Errorf("introduction h1 = %q, want it to contain \"Introduction\"", h1)
 	}
-	for _, want := range []string{"/getting-started/install", "/getting-started/your-first-app", "/getting-started/mental-model"} {
+	for _, want := range []string{"/getting-started/mental-model", "/getting-started/install"} {
 		if !slices.Contains(hrefs, want) {
 			t.Errorf("introduction missing read-next link %q (hrefs: %v)", want, hrefs)
 		}

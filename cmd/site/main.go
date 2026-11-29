@@ -89,7 +89,7 @@ func main() {
 	)))
 
 	// counter-basic is the no-pubsub counter — the homepage "Try it" demo
-	// and Steps 2-5 of Your First App. Same template/handler as counter, but
+	// and the first half of the Introduction. Same template/handler as counter, but
 	// its controller omits Subscribe/Publish, so the docs can introduce
 	// single-session reactivity first and layer cross-tab sync on top via
 	// /apps/counter/ as the "next level."

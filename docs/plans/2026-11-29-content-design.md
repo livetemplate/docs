@@ -98,7 +98,7 @@ flowchart TD
 
 | Concept | Owner (after this milestone) | Today also explained on |
 |---|---|---|
-| Update cycle, diff | Learn: How a page updates (mental-model + architecture-flow) | index, introduction, your-first-app |
+| Update cycle, diff | Learn: How a page updates (mental-model + architecture-flow) | index, introduction |
 | Button name routes to a method | Concepts: Forms and actions (standard-html-reactivity) | 8 pages incl. apps, decision tree |
 | Controller vs state, Mount/OnConnect | Concepts: Controller and state (controller-pattern) | apps/chat, 4 list patterns |
 | Validation, errors, flash | Concepts: Validation and errors (error-handling) | api, client-attributes, apps/flash-messages, navigate |
@@ -119,7 +119,8 @@ flowchart TD
 | recipes/architecture-flow | MERGE | getting-started/mental-model |
 | recipes/progressive-complexity-tree, reference/progressive-complexity | MERGE | guides/progressive-complexity |
 | recipes/counter (Deep Dive) | MERGE | new Sessions page; Subscribe/Publish parts to pubsub |
-| recipes/apps/counter | DROP | Your First App and Sessions cover it |
+| recipes/apps/counter | DROP | Introduction and Sessions cover it |
+| getting-started/your-first-app | MERGE into introduction | reviewer, 6.1: the tutorial belongs on the first page, so it leads into How a page updates |
 | recipes/apps/progressive-enhancement, apps/ws-disabled | MERGE | Transports page |
 | recipes/apps/flash-messages | MERGE | ui-patterns/feedback/flash-messages, error-handling |
 | recipes/custom-attributes | MERGE (demo only) | guides/custom-attributes |
@@ -173,7 +174,7 @@ Milestone:
 - [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
 - [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
 - [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
-- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 11 moves so far).
+- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 12 moves so far).
 - [ ] Each item in § Contradictions is resolved, with the source line that settles it.
 - [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
 
@@ -234,6 +235,7 @@ A patch carries statics, dynamics and list operations, not DOM edits. The librar
 The Sessions page lives at `guides/sessions.md`, beside the other concept pages; there is no `concepts/` folder.
 Two pattern demos (pubsub, server push) now have no page of their own, so `PatternLink.Doc`
 names the concept page the catalog links to. `read-length.sh` failed on a page with no base version.
+Review moved Your First App into Introduction; Learn is now Introduction, How a page updates, Install.
 Facts dropped by a merge and still without a page are in § Tracker.
 
 ### Phase 6.2: Recipes, patterns and apps

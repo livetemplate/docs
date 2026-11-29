@@ -19,12 +19,10 @@ navigation:
         path: "getting-started/index.md"
       - title: "Introduction"
         path: "getting-started/introduction.md"
-      - title: "Install"
-        path: "getting-started/install.md"
-      - title: "Your First App"
-        path: "getting-started/your-first-app.md"
       - title: "How a page updates"
         path: "getting-started/mental-model.md"
+      - title: "Install"
+        path: "getting-started/install.md"
 
   # Concepts — one concept per page, in teaching order: a page uses only
   # what the pages above it explain.
@@ -265,6 +263,7 @@ navigation:
 # Old paths of pages that moved or merged. Each answers 301 to its new home
 # (tinkerdown >= v0.12.0). Add a line whenever a page is renamed or removed.
 redirects:
+  /getting-started/your-first-app: /getting-started/introduction
   /recipes/architecture-flow: /getting-started/mental-model#watching-it-happen
   /recipes/counter: /guides/sessions
   /recipes/apps/progressive-enhancement: /recipes/progressive-enhancement#with-no-javascript

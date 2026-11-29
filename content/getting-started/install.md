@@ -41,7 +41,7 @@ cd myapp && lvt serve
 
 ## Next steps
 
-- **[Your First App](/getting-started/your-first-app)** — build a counter in about ten minutes.
+- **[Introduction](/getting-started/introduction)** — build a counter in about ten minutes.
 - [Progressive Complexity](/guides/progressive-complexity) — when plain HTML is enough and when to add an `lvt-*` attribute.
 - [Server API reference](/reference/api) — `New`, `Handle`, `Context` and action dispatch.
 

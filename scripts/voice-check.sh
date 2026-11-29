@@ -82,7 +82,7 @@ count claudism         "$MAX_CLAUDISM"          '\b(load-bearing|spine|crisp|del
 # Title Case headings: two capitalised words in a row after a lowercase one.
 # H1 is exempt — it carries the page name, which matches front-matter `title:`
 # and feeds the nav and breadcrumbs that docs_ia_test.go and breadcrumb_test.go
-# assert on. "Your First App" is a page's name, not prose.
+# assert on. "Controller and state" is a page's name, not prose.
 n=0
 while IFS= read -r f; do
   n=$((n + $(strip "$f" | grep -cE '^#{2,4} .*[a-z] [A-Z][a-z]+ [A-Z]')))
