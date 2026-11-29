@@ -210,6 +210,13 @@ Give the controller a `Change` method and every input whose value comes from the
 - [Server push and slow work](/recipes/server-push) — update the page from a goroutine.
 - [API reference](/reference/api#context) — every `ctx` method.
 
+## Recipes and patterns
+
+- [Live Preview](/recipes/ui-patterns/realtime/live-preview) — `Change()` updates the page as you type.
+- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — load slow data after the page shows.
+- [Login](/recipes/login/) — sign-in as a controller action, with a push from `OnConnect`.
+- [Todos](/recipes/todos/) — a controller backed by a database.
+
 ## Appendix
 
 ### Methods that take arguments (view helpers)

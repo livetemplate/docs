@@ -117,5 +117,10 @@ Open the dashboard in two tabs, and both advance together. Every connection subs
 ## Next steps
 
 - [When HTML isn't enough](/guides/progressive-complexity) — when to add an `lvt-*` attribute, and which one.
-- [Progress bar](/recipes/ui-patterns/loading/progress-bar) — a server-driven bar, one `TriggerAction` per step.
-- [Login](/recipes/login/) — sends a finished background result to the browser.
+
+## Recipes and patterns
+
+- [Async Operations](/recipes/ui-patterns/loading/async-operations) — a loading, success and error state for a slow call.
+- [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — a server-driven bar, one `TriggerAction` per step.
+- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — load slow data after the page shows.
+- [Login](/recipes/login/) — `OnConnect` pushes a welcome message with `TriggerAction`.

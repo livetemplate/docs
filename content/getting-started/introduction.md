@@ -120,5 +120,9 @@ Use it for Go apps with live forms, dashboards and views shared between users. C
 
 - **[How a page updates](/getting-started/mental-model)** — what happened between the click and the new number.
 - [Install](/getting-started/install) — the client tags, and the `lvt` CLI.
-- [UI patterns](/recipes/ui-patterns/) — examples to copy.
-- [App recipes](/recipes/apps/) — complete apps.
+
+## Recipes and patterns
+
+- [Counter](/recipes/apps/counter) — this counter, with its full source.
+- [UI patterns](/recipes/ui-patterns/) — one idiom per page, each with a live demo.
+- [App recipes](/recipes/apps/) — complete apps to run.

@@ -96,3 +96,11 @@ There is a cost. Every form in the app talks to the server, so the markup doesn'
 - [Validation and errors](/reference/error-handling) — check the fields and show an error next to each one.
 - [Transports and no JavaScript](/recipes/progressive-enhancement/) — the same form over WebSocket, HTTP and no JavaScript.
 - [Sync across tabs and users](/recipes/pubsub) — make one tab's action update the others.
+
+## Recipes and patterns
+
+- [Click to Edit](/recipes/ui-patterns/forms/click-to-edit) — switch between a view and a form.
+- [Edit Row](/recipes/ui-patterns/forms/edit-row) — edit one row of a table in place.
+- [Bulk Update](/recipes/ui-patterns/forms/bulk-update) — one form, many checkboxes.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a button that carries an id.
+- [Todos](/recipes/todos/) — these forms in a complete app.

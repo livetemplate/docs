@@ -191,4 +191,11 @@ The mutex works on one process. On several replicas `c.messages` moves to a shar
 ## Next steps
 
 - [Server push and slow work](/recipes/server-push) — updates from work the server starts on its own.
-- [Reconnection pattern](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
+
+## Recipes and patterns
+
+- [Multi-User Sync](/recipes/ui-patterns/realtime/multi-user-sync) — one value, refreshed in every browser.
+- [Presence Tracking](/recipes/ui-patterns/realtime/presence) — who is here, with join and leave.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
+- [Chat](/recipes/apps/chat) — a message log your tabs share.
+- [Seat Picker](/recipes/apps/seat-picker) — one seat map, many users.

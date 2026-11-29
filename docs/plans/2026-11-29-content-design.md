@@ -195,6 +195,9 @@ Milestone:
 - Keep every demo that survives a merge; a merged page embeds the dropped page's demo if no other page does.
 - One concept in depth per page; a merged page is not two pages concatenated.
 - M1's rules still apply: VOICE.md, show then tell, accordions, `## Next steps`, read-path cut, diagrams.
+- A Learn or Concepts page ends with `## Next steps`, which follows the nav order (next page first, no links
+  back up the ladder), then `## Recipes and patterns`, which links the recipes, UI patterns and apps that use
+  the concept (reviewer, 6.1).
 - Changelogs stay mirrored and are never hand-edited.
 - Each phase is reviewed in prereview before the next starts.
 
