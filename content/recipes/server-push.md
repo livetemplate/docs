@@ -116,6 +116,6 @@ Open the dashboard in two tabs, and both advance together. Every connection subs
 
 ## Next steps
 
-- [Sync across tabs and users](/recipes/pubsub) — when another tab's action is the trigger.
+- [When HTML isn't enough](/guides/progressive-complexity) — when to add an `lvt-*` attribute, and which one.
 - [Progress bar](/recipes/ui-patterns/loading/progress-bar) — a server-driven bar, one `TriggerAction` per step.
 - [Login](/recipes/login/) — sends a finished background result to the browser.

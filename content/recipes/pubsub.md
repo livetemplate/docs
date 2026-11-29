@@ -191,5 +191,4 @@ The mutex works on one process. On several replicas `c.messages` moves to a shar
 ## Next steps
 
 - [Server push and slow work](/recipes/server-push) — updates from work the server starts on its own.
-- [Sessions](/guides/sessions) — which tabs share a session, and persisted fields.
 - [Reconnection pattern](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.

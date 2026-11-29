@@ -178,9 +178,9 @@ Over a WebSocket a flash stays until `ctx.ClearFlash(key)` or `ctx.ClearAllFlash
 
 ## Next steps
 
+- [Transports and no JavaScript](/recipes/progressive-enhancement/) — how errors and flash behave without JavaScript.
 - [Flash message pattern](/recipes/ui-patterns/feedback/flash-messages) — toasts that set, expire and dismiss.
 - [formnovalidate](/recipes/formnovalidate) — a draft button that skips validation.
-- [Transports and no JavaScript](/recipes/progressive-enhancement/) — how errors and flash behave without JavaScript.
 
 ## Appendix
 

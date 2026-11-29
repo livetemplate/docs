@@ -109,8 +109,9 @@ Then `ctx.Publish` warns when it publishes an action an element on the page also
 
 ## Next steps
 
-- [When HTML isn't enough](/guides/progressive-complexity): check that no built-in attribute fits first.
-- [Source on GitHub](https://github.com/livetemplate/docs/tree/main/examples/custom-attributes): the app on this page.
+- [Recipes](/recipes/) — examples to copy.
+- [Client attributes](/reference/client-attributes) — the built-in attributes, to check before writing your own.
+- [Source on GitHub](https://github.com/livetemplate/docs/tree/main/examples/custom-attributes) — the app on this page.
 
 ## Appendix
 

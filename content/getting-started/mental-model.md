@@ -90,6 +90,5 @@ The state stays on the server, one copy per [session](/guides/sessions). With Ja
 
 ## Next steps
 
+- [Install](/getting-started/install) — the client tags, and the `lvt` CLI.
 - [Forms and actions](/guides/standard-html-reactivity) — buttons, forms and their data.
-- [Sync across tabs and users](/recipes/pubsub) — updates in other tabs.
-- [Server push and slow work](/recipes/server-push) — updates the server starts.

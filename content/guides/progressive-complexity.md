@@ -172,6 +172,6 @@ Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:o
 
 ## Next steps
 
-- [Custom attributes](/guides/custom-attributes): write your own `lvt-x:*` attribute when no family fits.
-- [Client attributes](/reference/client-attributes): every attribute, value and trigger.
-- [Transports and no JavaScript](/recipes/progressive-enhancement/): what still works when the attributes can't.
+- [Custom attributes](/guides/custom-attributes) — write your own `lvt-x:*` attribute when no family fits.
+- [Client attributes](/reference/client-attributes) — every attribute, value and trigger.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/) — what still works when the attributes can't.
