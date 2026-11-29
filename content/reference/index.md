@@ -1,8 +1,6 @@
 ---
 title: "Reference"
 description: "Lookup pages: the Go API, client attributes, server actions, navigation, template support, limitations and uploads."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/reference/index.md
 ---
 
 # Reference

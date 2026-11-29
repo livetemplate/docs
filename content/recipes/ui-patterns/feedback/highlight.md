@@ -1,8 +1,6 @@
 ---
 title: "Highlight on Change"
 description: "Flash a temporary background on any element whose subtree a render touched, using lvt-fx:highlight."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/feedback/highlight.tmpl"
 ---
 
 # Highlight on Change

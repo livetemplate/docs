@@ -1,8 +1,6 @@
 ---
 title: "File Tree"
 description: "A directory tree of any depth, rendered by a template that invokes itself. A change deep in the tree updates one node, and a depth limit stops data that refers to itself."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/file-tree.md"
 ---
 
 # File Tree

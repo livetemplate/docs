@@ -21,8 +21,8 @@ MAX_META_COMMENTARY=0    # 3 -> 0
 MAX_HYPE=0               # 1 -> 0
 MAX_TRIADIC_NEGATION=0   # 5 -> 1 -> 0. The landing's hx-post/onClick/route list is now one
                          # negation ("no hx-post, onClick or route"), which doesn't match.
-MAX_EXCLAMATION=3        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
-MAX_PASSIVE=28           # 114 -> 34 -> 31 -> 28 -> 25, then 28 when 13 reference pages joined the
+MAX_EXCLAMATION=2        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
+MAX_PASSIVE=27           # 114 -> 34 -> 31 -> 28 -> 25, then 27 when the mirrored pages joined the
                          # check (three "is open" / "be open" adjectives). What remains is mostly
                          # legitimate: HTML attributes
                          # ("is required"), Go terms ("are exported"), quoted strings,
@@ -115,9 +115,7 @@ else
   printf '  ok    %-24s\n' h1-vs-title
 fi
 
-# Phrases with no defensible use. Scoped to native pages like everything else —
-# cli/index.md and contributing/livetemplate.md also say "That's it!", but those
-# are mirrored and belong to the upstream PRs.
+# Phrases with no defensible use.
 banned=$(echo "$FILES" | tr '\n' '\0' | xargs -0 grep -nE "The magic:|That's it!|Perfect for .*!|Why So Simple" 2>/dev/null)
 if [ -n "$banned" ]; then
   echo "  FAIL  banned-phrase"

@@ -1,8 +1,6 @@
 ---
 title: "How a page updates"
 description: "What happens between a click and the patch: the method runs, the server renders the template again and sends the browser only the values that changed."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/getting-started/mental-model.md
 ---
 
 # How a page updates

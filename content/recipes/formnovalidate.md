@@ -1,8 +1,6 @@
 ---
 title: "Skip validation with formnovalidate"
 description: "Let one button on a form bypass server-side validation — a 'Save draft' next to 'Publish' — using the standard HTML formnovalidate attribute, honored by the browser and by the server."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/formnovalidate.md
 ---
 
 # Skip validation with `formnovalidate`

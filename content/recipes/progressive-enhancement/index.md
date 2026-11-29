@@ -1,8 +1,6 @@
 ---
 title: "Transports and no JavaScript"
 description: "One controller and one template that work over WebSocket, over HTTP, and with no JavaScript, with one option between the first two."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/progressive-enhancement/index.md
 ---
 
 # Transports and no JavaScript

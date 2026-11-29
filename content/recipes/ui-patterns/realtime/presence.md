@@ -1,8 +1,6 @@
 ---
 title: "Presence and Sync"
 description: "Several users on one page: a counter everyone changes and a count of who is online, both kept in step through a named pubsub topic."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/realtime/presence.tmpl"
 ---
 
 # Presence and Sync

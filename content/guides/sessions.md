@@ -1,8 +1,6 @@
 ---
 title: "Sessions"
 description: "Which tabs and users share a session group, how an authenticator picks the group, which state fields survive a reload with lvt:\"persist\", and where the session store keeps them."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/guides/sessions.md
 ---
 
 # Sessions

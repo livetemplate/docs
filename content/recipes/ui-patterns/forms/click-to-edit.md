@@ -1,8 +1,6 @@
 ---
 title: "Click to Edit"
 description: "Swap a record between a read-only view and an inline edit form — all server-rendered, no client state."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/forms/click-to-edit.tmpl"
 ---
 
 # Click to Edit

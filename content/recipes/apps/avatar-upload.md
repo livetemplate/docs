@@ -1,8 +1,6 @@
 ---
 title: "Avatar Upload"
 description: "A profile form that uploads an avatar with validation and an instant preview — a plain file input riding the ordinary form submit, with the limits set in UploadConfig."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/avatar-upload.md"
 ---
 
 # Avatar Upload

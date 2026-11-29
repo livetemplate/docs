@@ -212,33 +212,21 @@ navigation:
       - title: "Scaling"
         path: "guides/scaling.md"
 
-  # Ecosystem — CLI, client, contributing, and the meta/dogfood pages.
+  # Ecosystem — the CLI, the client, contributing, the site page and changelogs.
   - title: "Ecosystem"
     path: "ecosystem"
     collapsed: true
     pages:
-      - title: "CLI: Overview"
+      - title: "lvt CLI"
         path: "cli/index.md"
-      - title: "CLI: Auth Customization"
-        path: "cli/auth-customization.md"
-      - title: "CLI: AI Assistants"
-        path: "cli/ai-assistants.md"
-      - title: "CLI: Components"
+      - title: "lvt components"
         path: "cli/components.md"
-      - title: "CLI: Testing"
+      - title: "lvt testing helpers"
         path: "cli/testing.md"
       - title: "TypeScript Client"
         path: "client/index.md"
-      - title: "Contributing: livetemplate"
-        path: "contributing/livetemplate.md"
-      - title: "Contributing: client"
-        path: "contributing/client.md"
-      - title: "Contributing: lvt (CLI)"
-        path: "contributing/cli.md"
-      - title: "Contributing: examples"
-        path: "contributing/examples.md"
-      - title: "Live Releases"
-        path: "recipes/live-releases.md"
+      - title: "Contributing"
+        path: "contributing/index.md"
       - title: "How This Site Works"
         path: "recipes/how-this-site-works.md"
       - title: "Changelog"
@@ -253,6 +241,13 @@ navigation:
 # Old paths of pages that moved or merged. Each answers 301 to its new home
 # (tinkerdown >= v0.12.0). Add a line whenever a page is renamed or removed.
 redirects:
+  /cli/ai-assistants: /cli/#install-an-ai-agent
+  /cli/auth-customization: /cli/#restyle-the-sign-in-page
+  /contributing/livetemplate: /contributing/#the-go-library
+  /contributing/client: /contributing/#the-browser-client
+  /contributing/cli: /contributing/#the-lvt-cli
+  /contributing/examples: /contributing/#add-an-example-to-this-site
+  /recipes/live-releases: /recipes/how-this-site-works#live-releases
   /reference/pubsub: /guides/scaling#pubsub-across-instances
   /recipes/apps/counter: /getting-started/introduction
   /recipes/ui-patterns/forms/reset-input: /recipes/ui-patterns/forms/form-reset
@@ -285,8 +280,8 @@ sources:
     result_path: categories
     cache:
       ttl: 5m
-  # Phase 5 recipe 6: live LiveTemplate releases from GitHub API.
-  # /recipes/live-releases.md binds to this. 1h cache keeps us under
+  # Live LiveTemplate releases from the GitHub API.
+  # /recipes/how-this-site-works.md binds to this. 1h cache keeps us under
   # GitHub's 60-req/h unauthenticated rate limit.
   releases:
     type: rest

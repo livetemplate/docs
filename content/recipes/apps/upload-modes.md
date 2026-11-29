@@ -1,8 +1,6 @@
 ---
 title: "Upload Modes"
 description: "One lvt-upload input, four destinations — Volume, Direct, Proxied, and Preview — chosen entirely by server config."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/upload-modes.md"
 ---
 
 # Upload Modes

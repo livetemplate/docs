@@ -1,8 +1,6 @@
 ---
 title: "Async Operations"
 description: "A loading → success / error state machine for any async server call, driven entirely by server state."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/loading/async-operations.tmpl"
 ---
 
 # Async Operations

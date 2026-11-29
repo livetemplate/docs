@@ -1,8 +1,6 @@
 ---
 title: "Resetting and keeping form input"
 description: "A form clears itself after a successful submit. lvt-form:preserve keeps what the user typed and picked."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/ui-patterns/forms/form-reset.md"
 ---
 
 # Resetting and keeping form input

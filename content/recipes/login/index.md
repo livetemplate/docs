@@ -1,8 +1,6 @@
 ---
 title: "Login"
 description: "Form login as a controller action: a POST sets an HttpOnly cookie with ctx.SetCookie and redirects to the dashboard, and a second POST deletes the cookie and logs out."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/login/index.md
 ---
 
 # Login

@@ -1,8 +1,6 @@
 ---
 title: "Sortable List"
 description: "Drag-and-drop reordering with native HTML5 drag events."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/lists/sortable.tmpl"
 ---
 
 # Sortable List

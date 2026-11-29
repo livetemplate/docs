@@ -1,8 +1,6 @@
 ---
 title: "Large Table"
 description: "A 10,000-row table with filter, sort, append, update, delete and reset."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/lists/large-table.tmpl"
 ---
 
 # Large Table

@@ -1,8 +1,6 @@
 ---
 title: "Sync across tabs and users"
 description: "Make one connection's action update other tabs and other users with Subscribe and Publish: which topic to use, the topic ACL, and a shared message log as the worked example."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/pubsub.md
 ---
 
 # Sync across tabs and users

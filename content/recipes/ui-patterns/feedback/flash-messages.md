@@ -1,8 +1,6 @@
 ---
 title: "Flash Messages"
 description: "Toast-style notifications set on the server with ctx.SetFlash and rendered as accessible output tags."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/feedback/flash-messages.tmpl"
 ---
 
 # Flash Messages

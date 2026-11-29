@@ -1,8 +1,6 @@
 ---
 title: "App Recipes"
 description: "Runnable LiveTemplate apps: chat, a seat picker, todos, login, a notepad, a file tree and two upload apps."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/index.md"
 ---
 
 # App Recipes

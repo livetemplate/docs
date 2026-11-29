@@ -1,8 +1,6 @@
 ---
 title: "Learn"
 description: "Start here: install LiveTemplate, build your first app, and learn how it works."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/getting-started/index.md
 ---
 
 # Learn

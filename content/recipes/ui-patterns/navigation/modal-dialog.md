@@ -1,8 +1,6 @@
 ---
 title: "Modal Dialog"
 description: "Open a native dialog element with the Invoker Commands API — no inline JS — and keep it open on validation errors."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/navigation/modal-dialog.tmpl"
 ---
 
 # Modal Dialog

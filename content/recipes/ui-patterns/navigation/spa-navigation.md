@@ -1,8 +1,6 @@
 ---
 title: "SPA Navigation"
 description: "Auto-intercept every link inside the LiveTemplate wrapper — same-pathname over WebSocket, cross-pathname via fetch + reconnect."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/navigation/spa-navigation.tmpl"
 ---
 
 # SPA Navigation

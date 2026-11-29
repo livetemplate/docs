@@ -1,8 +1,6 @@
 ---
 title: "Active Search"
 description: "Debounced live search."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/search/active-search.tmpl"
 ---
 
 # Active Search

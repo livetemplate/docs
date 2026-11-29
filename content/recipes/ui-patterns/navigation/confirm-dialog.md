@@ -1,8 +1,6 @@
 ---
 title: "Confirm Dialog"
 description: "Gate a destructive row action behind a native dialog element confirmation — CSP-friendly, no inline JS."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/navigation/confirm-dialog.tmpl"
 ---
 
 # Confirm Dialog

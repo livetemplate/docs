@@ -1,8 +1,6 @@
 ---
 title: "Introduction"
 description: "What LiveTemplate is, shown by building a counter: a plain HTML form, a Go controller, live updates, then sync across tabs."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/getting-started/introduction.md
 ---
 
 # Introduction

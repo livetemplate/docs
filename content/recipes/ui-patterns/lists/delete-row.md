@@ -1,8 +1,6 @@
 ---
 title: "Delete Row"
 description: "Animated row removal."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/lists/delete-row.tmpl"
 ---
 
 # Delete Row

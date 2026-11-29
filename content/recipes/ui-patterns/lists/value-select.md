@@ -1,8 +1,6 @@
 ---
 title: "Value Select"
 description: "Cascading dependent selects."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/lists/value-select.tmpl"
 ---
 
 # Value Select

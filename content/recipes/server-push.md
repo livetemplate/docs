@@ -1,8 +1,6 @@
 ---
 title: "Server push and slow work"
 description: "Keep the page responsive while slow work runs with Async and .lvt.Pending, push updates from background goroutines with session.TriggerAction, and reach many sessions at once with handler.Publish."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/server-push.md
 ---
 
 # Server push and slow work

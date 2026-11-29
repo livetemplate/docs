@@ -1,8 +1,6 @@
 ---
 title: "Lazy Loading"
 description: "Render the page instantly, then let the server push slow content in over the live connection — no client fetch, no loading route."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/loading/lazy-loading.tmpl"
 ---
 
 # Lazy Loading

@@ -1,8 +1,6 @@
 ---
 title: "Edit Row"
 description: "Inline-edit one row of a table in place while the others stay read-only."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/forms/edit-row.tmpl"
 ---
 
 # Edit Row

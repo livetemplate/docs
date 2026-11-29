@@ -1,8 +1,6 @@
 ---
 title: "Progress Bar"
 description: "Drive a determinate progress bar from the server — a goroutine ticks the percentage over the live connection, no client polling."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/loading/progress-bar.tmpl"
 ---
 
 # Progress Bar

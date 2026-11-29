@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; in review). Next: Phase 6.4.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; approved 2026-11-29), Phase 6.4 (CLI, client, Contributing, site page; in review). Next: milestone acceptance (audit re-run, staging sweep), then the PR.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -169,13 +169,13 @@ animations/highlight, url-filters/tabs.
 Milestone:
 - [x] `grep -rlE '^source_repo: "?https://github.com/livetemplate/(livetemplate|lvt|client)' content | grep -v changelog/` returns nothing. ✅ 2026-11-29
 - [x] `grep -c site_url content/_meta/source-of-truth.yaml` is 3. ✅ 2026-11-29
-- [ ] Page count (`find content -name '*.md' -not -path '*/changelog/*' -not -path '*/_meta/*' | wc -l`) is 75 or fewer, from 96.
-- [ ] `scripts/voice-pending.txt` lists no pages, and `scripts/voice-check.sh` passes.
+- [x] Page count (`find content -name '*.md' -not -path '*/changelog/*' -not -path '*/_meta/*' | wc -l`) is 75 or fewer, from 96. ✅ 75, 2026-11-29
+- [x] `scripts/voice-pending.txt` lists no pages, and `scripts/voice-check.sh` passes. ✅ 2026-11-29
 - [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
 - [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
-- [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
-- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 19 moves so far).
-- [ ] Each item in § Contradictions is resolved, with the source line that settles it.
+- [x] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs (and `_meta/`, which the site doesn't serve). ✅ 2026-11-29
+- [x] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`). ✅ 26 redirects, 2026-11-29
+- [x] Each item in § Contradictions is resolved, with the source line that settles it. ✅ 2026-11-29
 - [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
 
 ## Contradictions (from the audit; settle each against the source)
@@ -284,7 +284,17 @@ exclamation.
 Audit: `audit-2026-11-29/C-guides-cli.md`.
 Implementation: CLI merges, one Contributing page, client trim, the single site page.
 Acceptance: `/simplify`; all milestone criteria; full test run.
-Learn: —
+Learn: 75 pages. livetemplate v0.27.1 pins client 0.26.0, not 0.27.0 (`client_assets.go:21`); the two
+client versions differ only in `state/tree-renderer.ts`, so the attribute reference holds for both. The old
+CLI page's examples didn't run against lvt v0.3.2 (`lvt gen posts`, an `internal/` layout, a `tailwind`
+kit, passing `created_at`); the new page was checked by generating an app. The client page documented
+options and methods that don't exist (`targetSelector`, `httpUrl`, `sendEvent`, `setDebug`). lvt's testing
+package has helpers that can't work because they select removed attributes (`CRUDTester.Edit`/`Delete`,
+`ModalTester.OpenByAction`/`CloseByAction`), and `lvt component list` prints a `menu:nested` variant with no
+template: both need lvt issues. Docs-native pages no longer carry `source_repo` front matter; only the
+changelogs do. The repo's `CONTRIBUTING.md` described the old mirroring and is rewritten. Facts cut with no
+other page: building lvt from source, `LVT_LOCAL_CLIENT_JS`, the new-component scaffold layout, and when a
+client attribute handler registered late first runs.
 
 ## Tracker
 

@@ -1,8 +1,6 @@
 ---
 title: "Bulk Update"
 description: "Toggle many checkboxes and commit them in one submit, with a summary flash."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/forms/bulk-update.tmpl"
 ---
 
 # Bulk Update

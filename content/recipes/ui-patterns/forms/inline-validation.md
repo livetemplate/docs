@@ -1,8 +1,6 @@
 ---
 title: "Inline Validation"
 description: "Validate fields on the server as the user types, rendering errors inline."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/forms/inline-validation.tmpl"
 ---
 
 # Inline Validation

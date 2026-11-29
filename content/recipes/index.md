@@ -1,8 +1,6 @@
 ---
 title: "Recipes"
 description: "LiveTemplate recipes: short idioms to copy, UI patterns with live demos, and whole apps to run."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/index.md
 ---
 
 # Recipes

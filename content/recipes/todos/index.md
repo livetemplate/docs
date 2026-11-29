@@ -1,8 +1,6 @@
 ---
 title: "Todos"
 description: "A todo list for several users: BasicAuthenticator gives each user their own list, sqlc queries store it in SQLite, and the lvt/components modal and toast confirm deletes and report saves."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/todos/index.md
 ---
 
 # Todos

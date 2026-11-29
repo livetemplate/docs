@@ -1,60 +1,179 @@
 ---
-title: "LiveTemplate Testing Framework"
+title: "lvt testing helpers"
+description: "Test an app in a real browser with lvttest: start the server and Chrome, assert on the page, read console logs and WebSocket messages, or start only the server."
 ---
 
-# LiveTemplate Testing Framework
+# lvt testing helpers
 
-An e2e testing framework for LiveTemplate applications. It cuts test boilerplate by 85-90%.
+`github.com/livetemplate/lvt/testing` starts your app and a headless Chrome, and gives you assertions on the rendered page, the browser console and the WebSocket messages. This page shows a browser test first, then `StartServer` for tests that only need the server.
 
-## Installation
+## Write a browser test
 
 ```bash
-go get github.com/livetemplate/livetemplate/cmd/lvt/testing
+go get github.com/livetemplate/lvt/testing
 ```
-
-## Quick Start
 
 ```go
 package main
 
 import (
     "testing"
-    lvttest "github.com/livetemplate/livetemplate/cmd/lvt/testing"
+
+    lvttest "github.com/livetemplate/lvt/testing"
 )
 
-func TestMyApp(t *testing.T) {
-    // Setup test environment (Chrome + Server)
-    test := lvttest.Setup(t, &lvttest.SetupOptions{
-        AppPath: "./main.go",
-    })
+func TestHome(t *testing.T) {
+    if testing.Short() {
+        t.Skip("browser test")
+    }
+
+    test := lvttest.Setup(t, &lvttest.SetupOptions{AppPath: "./main.go"})
     defer test.Cleanup()
 
-    // Navigate to page
-    test.Navigate("/")
+    if err := test.Navigate("/"); err != nil {
+        t.Fatal(err)
+    }
 
-    // Create assertion helper
     assert := lvttest.NewAssert(test)
-
-    // Run assertions
-    assert.PageContains("Welcome")
-    assert.WebSocketConnected()
-    assert.NoConsoleErrors()
+    if err := assert.PageContains("Welcome"); err != nil {
+        t.Error(err)
+    }
+    if err := assert.NoConsoleErrors(); err != nil {
+        test.Console.PrintErrors()
+        test.WebSocket.PrintLast(10)
+        t.Error(err)
+    }
 }
 ```
 
-## Features
+`Setup` builds the app, runs it on a free port and starts Chrome. `Navigate` loads the path and waits for the WebSocket to connect. `Cleanup` stops Chrome, and the server stops when the test ends.
 
-### Automatic Setup
-- **Chrome Management**: Automatically starts/stops Docker Chrome or local Chrome
-- **Server Management**: Starts your Go server on free port
-- **WebSocket Ready**: Waits for LiveTemplate WebSocket connection
-- **Cleanup**: Automatic teardown of all resources
+Every assertion returns an `error` and never fails the test itself. The catch is to check each one. An assertion you don't check passes silently.
 
-### Starting only the server
+`Setup` runs Chrome in Docker (`chromedp/headless-shell`) unless you ask for a local one:
 
-`StartServer` builds your server, runs it on a free port, waits until it
-answers, and stops it when the test ends. Use it when you drive the browser or
-HTTP client yourself.
+```go
+test := lvttest.Setup(t, &lvttest.SetupOptions{
+    AppPath:    "./main.go",
+    ChromeMode: lvttest.ChromeLocal,
+    ChromePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+})
+```
+
+| `SetupOptions` field | Default | What it sets |
+|---|---|---|
+| `AppPath` | | What `go build` compiles, such as `./main.go`. |
+| `BinaryPath` | | A server binary you built already. Skips the build. |
+| `Port` | a free port | The server's port. |
+| `Timeout` | 60s | The time limit for the whole test. |
+| `ChromeMode` | `ChromeDocker` | `ChromeDocker` or `ChromeLocal`. |
+| `ChromePath` | found by `chromedp` | The Chrome binary for `ChromeLocal`. |
+
+## Assertions
+
+```go
+assert := lvttest.NewAssert(test)
+
+// Page text
+assert.PageContains("text")
+assert.PageNotContains("text")
+
+// Elements
+assert.ElementExists("selector")
+assert.ElementNotExists("selector")
+assert.ElementVisible("selector")
+assert.ElementHidden("selector")
+assert.ElementCount("selector", 5)
+assert.TableRowCount(10) // counts "tbody tr"
+
+// Text, attributes, classes, form fields
+assert.TextContent("selector", "exact text")
+assert.TextContains("selector", "substring")
+assert.AttributeValue("selector", "data-id", "123")
+assert.HasClass("selector", "active")
+assert.NotHasClass("selector", "disabled")
+assert.FormFieldValue("input[name='email']", "test@example.com")
+
+// Health
+assert.WebSocketConnected()
+assert.NoTemplateErrors()
+assert.NoConsoleErrors()
+```
+
+## Console logs and WebSocket messages
+
+`Setup` records both from the moment the browser starts:
+
+```go
+test.Console.GetLogs()
+test.Console.GetErrors()
+test.Console.PrintErrors()
+
+test.WebSocket.GetMessages()
+test.WebSocket.GetSent()
+test.WebSocket.GetReceived()
+test.WebSocket.FindMessage("pattern")
+test.WebSocket.WaitForMessage("pattern", 2*time.Second)
+test.WebSocket.Print()
+```
+
+For anything else, `test.Context` is a `chromedp` context. Run your own actions on it with `chromedp.Run`.
+
+## Fill and submit a form
+
+```go
+crud := lvttest.NewCRUDTester(test, "/products")
+
+err := crud.Create(
+    lvttest.TextField("name", "Widget"),
+    lvttest.TextAreaField("description", "A small widget"),
+    lvttest.FloatField("price", 29.99),
+    lvttest.IntField("quantity", 100),
+    lvttest.BoolField("enabled", true),
+    lvttest.SelectField("category", "Electronics"),
+)
+
+err = crud.VerifyExists("Widget")
+err = crud.VerifyNotExists("Gadget")
+rows, err := crud.GetTableRows()
+```
+
+`Create` fills each input by its `name`, then clicks the page's first `button[type="submit"]`. `VerifyExists` looks for the text anywhere on the page.
+
+## Test a modal
+
+```go
+modal := lvttest.NewModalTester(test).
+    WithModalSelector("#edit-modal").
+    WithOpenSelector("button[name='edit']").
+    WithCloseSelector("#edit-modal button[aria-label='Close']")
+
+err := modal.Open()
+err = modal.WaitForOpen(2 * time.Second)
+err = modal.VerifyVisible()
+err = modal.FillForm(lvttest.TextField("name", "New name"))
+err = modal.ClickButton("Save")
+err = modal.WaitForClose(2 * time.Second)
+```
+
+## Wait for the page
+
+Use a wait in place of a sleep. Each one is a `chromedp` action:
+
+```go
+err := chromedp.Run(test.Context,
+    lvttest.WaitForText("#status", "Saved", 2*time.Second),
+    lvttest.WaitForCount("tbody tr", 3, 2*time.Second),
+    lvttest.WaitFor("document.querySelector('#modal').hidden", 2*time.Second),
+    lvttest.WaitForWebSocketReady(5*time.Second),
+)
+```
+
+`WaitFor` takes any JavaScript expression and waits until it is true.
+
+## Start only the server
+
+`StartServer` builds your server, runs it on a free port, waits until it answers, and stops it when the test ends. Use it when you drive the browser or an HTTP client yourself.
 
 ```go
 srv := lvttest.StartServer(t, lvttest.ServerOptions{
@@ -66,373 +185,43 @@ srv := lvttest.StartServer(t, lvttest.ServerOptions{
 resp, err := http.Get(srv.URL + "/app/")
 ```
 
-`srv.Logs` holds the server's stdout and stderr, and they are printed when
-the test fails. Call `srv.Stop()` to stop the server before the test ends.
+| `ServerOptions` field | Default | What it sets |
+|---|---|---|
+| `Package` | | What `go build` compiles, such as `./cmd` or `main.go`, relative to the test's directory. |
+| `BinaryPath` | | A binary you built already. Skips the build, and `StartServer` ignores `Package`. |
+| `Port` | a free port | The port, passed to the server as `PORT`. |
+| `Env` | | Extra environment variables. |
+| `ReadyPath` | `/` | The path to poll. |
+| `ReadyStatus` | any | The status that counts as ready. |
+| `ReadyTimeout` | 10s | How long to wait for it. |
 
-Because `go run` starts the compiled server as a child process, killing
-`go run` leaves the server running. `StartServer` runs the built binary
-itself, named `lvt-test-server`, so `pgrep -f lvt-test-server` after a test
-run should find nothing.
+| `Server` field | What it holds |
+|---|---|
+| `Port`, `URL` | Where the server listens. `URL` is `http://localhost:<Port>`. |
+| `Cmd` | The server process. |
+| `Logs` | The server's stdout and stderr. A failed test prints them. |
+| `Stop()` | Stops the server before the test ends. |
 
-### Loggers
-```go
-// Browser console logs
-test.Console.GetLogs()
-test.Console.GetErrors()
-test.Console.PrintErrors()
+Because `go run` starts the compiled server as a child process, killing `go run` leaves the server running. `StartServer` runs the built binary itself, named `lvt-test-server`, so `pgrep -f lvt-test-server` after a test run should find nothing.
 
-// Server logs
-test.Server.FindLog("pattern")
-test.Server.PrintLast(10)
+## Tests the generators write
 
-// WebSocket messages
-test.WebSocket.GetMessages()
-test.WebSocket.CountByDirection("sent")
-test.WebSocket.Print()
-```
-
-### 17 Built-in Assertions
-```go
-assert := lvttest.NewAssert(test)
-
-// Content
-assert.PageContains("text")
-assert.PageNotContains("text")
-
-// Elements
-assert.ElementExists("selector")
-assert.ElementNotExists("selector")
-assert.ElementVisible("selector")
-assert.ElementHidden("selector")
-assert.ElementCount("selector", 5)
-
-// Text
-assert.TextContent("selector", "exact text")
-assert.TextContains("selector", "substring")
-
-// Attributes & Classes
-assert.AttributeValue("selector", "data-id", "123")
-assert.HasClass("selector", "active")
-assert.NotHasClass("selector", "disabled")
-
-// Tables
-assert.TableRowCount(10)
-
-// Forms
-assert.FormFieldValue("input[name='email']", "test@example.com")
-
-// Validation
-assert.WebSocketConnected()
-assert.NoTemplateErrors()
-assert.NoConsoleErrors()
-```
-
-### CRUD Testing
-```go
-crud := lvttest.NewCRUDTester(test, "/products")
-
-// Create with typed fields
-crud.Create(
-    lvttest.TextField("name", "Widget"),
-    lvttest.FloatField("price", 29.99),
-    lvttest.IntField("quantity", 100),
-    lvttest.BoolField("enabled", true),
-)
-
-// Verify existence
-crud.VerifyExists("Widget")
-
-// Delete
-crud.Delete("record-id")
-```
-
-### Modal Testing
-```go
-modal := lvttest.NewModalTester(test).
-    WithModalSelector("[data-test-id='create-modal']")
-
-// Open by action
-modal.OpenByAction("open_create")
-
-// Verify visibility
-modal.VerifyVisible()
-
-// Fill form
-modal.FillForm(
-    lvttest.TextField("name", "New Item"),
-)
-
-// Click button
-modal.ClickButton("Create")
-
-// Wait for close
-modal.WaitForClose(2 * time.Second)
-```
-
-## Chrome Modes
-
-### Docker (Default)
-```go
-test := lvttest.Setup(t, &lvttest.SetupOptions{
-    AppPath:    "./main.go",
-    ChromeMode: lvttest.ChromeDocker, // default
-})
-```
-
-### Local Chrome
-```go
-test := lvttest.Setup(t, &lvttest.SetupOptions{
-    AppPath:    "./main.go",
-    ChromeMode: lvttest.ChromeLocal,
-    ChromePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-})
-```
-
-### Testing an unreleased client build
-
-The browser tests load the published `@livetemplate/client` bundle. To run them
-against a local build instead, point `LVT_LOCAL_CLIENT_JS` at it:
+`lvt gen resource` and `lvt gen view` write a `_test.go` next to each handler. It starts the app, connects a WebSocket and sends the page's actions, with no browser. `lvt gen auth` writes a browser test that needs Docker.
 
 ```bash
-LVT_LOCAL_CLIENT_JS=../client/dist/livetemplate-client.browser.js \
-  go test -tags browser ./e2e/...
+go test ./...                               # everything
+go test -short ./...                        # skip the tests that start a server
+go test ./app/auth -run TestAuthE2E -v      # the auth browser test
 ```
-
-A relative path resolves against the test package's directory (`e2e/` above),
-which is where `go test` runs it. `GetClientLibraryJS` (and so
-`ServeClientLibrary`) then serves that file and
-logs `[lvt/testing] Using local client library <path> (<n> bytes)`; an
-unreadable path panics with an error naming it.
-
-## Field Types
-
-```go
-// All field types for form filling
-lvttest.TextField("name", "value")
-lvttest.TextAreaField("description", "long text")
-lvttest.IntField("quantity", 42)
-lvttest.FloatField("price", 19.99)
-lvttest.BoolField("enabled", true)
-lvttest.SelectField("category", "Electronics")
-```
-
-## Examples
-
-See `examples/testing/` for complete examples:
-- `01_basic/` - Simple smoke test
-- `02_crud/` - Full CRUD operations
-- `03_debugging/` - Console & debugging
-- `04_assertions/` - All assertion types
-- `05_modal/` - Modal interactions
-
-## Code Reduction
-
-**Before (Manual Setup):**
-```go
-// ~100 lines of boilerplate
-func TestManual(t *testing.T) {
-    serverPort, _ := e2etest.GetFreePort()
-    chromePort, _ := e2etest.GetFreePort()
-
-    // Leaks: go run starts the server as a child process, and Kill
-    // stops only go run.
-    serverCmd := exec.Command("go", "run", "main.go")
-    serverCmd.Env = append([]string{"PORT=" + fmt.Sprintf("%d", serverPort)}, ...)
-    serverCmd.Start()
-    defer serverCmd.Process.Kill()
-
-    time.Sleep(2 * time.Second)
-
-    chromeCmd := e2etest.StartDockerChrome(t, chromePort)
-    defer e2etest.StopDockerChrome(t, chromeCmd, chromePort)
-
-    allocCtx, allocCancel := chromedp.NewRemoteAllocator(...)
-    defer allocCancel()
-
-    ctx, cancel := chromedp.NewContext(allocCtx, ...)
-    defer cancel()
-
-    ctx, cancel = context.WithTimeout(ctx, 60*time.Second)
-    defer cancel()
-
-    var html string
-    chromedp.Run(ctx,
-        chromedp.Navigate(fmt.Sprintf("http://localhost:%d", serverPort)),
-        chromedp.WaitVisible("h1", chromedp.ByQuery),
-        chromedp.OuterHTML("body", &html, chromedp.ByQuery),
-    )
-
-    if !strings.Contains(html, "Welcome") {
-        t.Error("Page title not found")
-    }
-}
-```
-
-**After (With Framework):**
-```go
-// ~10 lines - 90% reduction!
-func TestFramework(t *testing.T) {
-    test := lvttest.Setup(t, &lvttest.SetupOptions{
-        AppPath: "./main.go",
-    })
-    defer test.Cleanup()
-
-    test.Navigate("/")
-
-    assert := lvttest.NewAssert(test)
-    assert.PageContains("Welcome")
-}
-```
-
-## Generated Tests
-
-When using `lvt gen`, tests are automatically generated with the framework:
-
-```bash
-lvt gen products name price:float quantity:int
-```
-
-Generates:
-```go
-func TestProductsE2E(t *testing.T) {
-    test := lvttest.Setup(t, &lvttest.SetupOptions{
-        AppPath: "../../cmd/myapp/main.go",
-    })
-    defer test.Cleanup()
-
-    test.Navigate("/products")
-
-    assert := lvttest.NewAssert(test)
-    crud := lvttest.NewCRUDTester(test, "/products")
-
-    // Automatic CRUD testing
-    crud.Create(
-        lvttest.TextField("name", "Test Product"),
-        lvttest.FloatField("price", 29.99),
-        lvttest.IntField("quantity", 100),
-    )
-
-    crud.VerifyExists("Test Product")
-}
-```
-
-## Requirements
-
-- **Docker** (for ChromeDocker mode) OR **Local Chrome** (for ChromeLocal mode)
-- **Go 1.21+**
-
-## Best Practices
-
-1. **Skip in short mode**:
-   ```go
-   if testing.Short() {
-       t.Skip("Skipping E2E test in short mode")
-   }
-   ```
-
-2. **Use subtests**: Group related tests with `t.Run()`
-
-3. **Print debug info on failure**:
-   ```go
-   if err := assert.NoConsoleErrors(); err != nil {
-       test.Console.PrintErrors()
-       test.WebSocket.PrintLast(10)
-       t.Error(err)
-   }
-   ```
-
-4. **Clean up test data**: Use `defer` for cleanup operations
-
-5. **Use descriptive test names**: Make failures easy to understand
 
 ## Troubleshooting
 
-### Chrome Container Issues
-```bash
-# Restart Docker
-docker restart <chrome-container>
+- **Docker isn't running.** `Setup` fails with "Failed to start Docker Chrome". Start Docker, or use `ChromeLocal`.
+- **`Navigate` times out.** It waits five seconds for the WebSocket. Print `test.Console.PrintErrors()` to see what the page logged.
+- **A test passes or fails at random.** Replace the sleeps with the waits above, then print `test.WebSocket.Print()` to see which update arrived late.
 
-# Check logs
-docker logs <chrome-container>
-```
+## Next steps
 
-### WebSocket Connection Timeout
-- Increase timeout in SetupOptions
-- Check server logs with `test.Server.Print()`
-- Verify WebSocket initialization in browser console
-
-### Test Flakiness
-- Use `WaitFor*` methods instead of `Sleep`
-- Check console errors: `test.Console.PrintErrors()`
-- Monitor WebSocket messages: `test.WebSocket.Print()`
-
-## API Reference
-
-### Core Types
-
-**E2ETest**
-- `Context` - chromedp context
-- `ServerPort` - allocated server port
-- `ChromePort` - allocated Chrome debug port
-- `Console` - ConsoleLogger
-- `Server` - ServerLogger
-- `WebSocket` - WSMessageLogger
-
-**SetupOptions**
-- `AppPath` (required) - Path to main.go
-- `Port` - Server port (auto if 0)
-- `Timeout` - Test timeout (default 60s)
-- `ChromeMode` - Docker/Local/Shared
-- `ChromePath` - Path to Chrome binary
-
-**ServerOptions** (for `StartServer`)
-- `Package` - What `go build` compiles, such as `./cmd` or `main.go`
-- `BinaryPath` - A pre-built binary; skips the build
-- `Port` - Server port (auto if 0)
-- `Env` - Extra environment variables
-- `ReadyPath`, `ReadyStatus`, `ReadyTimeout` - The readiness check (default `/`, any status, 10s)
-
-**Server**
-- `Port`, `URL` - Where the server listens
-- `Cmd` - The server process
-- `Logs` - Its stdout and stderr
-- `Stop()` - Stops it; also runs when the test ends
-
-**Assert**
-- 17 assertion methods
-- All return `error` (nil on success)
-- All use `T.Helper()` for proper error reporting
-
-**CRUDTester**
-- `Create(fields ...Field)` - Create record
-- `Edit(id, fields ...Field)` - Update record
-- `Delete(id)` - Delete record
-- `VerifyExists(text)` - Check presence
-- `VerifyNotExists(text)` - Check absence
-
-**ModalTester**
-- `OpenByAction(action)` - Open modal
-- `CloseByAction(action)` - Close modal
-- `VerifyVisible()` - Check visibility
-- `VerifyHidden()` - Check hidden
-- `FillForm(fields ...Field)` - Fill modal form
-- `WaitForOpen(timeout)` - Wait for modal
-- `WaitForClose(timeout)` - Wait for close
-
-**Wait Utilities**
-- `WaitFor(condition, timeout)` - Wait for JavaScript condition to be true
-- `WaitForText(selector, text, timeout)` - Wait for element text to contain substring
-- `WaitForCount(selector, count, timeout)` - Wait for specific element count
-- `WaitForWebSocketReady(timeout)` - Wait for WebSocket connection and initial sync
-
-## License
-
-Same as LiveTemplate project.
-
-## Contributing
-
-Contributions welcome! Please ensure:
-- All tests pass
-- Code is formatted with `go fmt`
-- Examples work correctly
-- Documentation is updated
+- [lvt CLI](/cli/) — the generators that write these tests.
+- [Forms and actions](/guides/standard-html-reactivity) — what a form submit sends, which the WebSocket log shows.
+- [Observability](/guides/observability) — logs and metrics from the running server.

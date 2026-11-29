@@ -1,8 +1,6 @@
 ---
 title: "Seat Picker"
 description: "A seat-booking hall shared by everyone viewing it: each person sees the others' selections live over a shared pubsub topic, with no JavaScript of your own."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/seat-picker.md"
 ---
 
 # Seat Picker

@@ -1,32 +1,16 @@
 ---
 title: "Changelog"
-description: "Release history for the LiveTemplate ecosystem — the Go library, the browser client, and the lvt CLI."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/changelog.md
+description: "Release history for the LiveTemplate library, the browser client and the lvt CLI."
 ---
 
 # Changelog
 
-LiveTemplate ships as three released pieces, each with its own history. Every
-page below mirrors that repository's `CHANGELOG.md` at release time. Nobody has to remember to copy it across.
+Three packages release separately, and each has its own changelog. Each page is a copy of that repository's `CHANGELOG.md`, [refreshed on every release](/recipes/how-this-site-works#where-the-changelogs-come-from).
 
-- [**Core library**](/changelog/livetemplate) — `github.com/livetemplate/livetemplate`.
-  The Go server: the reactive tree, actions, sessions, uploads, pub/sub.
-- [**Browser client**](/changelog/client) — `@livetemplate/client`.
-  The TypeScript client: DOM morphing, transports, `lvt-*` attribute behaviour.
-- [**CLI**](/changelog/cli) — `github.com/livetemplate/lvt`.
-  Project scaffolding, kits, components, and the testing helpers.
+- [Core library](/changelog/livetemplate): `github.com/livetemplate/livetemplate`, the Go server.
+- [Browser client](/changelog/client): `@livetemplate/client`, the TypeScript client.
+- [CLI](/changelog/cli): `github.com/livetemplate/lvt`, the app generator.
 
 ## How the versions relate
 
-The server and the client are **pinned to each other**. There is no runtime
-handshake between them, so each server release names the exact client it is
-wire-compatible with — `livetemplate.ClientVersion`, which is what
-`{{lvtClientScriptURL}}` renders. Upgrading the Go module is what moves the
-client, so the two stay in lockstep. See
-[Install](/getting-started/install) for why that matters and how to
-self-host at the pinned version.
-
-Because of that pairing the client's major.minor tracks the core library's:
-client 0.20.0 accompanies livetemplate v0.20.0, and a client release will jump
-its minor version to re-sync after drifting. The CLI versions independently.
+Each library release names the one client version it works with, and [upgrading the Go module moves the client](/getting-started/install). The two numbers can differ, so read the client version from `livetemplate.ClientVersion`. The CLI has its own version numbers.

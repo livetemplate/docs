@@ -1,8 +1,6 @@
 ---
 title: "Chat"
 description: "A chat room in two files: the message list lives on the controller, a publish carries each message to the browser's other tabs, and the list stays scrolled to the newest one."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/chat.md"
 ---
 
 # Chat

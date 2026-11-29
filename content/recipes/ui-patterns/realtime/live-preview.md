@@ -1,8 +1,6 @@
 ---
 title: "Live Preview"
 description: "Render a real-time preview as the user types, using the auto-bound Change() method."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/realtime/live-preview.tmpl"
 ---
 
 # Live Preview

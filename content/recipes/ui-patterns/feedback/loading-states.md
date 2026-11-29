@@ -1,8 +1,6 @@
 ---
 title: "Loading States"
 description: "Show that a slow action is in flight — automatic aria-busy, custom button text, or a reactive attribute toggle."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/feedback/loading-states.tmpl"
 ---
 
 # Loading States

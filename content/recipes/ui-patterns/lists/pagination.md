@@ -1,8 +1,6 @@
 ---
 title: "Loading more rows"
 description: "Load the next page of a list with a button, or when the reader scrolls to the end."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/ui-patterns/lists/pagination.md"
 ---
 
 # Loading more rows

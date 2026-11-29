@@ -1,8 +1,6 @@
 ---
 title: "Shared Notepad"
 description: "A notepad with BasicAuth sign-in, notes kept per user in a map keyed by ctx.UserID(), and a Save that syncs across the user's tabs with ctx.Subscribe and ctx.Publish on ctx.SelfTopic()."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/shared-notepad/index.md
 ---
 
 # Shared Notepad

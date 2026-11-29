@@ -1,8 +1,6 @@
 ---
 title: "URL-Preserved Filters"
 description: "Bookmarkable filter state via query params."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/search/url-filters.tmpl"
 ---
 
 # URL-Preserved Filters

@@ -1,8 +1,6 @@
 ---
 title: "Concepts"
 description: "How LiveTemplate works, one concept per page: forms and actions, controller and state, validation, transports, sessions, sync, server push and lvt-* attributes."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/guides/index.md
 ---
 
 # Concepts

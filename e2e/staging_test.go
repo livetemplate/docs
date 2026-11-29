@@ -263,7 +263,6 @@ func TestSidebarWalk(t *testing.T) {
 		"/reference/template-support-matrix",
 		"/reference/limitations",
 		"/cli/",
-		"/cli/auth-customization",
 		"/cli/components",
 		"/cli/testing",
 		"/client/",
@@ -281,15 +280,10 @@ func TestSidebarWalk(t *testing.T) {
 		"/recipes/shared-notepad/",
 		"/recipes/login/",
 		"/guides/sessions",
-		"/cli/ai-assistants",
 		"/recipes/pubsub",
 		"/recipes/server-push",
-		"/recipes/live-releases",
 		"/recipes/how-this-site-works",
-		"/contributing/livetemplate",
-		"/contributing/client",
-		"/contributing/cli",
-		"/contributing/examples",
+		"/contributing/",
 		"/changelog",
 	}
 
@@ -397,19 +391,19 @@ func TestDiagramPagesRender(t *testing.T) {
 	}
 }
 
-// TestRecipe6_LiveReleasesHydratesFromGitHub verifies the live-releases
-// recipe binds to the GitHub Releases API and renders rows. GitHub may
+// TestLiveReleasesHydrateFromGitHub verifies the releases block on the site
+// page binds to the GitHub Releases API and renders rows. GitHub may
 // rate-limit (60/h unauth) — if THIS test starts flaking specifically
 // (and other recipes hold), the cause is likely shared-IP rate limit
 // from CI runners or fly's edge IPs, not a regression.
-func TestRecipe6_LiveReleasesHydratesFromGitHub(t *testing.T) {
+func TestLiveReleasesHydrateFromGitHub(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
 
 	var rowCount int
 	var summary string
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/recipes/live-releases"),
+		chromedp.Navigate(baseURL()+"/recipes/how-this-site-works"),
 		chromedp.WaitVisible(`[data-test="release-row"], [data-test="releases-summary"]`, chromedp.ByQuery),
 		chromedp.Text(`[data-test="releases-summary"]`, &summary, chromedp.ByQuery, chromedp.AtLeast(0)),
 		chromedp.Evaluate(
@@ -420,7 +414,7 @@ func TestRecipe6_LiveReleasesHydratesFromGitHub(t *testing.T) {
 		t.Fatalf("hydrate: %v", err)
 	}
 	if rowCount == 0 {
-		t.Errorf("live-releases recipe rendered 0 rows; GitHub API rate-limited or upstream changed?\n  summary: %q", summary)
+		t.Errorf("the releases block rendered 0 rows; GitHub API rate-limited or upstream changed?\n  summary: %q", summary)
 	}
 }
 

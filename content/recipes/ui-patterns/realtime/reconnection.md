@@ -1,8 +1,6 @@
 ---
 title: "Reconnection Recovery"
 description: "Keep state across WebSocket drops and page reloads with the lvt:\"persist\" tag."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/realtime/reconnection.tmpl"
 ---
 
 # Reconnection Recovery

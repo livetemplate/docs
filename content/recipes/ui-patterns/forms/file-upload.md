@@ -1,8 +1,6 @@
 ---
 title: "File Upload"
 description: "Standard multipart upload and chunked upload with live progress."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/forms/file-upload.tmpl"
 ---
 
 # File Upload

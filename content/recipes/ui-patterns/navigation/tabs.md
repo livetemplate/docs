@@ -1,8 +1,6 @@
 ---
 title: "Tabs"
 description: "Server-driven tabs as query-param links, routed over the WebSocket with no HTTP round-trip."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/navigation/tabs.tmpl"
 ---
 
 # Tabs

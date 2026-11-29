@@ -1,8 +1,6 @@
 ---
 title: "Animations"
 description: "Play a one-shot entry animation on freshly added elements with lvt-fx:animate — fade, slide, or scale, no JavaScript."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/feedback/animations.tmpl"
 ---
 
 # Animations

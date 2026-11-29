@@ -1,8 +1,6 @@
 ---
 title: "Keyboard Shortcuts"
 description: "Bind global keys to server actions with lvt-on:window:keydown and an lvt-key filter."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/navigation/keyboard-shortcuts.tmpl"
 ---
 
 # Keyboard Shortcuts
