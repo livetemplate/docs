@@ -1,6 +1,6 @@
 {{define "content"}}
 <article>
-    <h3>Tabs (HATEOAS)</h3>
+    <h3>Tabs</h3>
     <p><small>Server-driven tabs. Each tab is a query-param link (<code>?tab=…</code>); the framework intercepts the click and routes it through the WebSocket via the in-band <code>__navigate__</code> action (server v0.8.19+, client v0.8.26+). No HTTP round-trip; <code>Mount()</code> re-runs with the new param.</small></p>
 
     <nav aria-label="Sections">

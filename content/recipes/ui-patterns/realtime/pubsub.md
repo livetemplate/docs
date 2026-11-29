@@ -1,41 +1,35 @@
 ---
 title: "Pubsub"
-description: "Share a multi-author message log across every connection in a session via Publish to SelfTopic()."
+description: "Share a multi-author message log across browsers by publishing to a named topic."
 source_repo: "https://github.com/livetemplate/docs"
 source_path: "examples/patterns/templates/realtime/pubsub.tmpl"
 ---
 
 # Pubsub
 
-A message sent in one tab appears in every other tab that joined. The shared log
-lives on the controller behind a mutex; `Mount` subscribes each connection with
-`ctx.Subscribe(ctx.SelfTopic())` and snapshots the log into local state. `Send`
-appends under the lock, releases, then `ctx.Publish(ctx.SelfTopic(), "NewMessage", nil)`
-fans the action out so every subscribed peer re-reads the log. `Username` is
-per-connection — deliberately not persisted — so two tabs can join as different users.
+Send a message in one browser, and it appears in every other browser on the page.
 
 ```embed-lvt path="/apps/ui-patterns/realtime/pubsub" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-A join form swaps for the message list plus a send form once the user has a name.
-
 ```html include="/examples/patterns/templates/realtime/pubsub.tmpl" region="pubsub"
 ```
 
-## Handler & state
+The join form gives way to the message list once the user picks a name.
 
-`Mount` subscribes and seeds the log; `Send` mutates-then-publishes after releasing
-the lock, and peers run `NewMessage` to converge.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-controller"
 ```
 
-`Send` appends under the lock, releases it, then publishes so every peer converges:
+`Mount` subscribes to the shared `patterns/pubsub` topic and copies the log into state. Other browsers get the update too; `SelfTopic()` would reach only one browser's tabs.
 
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-send"
 ```
+
+`Send` appends under the lock, releases it, then publishes ([the mutex rules](/recipes/pubsub#sending-a-message)).
 
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-newmessage"
 ```
@@ -43,13 +37,13 @@ the lock, and peers run `NewMessage` to converge.
 ```go include="/examples/patterns/state_realtime.go" region="pubsub-state"
 ```
 
+`NewMessage` re-reads the log on every other connection. `Username` doesn't persist, so each tab keeps its own name.
+
 ## When to use
 
-- A shared, append-only feed — chat, an activity log, live comments — that every
-  connection in the session should see grow.
-- Each connection keeps its own identity while reading one shared source of truth.
+- Chat, an activity log or live comments.
+- A shared log read by visitors who each keep their own name.
 
-For the full deep-dive on the mutex rules and pub/sub scope, see
-[Pubsub](/recipes/pubsub). Use
-[Presence Tracking](/recipes/ui-patterns/realtime/presence) when you only need to
-know who is currently connected.
+## Next steps
+
+- [Presence Tracking](/recipes/ui-patterns/realtime/presence) — when you only need to know who is connected.

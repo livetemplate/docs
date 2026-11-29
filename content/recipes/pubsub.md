@@ -102,12 +102,12 @@ The `session=` attribute only groups the embeds on the page. They sync because t
 ```embed-lvt path="/apps/ui-patterns/realtime/pubsub" upstream="http://localhost:9091" height="380px"
 ```
 
-Open the page in a second tab, join with a different name, and send a message from either side. Both tabs show it, and each keeps its own name.
+Open the page in a second browser, join with a different name, and send a message from either side. Both show it, and each keeps its own name.
 
 <details class="more">
-<summary>Sharing the log with every visitor</summary>
+<summary>Why the log reaches other browsers</summary>
 
-To share one log across browsers and machines, publish to a named topic such as `"announcements"` admitted in `WithTopicACL`, or change the authenticator: [Counter (Deep Dive)](/recipes/counter/#how-session-groups-work) explains how. The `Publish` call stays the same.
+The demo publishes to the named topic `patterns/pubsub`, which `WithTopicACL` admits. `ctx.SelfTopic()` would reach only one browser's tabs, because each browser gets its own anonymous session.
 
 </details>
 
@@ -170,4 +170,4 @@ On several replicas, pass Redis to [`WithPubSubBroadcaster`](/reference/pubsub).
 
 - [Pubsub pattern](/recipes/ui-patterns/realtime/pubsub) — the message log above, on its own page.
 - [Server push](/recipes/server-push) — updates from work the server starts on its own.
-- [Reconnection pattern](/apps/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
+- [Reconnection pattern](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.

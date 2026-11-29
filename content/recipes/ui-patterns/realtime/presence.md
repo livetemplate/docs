@@ -7,26 +7,19 @@ source_path: "examples/patterns/templates/realtime/presence.tmpl"
 
 # Presence Tracking
 
-Track how many users are currently online. Explicit `Join` and `Leave` actions
-mutate a mutex-guarded user map on the controller, then each calls
-`ctx.Publish(ctx.SelfTopic(), "PresenceChanged", nil)` so every subscribed peer
-recomputes its `OnlineCount` from the shared map. `Username` and `Joined` stay
-per-connection — peers update only the count, never another connection's identity.
+Show how many users are online, with explicit Join and Leave buttons.
 
 ```embed-lvt path="/apps/ui-patterns/realtime/presence" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-A live count plus a join form that swaps for a Leave button once you're in.
-
 ```html include="/examples/patterns/templates/realtime/presence.tmpl"
 ```
 
-## Handler & state
+A live count, and a join form that becomes a Leave button once you're in.
 
-`Mount` subscribes and seeds the count; `Join`/`Leave` mutate the shared map and
-publish; `PresenceChanged` refreshes only the count on peers.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_realtime.go" region="presence"
 ```
@@ -34,12 +27,20 @@ publish; `PresenceChanged` refreshes only the count on peers.
 ```go include="/examples/patterns/state_realtime.go" region="presence-state"
 ```
 
+`Join` and `Leave` change a shared user map under a mutex, then publish `PresenceChanged` to the shared `patterns/presence` topic. Every other connection recounts from the map. `Username` and `Joined` stay per connection, so a publish never overwrites another tab's identity.
+
+<details class="more">
+<summary>Why a named topic</summary>
+
+`ctx.SelfTopic()` would reach only one browser's tabs, because the site gives each browser its own anonymous session. A named topic reaches every visitor. The library denies it until `WithTopicACL` admits it, which `allowTopic` in `examples/patterns/handler.go` does. [Pubsub](/recipes/pubsub) covers both.
+
+</details>
+
 ## When to use
 
-- An online indicator, a "who's here" list, or a typing/active status for a shared
-  space.
-- You want explicit join/leave semantics rather than inferring presence from raw
-  connection lifecycle.
+- An online count or a who's-here list.
+- Join and Leave the user chooses, not inferred from connections.
 
-Reach for [Pubsub](/recipes/ui-patterns/realtime/pubsub) when peers
-need to exchange messages, not just presence.
+## Next steps
+
+- [Pubsub](/recipes/ui-patterns/realtime/pubsub) — exchange messages, not just presence.

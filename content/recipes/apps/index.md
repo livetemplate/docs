@@ -9,7 +9,7 @@ source_path: "content/recipes/apps/index.md"
 
 Whole apps you can run, each with its source in [`examples/`](https://github.com/livetemplate/docs/tree/main/examples) beside its page. Pick the one closest to what you're building.
 
-Most use plain HTML forms, and add `lvt-*` attributes only where HTML can't express the interaction. That rule is [progressive complexity](https://github.com/livetemplate/livetemplate/blob/main/docs/guides/progressive-complexity.md).
+Most use plain HTML forms, and add `lvt-*` attributes only where HTML can't express the interaction. That rule is [progressive complexity](/guides/progressive-complexity).
 
 ## Start here
 

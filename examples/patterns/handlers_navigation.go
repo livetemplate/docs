@@ -88,7 +88,7 @@ func confirmDialogHandler() http.Handler {
 
 // <<< region:confirm-dialog
 
-// --- Pattern #19: Tabs (HATEOAS) ---
+// --- Pattern #19: Tabs ---
 
 // >>> region:tabs
 // Mount-only: tab links use the in-band __navigate__ action, which re-runs
@@ -122,7 +122,7 @@ func (c *TabsController) Mount(state TabsState, ctx *livetemplate.Context) (Tabs
 func tabsHandler() http.Handler {
 	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/navigation/tabs.tmpl")
 	return tmpl.Handle(&TabsController{}, livetemplate.AsState(&TabsState{
-		Title:    "Tabs (HATEOAS)",
+		Title:    "Tabs",
 		Category: "Dialogs, Tabs & Navigation",
 	}))
 }

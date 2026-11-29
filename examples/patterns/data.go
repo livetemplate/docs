@@ -328,7 +328,7 @@ func allPatterns() []PatternCategory {
 			Patterns: []PatternLink{
 				{Name: "Modal Dialog", Path: "/patterns/navigation/modal-dialog", Description: "Native dialog with command/commandfor", Implemented: true},
 				{Name: "Confirm Dialog", Path: "/patterns/navigation/confirm-dialog", Description: "CSP-compliant confirmation flow", Implemented: true},
-				{Name: "Tabs (HATEOAS)", Path: "/patterns/navigation/tabs", Description: "Server-driven tabs via SPA navigation", Implemented: true},
+				{Name: "Tabs", Path: "/patterns/navigation/tabs", Description: "Server-driven tabs via SPA navigation", Implemented: true},
 				{Name: "SPA Navigation", Path: "/patterns/navigation/spa-navigation", Description: "Auto link interception with pushState", Implemented: true},
 				{Name: "Keyboard Shortcuts", Path: "/patterns/navigation/keyboard-shortcuts", Description: "Global keyboard event binding", Implemented: true},
 			},
@@ -345,8 +345,8 @@ func allPatterns() []PatternCategory {
 		{
 			Name: "Real-Time & Multi-User",
 			Patterns: []PatternLink{
-				{Name: "Multi-User Refresh", Path: "/patterns/realtime/multi-user-sync", Description: "Explicit peer refresh via Publish to SelfTopic()", Implemented: true},
-				{Name: "Pubsub", Path: "/patterns/realtime/pubsub", Description: "Cross-connection updates via Publish to SelfTopic()", Implemented: true},
+				{Name: "Multi-User Sync", Path: "/patterns/realtime/multi-user-sync", Description: "Refresh every browser via Publish to a named topic", Implemented: true},
+				{Name: "Pubsub", Path: "/patterns/realtime/pubsub", Description: "Cross-browser updates via Publish to a named topic", Implemented: true},
 				{Name: "Presence Tracking", Path: "/patterns/realtime/presence", Description: "Explicit join/leave with shared state", Implemented: true},
 				{Name: "Reconnection Recovery", Path: "/patterns/realtime/reconnection", Description: "State persistence across disconnects", Implemented: true},
 				{Name: "Live Preview", Path: "/patterns/realtime/live-preview", Description: "Real-time input preview via Change()", Implemented: true},

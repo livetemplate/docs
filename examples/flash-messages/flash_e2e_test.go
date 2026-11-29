@@ -76,7 +76,7 @@ func TestFlashMessagesE2E(t *testing.T) {
 					document.querySelectorAll('[' + h + ']').forEach(el => v.push('inline ' + h + ' on <' + el.tagName.toLowerCase() + '>'));
 				});
 				document.querySelectorAll('[style]').forEach(el => {
-					if (el.tagName !== 'INS' && el.tagName !== 'DEL' && !el.closest('[data-modal]') && !el.closest('[data-lvt-toast-stack]'))
+					if (el.tagName !== 'INS' && el.tagName !== 'DEL' && !el.closest('[data-modal]') && !el.closest('[data-lvt-toast-stack]') && !el.classList.contains('lvt-loading-bar'))
 						v.push('inline style on <' + el.tagName.toLowerCase() + '>');
 				});
 				if (!document.querySelector('meta[name="color-scheme"]')) v.push('missing color-scheme meta');

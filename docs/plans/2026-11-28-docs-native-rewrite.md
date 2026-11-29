@@ -9,8 +9,8 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 ## State
 
 Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, merged).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2, 3 and 4 done on
-`docs-phase-2`, awaiting review. Next: Phase 5.
+Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2-5 done on
+`docs-phase-2`, awaiting review. Next: the M1 PR, then M2.
 
 ## Decisions
 
@@ -151,6 +151,10 @@ Assumptions, open questions and risks, in one place.
 | `lines="N-M"` includes into large example files (chat `main.go` ×6, seat-picker ×3, upload-modes, avatar-upload) drift silently when the source changes; two Phase 3 ranges already had. Move them to `>>> region:` markers, as progressive-enhancement now does. | risk | medium | open, after M1 |
 | `examples/chat/README.md` still ships the invented auto-scroll script and the old rooms design; `examples/flash-messages/README.md` lists colours the template doesn't use. | question | low | open, after M1 |
 | The avatar-upload template's `<progress>` never animates on its submit path, and the page explains why. Drop it or wire it up. | question | low | open, after M1 |
+| Client `dom/directives.ts:434` documents a 300ms animate default; the code uses 500ms. | question | low | open, client repo |
+| The client's loading bar (`dom/loading-indicator.ts:33`) sets an inline `style`, so every example's "no inline style" check fails when the bar is up, as `TestLogin_E2E` did under full-suite load. The 13 example checks now skip `.lvt-loading-bar`; the fix is to move its CSS into the stylesheet the client already injects, and lvt's `ValidateUIStandards` has the same check. | risk | medium | open, client and lvt repos |
+| Under full local `go test ./...` load (8 packages, each with Docker Chrome), one timing-dependent test fails per run, a different one each time: `TestDraftForm`, `TestSharedNotepad_E2E` (5s waits), `TestCalmThemeAcceptance` (measures fonts before `docs.css` applies). Each passes 3/3 alone; CI passes. Wait on the condition, not a fixed budget. | risk | medium | open, seen 2026-11-29 |
+| `FlashExpiry` is checked only at render, so the progress-bar demo needs `nudgeFlashExpiry` and a no-op action to clear an expired flash. A server-side timer would remove the workaround. | question | low | open, livetemplate repo |
 | `TestLargeTable_DeleteLatency_10k` (`examples/patterns`) fails: Chrome times out loading the 10k-row page before the latency check. Fix it on the rewrite branch as a Phase 0 task, or as its own issue and PR? | question | high | open. Fails on `main` at `85b51bf` (run 2026-11-28) and on #165's branch, so the rewrite didn't cause it |
 
 ## Acceptance criteria
@@ -174,10 +178,10 @@ Each phase:
 - [ ] Reviewer approved the phase in prereview.
 
 Milestone:
-- [ ] `grep -rniE 'pub/sub|publish/subscribe' content/{getting-started,recipes}` returns nothing.
-- [ ] `grep -rn 'Tier [ABC]' content/{getting-started,recipes}` returns nothing.
-- [ ] `grep -rlE '^## (What next\?|Where to go next|Reading list|See also|Related)$' content/{getting-started,recipes}` returns nothing.
-- [ ] The stale references are fixed: `sharedAuth` cited from `pubsub.md:95-97`,
+- [x] `grep -rniE 'pub/sub|publish/subscribe' content/{getting-started,recipes}` returns nothing. ✅ 2026-11-28
+- [x] `grep -rn 'Tier [ABC]' content/{getting-started,recipes}` returns nothing. ✅ 2026-11-28
+- [x] `grep -rlE '^## (What next\?|Where to go next|Reading list|See also|Related)$' content/{getting-started,recipes}` returns nothing. ✅ 2026-11-28
+- [x] The stale references are fixed: `sharedAuth` cited from `pubsub.md:95-97`,
   "the landing page's Step 4" at `loading-states.md:64`, the GitHub link for
   progressive complexity at `apps/index.md:28`.
 
@@ -321,7 +325,15 @@ server-owned?" becomes "Choosing an approach", the "Step 4" link. Prose passes o
 contributing/examples.md opens with what the page is for and moves the archive
 history below it.
 Acceptance: as above, plus the milestone criteria.
-Learn: —
+Learn: three demos didn't do what their names said. Inline Validation threw
+away `ValidateForm` in `Change`, so no error showed while typing; a change
+carries only the edited field, so `Change` now keeps only that field's errors.
+Multi-User Sync, Presence and Pubsub published to `SelfTopic()`, which on this
+site reaches one browser's tabs; they now publish to named topics admitted by
+`allowTopic`, and each test has an `Other_Browser_*` subtest using
+`chromedp.WithNewBrowserContext()`. The page rewrites found these by checking
+prose against code, as Phase 3 warned. The VOICE.md heading rule moved here
+from § Files.
 
 ## Known gaps
 

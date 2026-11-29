@@ -7,26 +7,19 @@ source_path: "examples/patterns/templates/forms/inline-validation.tmpl"
 
 # Inline Validation
 
-Validate on the server as the user types — no client validation library. The form's
-`Change` action re-checks the fields and the template renders each error next to its
-input via `{{.lvt.AriaInvalid}}` + `{{.lvt.ErrorTag}}`. Submit is only accepted once
-`ctx.ValidateForm()` passes.
+The server checks the form against the rules in its own HTML and shows each error next to its field.
 
 ```embed-lvt path="/apps/ui-patterns/forms/inline-validation" upstream="http://localhost:9091" height="320px"
 ```
 
 ## Template
 
-The browser enforces HTML rules (`type="email"`, `required`, `minlength`); the server
-re-checks the same rules and renders `aria-invalid` + the error message inline.
-
 ```html include="/examples/patterns/templates/forms/inline-validation.tmpl"
 ```
 
-## Handler & state
+`required`, `type="email"` and `minlength` are plain HTML, and the browser checks them first. The server reads the same attributes from the template, so each rule is written once. `{{.lvt.AriaInvalid "email"}}` marks the field and `{{.lvt.ErrorTag "email"}}` prints its message.
 
-`Change` updates the touched field and runs `ValidateForm` (errors surface via the
-template tags); `Submit` rejects until validation passes.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_forms.go" region="inline-validation"
 ```
@@ -34,8 +27,15 @@ template tags); `Submit` rejects until validation passes.
 ```go include="/examples/patterns/state_forms.go" region="inline-validation-state"
 ```
 
+`Change` stores the field being edited and returns its validation errors, so a message appears under that field as the user types. A change carries only one field, so `errorsForSentFields` drops the errors for fields the user hasn't reached yet. `Submit` validates the whole form.
+
+<details class="more">
+<summary>Where the rules come from</summary>
+
+`ValidateForm` checks the submitted data against a schema the library extracts from the template's form attributes. It merges every form in a template into one schema, so a template with several forms needs `BindAndValidate` instead.
+
+</details>
+
 ## When to use
 
-- Fields whose validity depends on server-only knowledge (uniqueness, cross-field
-  rules) — the browser can't decide those alone.
-- You want one set of rules enforced in both places without duplicating logic.
+- Forms whose HTML rules the server has to enforce too, without a second copy of them in Go.

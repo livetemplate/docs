@@ -7,28 +7,19 @@ source_path: "examples/patterns/templates/lists/sortable.tmpl"
 
 # Sortable List
 
-Drag a row onto another to reorder. Each `<li>` is `draggable` and binds native HTML5
-`dragstart`/`dragover`/`drop` events with `lvt-on:`; on drop the client sends the
-source and target `data-key`s as `dragSourceKey`/`dragTargetKey`, and the `Reorder`
-handler moves the item in a process-wide slice. The new order persists across
-reloads, and Reset Order restores the original sequence.
+Drag a row onto another to move it there. The server keeps the order, so it survives a reload.
 
 ```embed-lvt path="/apps/ui-patterns/lists/sortable" upstream="http://localhost:9091" height="360px"
 ```
 
 ## Template
 
-`draggable="true"` plus the three `lvt-on:` drag bindings make each item a drop
-target; `data-key` is what the handler reads to know what moved where.
-
 ```html include="/examples/patterns/templates/lists/sortable.tmpl"
 ```
 
-## Handler & state
+Each `<li>` is `draggable` with three `lvt-on:` bindings. The empty `dragstart` and `dragover` bindings let the client stash the row's `data-key` and accept the drop. `drop` sends `reorder` with both keys.
 
-`Reorder` reads `dragSourceKey`/`dragTargetKey`, finds both items under a mutex, and
-splices the source into the target's position; it always re-reads the shared slice so
-the order stays authoritative. `Reset` restores the initial items.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_lists.go" region="sortable"
 ```
@@ -36,12 +27,20 @@ the order stays authoritative. `Reset` restores the initial items.
 ```go include="/examples/patterns/state_lists.go" region="sortable-state"
 ```
 
+`Reorder` reads `dragSourceKey` and `dragTargetKey` and moves the source item to the target's place under a mutex. It copies the shared slice back into state every time, because the session's copy can be stale.
+
+<details class="more">
+<summary>What this demo leaves out</summary>
+
+It's mouse only, with no keyboard path and no drop-zone highlight. Other open tabs see the new order on their next reload, not live; that needs a publish, as in [pubsub](/recipes/pubsub). The client sets `dragSourceKey` only for a drag that started in the same app, so a drop from another page arrives with no source key.
+
+</details>
+
 ## When to use
 
-- Reorderable lists — task priorities, playlists, kanban-style ordering — where the
-  order is the data.
-- When you want native drag-and-drop without a drag library; the framework forwards
-  the source/target keys for you.
+- Lists where the order is the data: priorities, playlists, kanban columns.
+- Native drag and drop without a drag library.
 
-For removing rather than reordering rows, see
-[Delete Row](/recipes/ui-patterns/lists/delete-row).
+## Next steps
+
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): removing rows instead of moving them.

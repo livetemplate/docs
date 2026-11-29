@@ -1,33 +1,25 @@
 ---
-title: "Multi-User Refresh"
-description: "Keep a shared counter in sync across every tab in a session by explicitly publishing a peer refresh action."
+title: "Multi-User Sync"
+description: "Keep a shared counter in sync across browsers by publishing a refresh action to a named topic."
 source_repo: "https://github.com/livetemplate/docs"
 source_path: "examples/patterns/templates/realtime/multi-user-sync.tmpl"
 ---
 
-# Multi-User Refresh
+# Multi-User Sync
 
-A counter clicked in one tab ticks up in every other tab. `Mount` opts each
-connection into peer fan-out with `ctx.Subscribe(ctx.SelfTopic())`; `Increment`
-bumps the controller's mutex-guarded counter and then calls
-`ctx.Publish(ctx.SelfTopic(), "RefreshCounter", nil)`, so every subscribed peer
-runs `RefreshCounter` and reloads the shared value. The publish is explicit — the
-counter only converges because the action fans the refresh out.
+Click Increment in one tab, and the counter ticks up in your other tabs.
 
 ```embed-lvt path="/apps/ui-patterns/realtime/multi-user-sync" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-One button and one rendered counter — all the synchronization happens server-side.
-
 ```html include="/examples/patterns/templates/realtime/multi-user-sync.tmpl"
 ```
 
-## Handler & state
+One button and one counter. The sync happens on the server.
 
-`Mount` subscribes and seeds the initial count; `Increment` mutates and publishes;
-`RefreshCounter` is the action peers run to converge.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_realtime.go" region="multi-user-sync"
 ```
@@ -35,12 +27,20 @@ One button and one rendered counter — all the synchronization happens server-s
 ```go include="/examples/patterns/state_realtime.go" region="multi-user-sync-state"
 ```
 
+`Mount` subscribes to the shared `patterns/multi-user-sync` topic and reads the current count. `Increment` bumps it, then publishes `RefreshCounter`, which runs on every other connection, in any browser.
+
+<details class="more">
+<summary>Why a named topic</summary>
+
+`ctx.SelfTopic()` would reach only one browser's tabs, because the site gives each browser its own anonymous session. A named topic reaches every visitor. The library denies it until `WithTopicACL` admits it, which `allowTopic` in `examples/patterns/handler.go` does. [Pubsub](/recipes/pubsub) covers both.
+
+</details>
+
 ## When to use
 
-- A small piece of shared state — a counter, a toggle, a status flag — that every
-  open tab should reflect immediately.
-- You want explicit control over *when* peers refresh, rather than auto-syncing
-  every field.
+- A shared counter, toggle or status flag.
+- Refreshing other tabs at a moment the handler picks.
 
-Reach for [Pubsub](/recipes/ui-patterns/realtime/pubsub) when peers
-need to share a growing log rather than a single value.
+## Next steps
+
+- [Pubsub](/recipes/ui-patterns/realtime/pubsub) — share a growing log instead of one value.

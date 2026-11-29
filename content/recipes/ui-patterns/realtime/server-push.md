@@ -7,27 +7,19 @@ source_path: "examples/patterns/templates/realtime/server-push.tmpl"
 
 # Server Push
 
-Drive the UI from the server with no client-side polling. `StartTimer` spawns a
-background goroutine that calls `session.TriggerAction(name, data)` once per second,
-firing an action on the originating connection so the server pushes the re-rendered tree to
-the browser. `TriggerAction` returns an error when the session group has no live
-connections — checking it each tick is the documented cancellation pattern, so the
-goroutine exits cleanly if the user closes the tab.
+Update the page from a background goroutine, with no polling from the browser.
 
 ```embed-lvt path="/apps/ui-patterns/realtime/server-push" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-A Start button that flips to a live "running" view as the server pushes each tick.
-
 ```html include="/examples/patterns/templates/realtime/server-push.tmpl"
 ```
 
-## Handler & state
+A Start button that becomes a running timer while the server pushes each tick.
 
-`StartTimer` launches the ticker goroutine; `Tick` and `TimerDone` are the actions
-the goroutine fires to update state.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_realtime.go" region="server-push"
 ```
@@ -35,12 +27,20 @@ the goroutine fires to update state.
 ```go include="/examples/patterns/state_realtime.go" region="server-push-state"
 ```
 
+`StartTimer` starts a goroutine that calls `session.TriggerAction("tick", …)` once a second. `Tick` and `TimerDone` run like any action, on every tab in the session.
+
+<details class="more">
+<summary>When the goroutine stops</summary>
+
+On one instance, `TriggerAction` returns an error once the session has no open tab, and the loop returns on it. With a cross-instance broadcaster it returns nil, because a tab may be open on another instance. So the loop also stops after ten ticks. Give a long-running goroutine its own bound or a context you cancel.
+
+</details>
+
 ## When to use
 
-- Server-originated updates — progress bars, countdowns, job status, live metrics —
-  where the client has nothing to send.
-- A long-running task whose progress should stream to the browser without the user
-  clicking anything.
+- Countdowns, job status and live metrics.
+- Updates where the browser has nothing to send.
 
-Reach for [Multi-User Refresh](/recipes/ui-patterns/realtime/multi-user-sync) when
-the trigger is a peer action rather than a background goroutine.
+## Next steps
+
+- [Multi-User Sync](/recipes/ui-patterns/realtime/multi-user-sync) — when another tab's action is the trigger.

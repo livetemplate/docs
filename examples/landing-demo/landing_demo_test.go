@@ -109,7 +109,7 @@ func TestLandingDemoE2E(t *testing.T) {
 					document.querySelectorAll('[' + h + ']').forEach(el => v.push('inline ' + h + ' on <' + el.tagName.toLowerCase() + '>'));
 				});
 				document.querySelectorAll('[style]').forEach(el => {
-					if (el.tagName !== 'INS' && el.tagName !== 'DEL')
+					if (el.tagName !== 'INS' && el.tagName !== 'DEL' && !el.classList.contains('lvt-loading-bar'))
 						v.push('inline style on <' + el.tagName.toLowerCase() + '>');
 				});
 				// NOTE: no check for <style> blocks. Pico CSS and the

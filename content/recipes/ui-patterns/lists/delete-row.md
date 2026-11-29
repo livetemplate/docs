@@ -7,27 +7,19 @@ source_path: "examples/patterns/templates/lists/delete-row.tmpl"
 
 # Delete Row
 
-Each row carries a Delete button whose `value` is its ID; the handler removes that
-item from a process-wide in-memory table and re-renders. New rows slide in via
-`lvt-fx:animate="slide"`, and the stable `data-key` on every `<tr>` lets the diff
-engine drop only the deleted row instead of redrawing the table. Deletions persist
-across reloads, with a Restore button to refill the demo.
+Each row has a Delete button, and clicking it removes the row from a table every visitor shares.
 
 ```embed-lvt path="/apps/ui-patterns/lists/delete-row" upstream="http://localhost:9091" height="380px"
 ```
 
 ## Template
 
-The `data-key` keys each row for the diff engine, and `lvt-fx:animate="slide"` gives
-new rows an entry animation. When the list empties, a Restore button replaces it.
-
 ```html include="/examples/patterns/templates/lists/delete-row.tmpl"
 ```
 
-## Handler & state
+The Delete button's `value` is the row's ID, and `data-key` on each `<tr>` lets the update drop only that row. `lvt-fx:animate="slide"` animates rows as they enter, which here means after Restore.
 
-`Delete` reads the clicked button's `value`, removes that item under a mutex, and
-copies a fresh snapshot back into session state; `Restore` refills the table.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_lists.go" region="delete-row"
 ```
@@ -35,12 +27,12 @@ copies a fresh snapshot back into session state; `Restore` refills the table.
 ```go include="/examples/patterns/state_lists.go" region="delete-row-state"
 ```
 
+`Delete` removes the item under a mutex and copies a fresh snapshot into the session's state. `Mount` copies the same snapshot on every connect, so deletions survive a reload.
+
 ## When to use
 
-- Lists where you remove rows one at a time and the rest should stay put — the
-  keyed diff keeps every surviving row's DOM intact.
-- When deletions need to outlive a reload — back the list with a shared store rather
-  than per-session state.
+- Lists where rows go one at a time and the rest should stay put.
 
-See [Large Table](/recipes/ui-patterns/lists/large-table) for delete alongside
-filter, sort, and append on a 10k-row dataset.
+## Next steps
+
+- [Large Table](/recipes/ui-patterns/lists/large-table): delete alongside filter, sort and append on 10,000 rows.

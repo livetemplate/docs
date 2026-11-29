@@ -164,7 +164,7 @@ navigation:
       - title: "Real-Time & Multi-User"
         collapsed: true
         pages:
-          - title: "Multi-User Refresh"
+          - title: "Multi-User Sync"
             path: "recipes/ui-patterns/realtime/multi-user-sync.md"
           - title: "Pubsub"
             path: "recipes/ui-patterns/realtime/pubsub.md"

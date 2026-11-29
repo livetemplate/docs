@@ -16,6 +16,6 @@
         <button name="saveNotes">Save Notes</button>
     </form>
 
-    <p><small><strong>Try:</strong> Increment a few times and save some notes, then reload the page. State is restored before the first render. <strong>Why both tags on Notes?</strong> <code>lvt:"persist"</code> (server-side) survives reconnect. <code>lvt-form:preserve</code> (client-side) keeps your in-progress text in the DOM across re-renders that other actions trigger — without it, typing while the Counter is incrementing would lose the textarea draft.</small></p>
+    <p><small><strong>Try:</strong> Increment a few times and save some notes, then reload the page. State is restored before the first render. <strong>Why both tags on Notes?</strong> <code>lvt:"persist"</code> (server-side) survives reconnect. <code>lvt-form:preserve</code> (client-side) stops the form clearing after a successful save, so the notes you saved stay in the box.</small></p>
 </article>
 {{end}}

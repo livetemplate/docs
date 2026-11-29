@@ -7,29 +7,19 @@ source_path: "examples/patterns/templates/search/url-filters.tmpl"
 
 # URL-Preserved Filters
 
-The filter and sort state lives in the URL's query string, so a filtered view is
-bookmarkable and survives a reload. Filter links are SPA navigations that update the
-history entry; `Mount` reads `status` and `sort` from the query params on every GET and
-recomputes the list, falling back to defaults for unknown values so stale bookmarks
-still render.
+The filter and sort links write the choice into the URL, so a bookmark or a reload shows the same view.
 
 ```embed-lvt path="/apps/ui-patterns/search/url-filters" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-The filter and sort controls are ordinary `<a href="?status=…&sort=…">` links — each one
-carries the full query string and marks itself `aria-current="page"` when active. The
-table ranges over `.Items`.
-
 ```html include="/examples/patterns/templates/search/url-filters.tmpl"
 ```
 
-## Handler & state
+Each link carries the full query string, keeping the other parameter as it is. The active one gets `aria-current="page"`.
 
-`Mount` only reads query params on a GET navigation (`ctx.Action() == ""`), validates
-them against allow-lists, and always recomputes `Items` so both the initial render and
-later actions see fresh data.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_search.go" region="url-filters"
 ```
@@ -37,12 +27,13 @@ later actions see fresh data.
 ```go include="/examples/patterns/state_search.go" region="url-filters-state"
 ```
 
+`Mount` reads `status` and `sort` only on a load or a link click (`ctx.Action() == ""`). A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run `Mount`, which reads the query again.
+
 ## When to use
 
-- The current view should be shareable or bookmarkable — a link reproduces the exact
-  filtered, sorted state.
-- Filter changes should land in browser history so Back/Forward work as expected.
-- You want stale or hand-edited URLs to degrade gracefully via validated defaults.
+- A filtered view people share or bookmark.
+- Back and Forward should step through filter changes.
 
-Reach for [Active Search](/recipes/ui-patterns/search/active-search) when filtering is
-driven by free-text input rather than a fixed set of links.
+## Next steps
+
+- [Active Search](/recipes/ui-patterns/search/active-search): filter by typed text instead of fixed links.

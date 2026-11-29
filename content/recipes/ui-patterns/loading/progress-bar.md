@@ -7,32 +7,19 @@ source_path: "examples/patterns/templates/loading/progress-bar.tmpl"
 
 # Progress Bar
 
-Show real server-side progress without polling. **Start** sets `Running` and spawns a
-goroutine that pushes the percentage every 500ms with
-`session.TriggerAction("updateProgress", …)`, climbing 10% at a time until the
-`UpdateProgress` action hits 100%, flips to `Done`, and emits a success flash.
-`Progress` and `Done` persist, so a finished run survives a brief reconnect, while
-`Running` is intentionally not — a stale spinner with no goroutine behind it is the
-failure mode to avoid.
+A progress bar that the server moves forward over the WebSocket, with no polling.
 
 ```embed-lvt path="/apps/ui-patterns/loading/progress-bar" upstream="http://localhost:9091" height="360px"
 ```
 
 ## Template
 
-A native `<progress>` element bound to `.Progress`, shown whenever the job is running or
-done. The success `FlashTag` lives inside the `{{if .Done}}` branch so it renders in the
-same pass that completes the job, and the button label switches between **Start Job** and
-**Run Again**.
-
 ```html include="/examples/patterns/templates/loading/progress-bar.tmpl"
 ```
 
-## Handler & state
+A native `<progress>` reads `.Progress` while the job runs or after it finishes. The success flash and the **Run Again** button sit in the `{{if .Done}}` branch.
 
-`Start` guards against re-entrancy, then `spawnTicker` runs the bounded loop;
-`tickWithRetry` retries each push for ~5s so a brief mobile background doesn't drop a
-tick. `UpdateProgress` writes the value and finalizes at 100%.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_loading.go" region="progress-bar"
 ```
@@ -40,14 +27,20 @@ tick. `UpdateProgress` writes the value and finalizes at 100%.
 ```go include="/examples/patterns/state_loading.go" region="progress-bar-state"
 ```
 
+`Start` launches a goroutine that sends `updateProgress` with `session.TriggerAction` every 500ms, 10% at a time. `UpdateProgress` writes the value and, at 100%, sets `Done` and a success flash.
+
+<details class="more">
+<summary>What happens on a flaky connection</summary>
+
+`tickWithRetry` retries each tick for about five seconds, so a phone that briefly backgrounds the page doesn't lose one. `Progress` and `Done` carry `lvt:"persist"`, so a finished run survives a reconnect. `Running` doesn't: a spinner with no goroutine behind it would never clear.
+
+</details>
+
 ## When to use
 
-- A long server job with a measurable percentage — file processing, a batch import, a
-  multi-step export — where the user wants to watch it advance.
-- You want push-based updates instead of the client hammering a status endpoint.
-- The outcome should survive a flaky connection, so completion state persists.
+- A long server job with a percentage to show: file processing, a batch import, a multi-step export.
 
-Reach for [Async Operations](/recipes/ui-patterns/loading/async-operations) when the
-work has no measurable progress and you only need loading / success / error, or
-[Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) when content just needs to
-arrive after the first paint.
+## Next steps
+
+- [Async Operations](/recipes/ui-patterns/loading/async-operations) — loading, success and error, with no percentage.
+- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — content that arrives after first paint.

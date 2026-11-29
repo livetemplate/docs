@@ -7,24 +7,19 @@ source_path: "examples/patterns/templates/forms/bulk-update.tmpl"
 
 # Bulk Update
 
-One form, many rows of checkboxes, a single submit. Each checkbox is named
-`active-<id>`; the handler walks the rows, applies the new states, counts what
-changed, and sets a flash summarizing the result.
+One form holds a checkbox for every row, and one submit saves them all.
 
 ```embed-lvt path="/apps/ui-patterns/forms/bulk-update" upstream="http://localhost:9091" height="360px"
 ```
 
 ## Template
 
-The checkbox `name` encodes the row ID, so one form submits every row's state at once.
-
 ```html include="/examples/patterns/templates/forms/bulk-update.tmpl"
 ```
 
-## Handler & state
+Each checkbox's `name` is `active-<id>`, so the form carries every row's state in one request.
 
-`BulkUpdate` reads each `active-<id>` with `ctx.GetBool`, applies it, and flashes a
-count (or "No changes").
+## Handler & state
 
 ```go include="/examples/patterns/handlers_forms.go" region="bulk-update"
 ```
@@ -32,9 +27,8 @@ count (or "No changes").
 ```go include="/examples/patterns/state_forms.go" region="bulk-update-state"
 ```
 
+`BulkUpdate` reads each `active-<id>` with `ctx.GetBool`, counts the rows that changed, and flashes the count or "No changes".
+
 ## When to use
 
-- Editing a set of boolean flags across rows where one commit is clearer than
-  per-row saves.
-- The `name="field-<id>"` convention scales to any number of rows with no extra
-  client code.
+- Boolean flags across many rows, where one commit is clearer than a save per row.

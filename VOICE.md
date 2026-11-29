@@ -102,10 +102,10 @@ checker skips table rows for that reason. In prose they're decoration, and the
 checker still counts them there.
 
 **Title Case in an H1.** The H1 carries the page *name*, and it must be either
-the front-matter `title:` verbatim or `Title — a sentence-case clause`. It feeds
+the front-matter `title:` verbatim, and the nav title matches it. It feeds
 the nav and breadcrumbs that `docs_ia_test.go` and `breadcrumb_test.go` assert
 on, so downcasing it is a rename, not a copy edit — `breadcrumb_test.go` caught
-exactly that during this pass. Rename a page deliberately or not at all. H2–H6
+exactly that during this pass. Rename a page only on purpose. H2–H6
 are prose and are sentence case.
 
 **`reach for`** appears on 24 pages and is now house idiom, not a slip. Thin it
@@ -114,26 +114,9 @@ where the choosing isn't the point. It's deliberately not in the checker.
 **The `ui-patterns/` heading skeleton** — `Template` / `Handler & state` / `When
 to use` — is a catalog template. Fix the prose under it, not the shape.
 
-## Every heading that ends in a period has to earn one
+## Headings name the feature
 
-A heading punctuated as a sentence must *be* one: it needs a finite verb and
-something doing the verb. `content/index.md` shipped four that weren't —
-"A shared greeting wall, running on this page.", "The parts of that worth a
-second look.", "Other things in here.", "Getting started." Those are labels. A
-determiner, a noun, maybe a participle, and a full stop pretending.
-
-This isn't passive voice, but it reads as passive for the same reason: no finite
-verb, so nothing is doing anything. The repo owner called it out as passive, and
-that instinct was right about the effect even though the term doesn't fit.
-
-The tell is *where* it happens. The four fragments were all headings that orient
-the reader: the demo, the section intro, the catch-all, the CTA. The register
-breaks where the page navigates rather than argues, so check the connective
-headings hardest.
-
-## Landing headings name the feature
-
-The landing's h2s were once technical claims written as sentences: "The button's
+This applies to every page, not only the landing. The landing's h2s were once technical claims written as sentences: "The button's
 name is the action", "The HTML rule runs again in Go", "Two calls sync your
 tabs". The repo owner read them as nonsensical, closer to a dramatic blog post
 than a framework's landing page. Each one compressed an idea into an aphorism the
@@ -142,7 +125,7 @@ reader had to decode, using words the page hadn't introduced yet ("the wall",
 
 Framework landings (Livewire, Fiber, Phoenix, htmx) title each section with a
 short label for the feature it shows: "Data binding", "Loading states", "Built
-into the Core". So the landing does the same: "Buttons call Go methods", "Form
+into the Core". So the docs do the same: "Buttons call Go methods", "Form
 validation on the server", "Loading states for slow actions". Two to six words,
 sentence case, no full stop, in the reader's terms. The argument goes in the lead
 under the heading, never in the heading.

@@ -7,25 +7,19 @@ source_path: "examples/patterns/templates/forms/preserve-inputs.tmpl"
 
 # Preserving File Inputs
 
-A file input can't be re-populated by the server for security reasons, so a naive
-re-render would wipe the user's selection. `lvt-form:preserve` on the `<form>` tells
-the client to retain the live form values (including the chosen file) across a
-re-render, so a validation error on another field doesn't lose the attachment.
+`lvt-form:preserve` keeps what the user typed and picked in a form after a successful submit.
 
 ```embed-lvt path="/apps/ui-patterns/forms/preserve-inputs" upstream="http://localhost:9091" height="360px"
 ```
 
 ## Template
 
-One attribute — `lvt-form:preserve` on the form — keeps the inputs across re-renders.
-
 ```html include="/examples/patterns/templates/forms/preserve-inputs.tmpl"
 ```
 
-## Handler & state
+The client resets a form after each successful submit. `lvt-form:preserve` skips that reset, so the name, the description and the chosen file stay. The server can't put a file back into an input, so without the attribute the user picks the file again.
 
-`Submit` validates and flashes; on a validation error the form re-renders but the
-client-preserved file stays selected.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_forms.go" region="preserve-inputs"
 ```
@@ -33,8 +27,13 @@ client-preserved file stays selected.
 ```go include="/examples/patterns/state_forms.go" region="preserve-inputs-state"
 ```
 
+`Submit` validates the form and flashes the saved name. A failed validation never resets the form, with or without the attribute.
+
 ## When to use
 
-- Any form with a file input plus other fields that can fail validation — preserve
-  keeps the user from re-picking the file.
-- Pairs naturally with [Inline Validation](/recipes/ui-patterns/forms/inline-validation).
+- Forms the user submits more than once with the same values, a file included.
+
+## Next steps
+
+- [Reset User Input](/recipes/ui-patterns/forms/reset-input): the default reset, for append-style inputs.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation): errors next to each field.

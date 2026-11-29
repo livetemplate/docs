@@ -7,28 +7,19 @@ source_path: "examples/patterns/templates/lists/infinite-scroll.tmpl"
 
 # Infinite Scroll
 
-A single `<div lvt-scroll-sentinel>` at the end of the list is what the
-client's IntersectionObserver. When it scrolls into view the client dispatches the
-`load_more` action on its own — no client JS to wire up. The handler is nearly
-identical to [Click To Load](/recipes/ui-patterns/lists/click-to-load) — it just
-pages a larger dataset; only the trigger really differs. When the last page arrives,
-`HasMore` goes false, the sentinel disappears, and it stops firing.
+The next page of rows loads when the reader scrolls to the end of the list.
 
 ```embed-lvt path="/apps/ui-patterns/lists/infinite-scroll" upstream="http://localhost:9091" height="440px"
 ```
 
 ## Template
 
-The sentinel `<div lvt-scroll-sentinel>` doubles as the loading indicator; once
-`HasMore` is false an "End of list" note takes its place.
-
 ```html include="/examples/patterns/templates/lists/infinite-scroll.tmpl"
 ```
 
-## Handler & state
+The client watches `<div lvt-scroll-sentinel>` with an IntersectionObserver. When the sentinel scrolls into view, the client sends `load_more`, which runs `LoadMore`. Once `HasMore` is false, "End of list" takes its place.
 
-The sentinel dispatches `LoadMore`. It bumps the page, appends
-the next slice, and updates `HasMore`.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_lists.go" region="infinite-scroll"
 ```
@@ -36,12 +27,15 @@ the next slice, and updates `HasMore`.
 ```go include="/examples/patterns/state_lists.go" region="infinite-scroll-state"
 ```
 
+`LoadMore` bumps the page, appends the next ten rows and sets `HasMore`. It matches [Click to Load](/recipes/ui-patterns/lists/click-to-load) except for the dataset, which has 100 rows here so the pages keep coming.
+
+<details class="more">
+<summary>How the client avoids double loads</summary>
+
+Only one `load_more` is in flight at a time. The client waits for its response before it sends another, and stops waiting after 30 seconds.
+
+</details>
+
 ## When to use
 
-- Feeds and long lists where uninterrupted scrolling matters more than an explicit
-  pagination control.
-- When you want auto-pagination without writing or maintaining any client-side
-  IntersectionObserver code.
-
-Use [Click To Load](/recipes/ui-patterns/lists/click-to-load) instead when the user
-should decide when more rows load.
+- Feeds and long lists where scrolling matters more than a page control.

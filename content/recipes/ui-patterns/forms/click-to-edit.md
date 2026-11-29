@@ -7,26 +7,19 @@ source_path: "examples/patterns/templates/forms/click-to-edit.tmpl"
 
 # Click to Edit
 
-Show a record read-only, then swap the same region for an edit form on demand — no
-client state, no separate edit route. An `Editing` boolean on the server state picks
-the branch the template renders; **Save** commits the fields and flips it back,
-**Cancel** flips it back untouched.
+A record shows read-only until the user clicks Edit, and then the same region becomes a form.
 
 ```embed-lvt path="/apps/ui-patterns/forms/click-to-edit" upstream="http://localhost:9091" height="340px"
 ```
 
 ## Template
 
-The whole pattern is one `{{if .Editing}}` branch — view mode renders a table plus an
-Edit button; edit mode renders the form with Save/Cancel. Each button's `name` is the
-action it triggers.
-
 ```html include="/examples/patterns/templates/forms/click-to-edit.tmpl"
 ```
 
-## Handler & state
+One `{{if .Editing}}` picks the branch: a table and an Edit button, or the form with Save and Cancel. Each button's `name` is the action it runs.
 
-Three tiny actions toggle `Editing`; `Save` also reads the submitted fields.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_forms.go" region="click-to-edit"
 ```
@@ -34,11 +27,12 @@ Three tiny actions toggle `Editing`; `Save` also reads the submitted fields.
 ```go include="/examples/patterns/state_forms.go" region="click-to-edit-state"
 ```
 
+`Edit` and `Cancel` only flip `Editing`. `Save` also stores the submitted fields.
+
 ## When to use
 
-- A record that is read most of the time and edited occasionally — keeps the page
-  calm and avoids a separate edit screen.
-- The edit affordance and the data share one region, so the swap is local.
+- A record people read often and edit now and then, without a separate edit page.
 
-Reach for [Edit Row](/recipes/ui-patterns/forms/edit-row) instead when many rows in a
-table each need independent inline editing.
+## Next steps
+
+- [Edit Row](/recipes/ui-patterns/forms/edit-row): inline editing for many rows in a table.

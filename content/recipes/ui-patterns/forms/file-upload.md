@@ -7,26 +7,19 @@ source_path: "examples/patterns/templates/forms/file-upload.tmpl"
 
 # File Upload
 
-Two tiers from the same handler. **Tier 1** is a plain `multipart/form-data` form —
-it just works, no JavaScript. **Tier 2** adds `lvt-upload` to stream the file in
-chunks over the WebSocket and render a live `<progress>` bar as it arrives.
+One handler takes a file two ways: a plain multipart form, or a chunked upload with a live progress bar.
 
 ```embed-lvt path="/apps/ui-patterns/forms/file-upload" upstream="http://localhost:9091" height="380px"
 ```
 
 ## Template
 
-`{{range .lvt.Uploads "chunked-doc"}}` exposes per-file progress for the chunked input.
-
 ```html include="/examples/patterns/templates/forms/file-upload.tmpl"
 ```
 
-## Handler & state
+Tier 1 is a standard `multipart/form-data` form and works without JavaScript. Tier 2 adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket, and `{{range .lvt.Uploads "chunked-doc"}}` renders each file's progress.
 
-`WithUpload` declares each named upload (size caps, and a small `ChunkSize` so the
-demo's progress is visible); `Upload` flashes the completed file's name. With no
-`Mode` set, both fields use the default **Volume** mode — bytes stage on the
-server and you read them from `entry.TempPath`.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_forms.go" region="file-upload"
 ```
@@ -34,11 +27,20 @@ server and you read them from `entry.TempPath`.
 ```go include="/examples/patterns/state_forms.go" region="file-upload-state"
 ```
 
+`WithUpload` declares each field and its size caps. `chunked-doc` uses 1 KB chunks so the progress bar moves on small files. `Upload` reads the completed entries and flashes the file name.
+
+<details class="more">
+<summary>Where the bytes go</summary>
+
+Neither field sets `Mode`, so both use the default, Volume: the bytes land on the server's disk, and the handler reads them from `entry.TempPath`. The [other upload modes](/reference/uploads#upload-modes) send the bytes elsewhere.
+
+</details>
+
 ## When to use
 
-- Any file input — start with Tier 1, add `lvt-upload` only when you want progress or
-  large-file chunking.
-- This recipe stages bytes on the server (Volume mode). To send bytes straight to
-  cloud storage, stream them through with zero local disk, or keep them on the
-  device, see the [Upload Modes recipe](/recipes/apps/upload-modes).
-- See [Uploads](/reference/uploads) for the full upload reference.
+- Any file input.
+
+## Next steps
+
+- [Upload Modes](/recipes/apps/upload-modes): one input, four destinations for the bytes.
+- [Uploads](/reference/uploads): the full upload reference.

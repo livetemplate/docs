@@ -68,7 +68,7 @@ const uiStandardsJS = `(() => {
 		document.querySelectorAll('[' + h + ']').forEach(el => v.push('inline ' + h + ' on <' + el.tagName.toLowerCase() + '>'));
 	});
 	document.querySelectorAll('[style]').forEach(el => {
-		if (el.tagName !== 'INS' && el.tagName !== 'DEL' && !el.closest('[data-modal]') && !el.closest('[data-lvt-toast-stack]'))
+		if (el.tagName !== 'INS' && el.tagName !== 'DEL' && !el.closest('[data-modal]') && !el.closest('[data-lvt-toast-stack]') && !el.classList.contains('lvt-loading-bar'))
 			v.push('inline style on <' + el.tagName.toLowerCase() + '>');
 	});
 	if (!document.querySelector('meta[name="color-scheme"]')) v.push('missing color-scheme meta');
@@ -444,6 +444,25 @@ func TestInlineValidation(t *testing.T) {
 		}
 		if !strings.Contains(html, "Saved successfully") {
 			t.Error("Success message not found")
+		}
+	})
+
+	t.Run("Errors_While_Typing", func(t *testing.T) {
+		// Change sends only the edited field, so typing a bad email must
+		// show the email error without flagging the untouched username.
+		var html string
+		err := chromedp.Run(ctx,
+			chromedp.Navigate(url),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+			chromedp.SendKeys(`input[name="email"]`, "not-an-email", chromedp.ByQuery),
+			e2etest.WaitForText(`article`, "must be a valid email address", 5*time.Second),
+			chromedp.OuterHTML(`article`, &html, chromedp.ByQuery),
+		)
+		if err != nil {
+			t.Fatalf("No email error while typing: %v", err)
+		}
+		if strings.Contains(html, "Username is required") {
+			t.Error("Username flagged before the user reached it")
 		}
 	})
 }
@@ -2695,7 +2714,7 @@ func TestConfirmDialog(t *testing.T) {
 	runStandardSubtests(t, ctx, false, "Confirm Dialog — page heading, table of items each with a Delete button, and one open dialog showing 'Delete \"<name>\"?' confirmation prompt with Cancel and Delete buttons.")
 }
 
-// --- Pattern #19: Tabs (HATEOAS) ---
+// --- Pattern #19: Tabs ---
 
 func TestTabs(t *testing.T) {
 	if testing.Short() {
@@ -2796,7 +2815,7 @@ func TestTabs(t *testing.T) {
 		}
 	})
 
-	runStandardSubtests(t, ctx, false, "Tabs (HATEOAS) — page heading, three-tab nav with the Overview tab marked active, and an Overview content section beneath.")
+	runStandardSubtests(t, ctx, false, "Tabs — page heading, three-tab nav with the Overview tab marked active, and an Overview content section beneath.")
 }
 
 // --- Pattern #20: SPA Navigation ---
@@ -3392,9 +3411,7 @@ func TestMultiUserSync(t *testing.T) {
 	}
 
 	// chromedp.NewContext(parent) where parent is a chromedp context creates
-	// a NEW TAB in the same browser. Cookies and storage are shared, so both
-	// tabs land in the same session group — the prerequisite for
-	// Publish-to-SelfTopic to dispatch to peers.
+	// a NEW TAB in the same browser, sharing its cookies.
 	peerCtx, peerCancel := chromedp.NewContext(ctx)
 	defer peerCancel()
 	if err := chromedp.Run(peerCtx,
@@ -3413,7 +3430,7 @@ func TestMultiUserSync(t *testing.T) {
 			t.Fatalf("Tab 1 did not reflect Counter: 1: %v", err)
 		}
 		// Peer must see the same value via the explicit RefreshCounter
-		// dispatch issued by Increment's Publish to SelfTopic().
+		// dispatch issued by Increment's Publish to the shared topic.
 		if err := chromedp.Run(peerCtx,
 			e2etest.WaitForText(`article`, "Counter: 1", 3*time.Second),
 		); err != nil {
@@ -3454,7 +3471,33 @@ func TestMultiUserSync(t *testing.T) {
 		}
 	})
 
-	runStandardSubtests(t, ctx, true, "Multi-User Sync pattern — heading, a paragraph 'Counter: 2', and an Increment button. Layout is centered with Pico styling.")
+	t.Run("Other_Browser_Updates_Live", func(t *testing.T) {
+		// WithNewBrowserContext gives this context its own cookie jar, so
+		// it gets its own anonymous session: a second visitor, not a tab.
+		// It must follow an increment live, which SelfTopic() can't do.
+		otherCtx, otherCancel := chromedp.NewContext(ctx, chromedp.WithNewBrowserContext())
+		defer otherCancel()
+		if err := chromedp.Run(otherCtx,
+			chromedp.Navigate(url),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+			e2etest.WaitForText(`article`, "Counter: 2", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Other browser initial load failed: %v", err)
+		}
+		if err := chromedp.Run(ctx,
+			chromedp.Click(`button[name="increment"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`article`, "Counter: 3", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Tab 1 did not reflect Counter: 3: %v", err)
+		}
+		if err := chromedp.Run(otherCtx,
+			e2etest.WaitForText(`article`, "Counter: 3", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Other browser did not follow the increment live: %v", err)
+		}
+	})
+
+	runStandardSubtests(t, ctx, true, "Multi-User Sync pattern — heading, a paragraph 'Counter: 3', and an Increment button. Layout is centered with Pico styling.")
 }
 
 // --- Pattern #27: Pubsub ---
@@ -3616,6 +3659,30 @@ func TestPubSub(t *testing.T) {
 	})
 
 	runStandardSubtests(t, ctx, true, "Pubsub pattern — heading, 'Posting as Alice' label, message list with three entries (one from Alice, one from Bob, and a 'guard message' from Alice), and a compose form with a text input + Send button.")
+
+	t.Run("Other_Browser_Message_Appears_Live", func(t *testing.T) {
+		// A separate browser context is a second visitor with its own
+		// session. Its message must reach tab 1 live through the shared topic.
+		otherCtx, otherCancel := chromedp.NewContext(ctx, chromedp.WithNewBrowserContext())
+		defer otherCancel()
+		if err := chromedp.Run(otherCtx,
+			chromedp.Navigate(url),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+			chromedp.SendKeys(`input[name="username"]`, "Carol", chromedp.ByQuery),
+			chromedp.Click(`button[name="join"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`article`, "Posting as Carol", 3*time.Second),
+			chromedp.SendKeys(`input[name="text"]`, "hi from another browser", chromedp.ByQuery),
+			chromedp.Click(`button[name="send"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`div.messages`, "hi from another browser", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Other browser could not send: %v", err)
+		}
+		if err := chromedp.Run(ctx,
+			e2etest.WaitForText(`div.messages`, "hi from another browser", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Tab 1 did not show the other browser's message live: %v", err)
+		}
+	})
 }
 
 // --- Pattern #28: Presence Tracking ---
@@ -3723,6 +3790,34 @@ func TestPresence(t *testing.T) {
 	})
 
 	runStandardSubtests(t, ctx, true, "Presence Tracking pattern — heading, a highlighted '0 user(s) online' indicator, and a join form with a username input + Join button.")
+
+	t.Run("Other_Browser_Join_Updates_Count_Live", func(t *testing.T) {
+		// A separate browser context is a second visitor with its own
+		// session. Its join must update tab 1's count live.
+		otherCtx, otherCancel := chromedp.NewContext(ctx, chromedp.WithNewBrowserContext())
+		defer otherCancel()
+		if err := chromedp.Run(otherCtx,
+			chromedp.Navigate(url),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+			e2etest.WaitForText(`mark`, "0 user(s) online", 3*time.Second),
+			chromedp.SendKeys(`input[name="username"]`, "Carol", chromedp.ByQuery),
+			chromedp.Click(`button[name="join"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`mark`, "1 user(s) online", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Other browser could not join: %v", err)
+		}
+		if err := chromedp.Run(ctx,
+			e2etest.WaitForText(`mark`, "1 user(s) online", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Tab 1 did not see the other browser join live: %v", err)
+		}
+		if err := chromedp.Run(otherCtx,
+			chromedp.Click(`button[name="leave"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`mark`, "0 user(s) online", 3*time.Second),
+		); err != nil {
+			t.Fatalf("Other browser could not leave: %v", err)
+		}
+	})
 }
 
 // --- Pattern #29: Reconnection Recovery ---

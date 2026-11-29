@@ -7,27 +7,26 @@ source_path: "examples/patterns/templates/feedback/highlight.tmpl"
 
 # Highlight on Change
 
-Add `lvt-fx:highlight="flash"` to an element and it briefly flashes a background color
-whenever a render updates anything inside it. The effect is per-element, not per-value:
-two elements bound to the same counter both flash when it changes. Customize the look
-with `--lvt-highlight-duration` (default 500ms) and `--lvt-highlight-color` (default
-amber `#ffc107`).
+Add `lvt-fx:highlight="flash"` to an element and its background flashes whenever a render updates it.
 
 ```embed-lvt path="/apps/ui-patterns/feedback/highlight" upstream="http://localhost:9091" height="340px"
 ```
 
 ## Template
 
-One button increments a shared counter; two separate `lvt-fx:highlight="flash"` blocks
-mirror it, so both flash on every change.
-
 ```html include="/examples/patterns/templates/feedback/highlight.tmpl"
 ```
 
-## Handler & state
+Both blocks show the same counter, so both flash: the effect belongs to the element, not the value.
 
-`Increment` bumps a single counter — the highlight is entirely client-side, triggered by
-the resulting DOM update.
+<details class="more">
+<summary>Changing the colour and duration</summary>
+
+Set `--lvt-highlight-duration` (default 500ms) and `--lvt-highlight-color` (default amber `#ffc107`) in CSS. An element already mid-flash ignores a second trigger.
+
+</details>
+
+## Handler & state
 
 ```go include="/examples/patterns/handlers_feedback.go" region="highlight"
 ```
@@ -35,12 +34,13 @@ the resulting DOM update.
 ```go include="/examples/patterns/state_feedback.go" region="highlight-state"
 ```
 
+`Increment` bumps the counter. The highlight runs in the browser.
+
 ## When to use
 
-- Drawing attention to values that just changed — prices, counts, statuses — without
-  managing any timers or classes yourself.
-- Cross-user or background updates where the viewer didn't trigger the change and needs a
-  cue that something moved.
+- Values that just changed: prices, counts, statuses.
+- Updates from other users or the server, where the viewer needs a cue that something moved.
 
-For a one-shot effect on elements that newly *appear* rather than *change*, see
-[Animations](/recipes/ui-patterns/feedback/animations).
+## Next steps
+
+- [Animations](/recipes/ui-patterns/feedback/animations) — an effect for elements that appear, not change.

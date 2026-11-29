@@ -1,6 +1,7 @@
 package patterns
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -96,8 +97,27 @@ func (c *InlineValidationController) Change(state InlineValidationState, ctx *li
 	if ctx.Has("username") {
 		state.Username = ctx.GetString("username")
 	}
-	_ = ctx.ValidateForm()
-	return state, nil
+	return state, errorsForSentFields(ctx, ctx.ValidateForm())
+}
+
+// errorsForSentFields keeps the errors for fields this request carries. A
+// Change sends only the field being edited, so the full-form result would
+// flag every field the user hasn't reached yet as required.
+func errorsForSentFields(ctx *livetemplate.Context, err error) error {
+	var all livetemplate.MultiError
+	if !errors.As(err, &all) {
+		return err
+	}
+	var sent livetemplate.MultiError
+	for _, fe := range all {
+		if ctx.Has(fe.Field) {
+			sent = append(sent, fe)
+		}
+	}
+	if len(sent) == 0 {
+		return nil
+	}
+	return sent
 }
 
 func (c *InlineValidationController) Submit(state InlineValidationState, ctx *livetemplate.Context) (InlineValidationState, error) {
