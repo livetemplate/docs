@@ -70,7 +70,7 @@
             {{.lvt.FlashTag "error"}}
             <form method="POST" lvt-form:no-intercept>
                 <label for="login-email">Email
-                    <input type="email" id="login-email" name="email" required>
+                    <input type="email" id="login-email" name="email" value="{{.LoginEmail}}" required>
                 </label>
                 <label for="password">Password
                     <input type="password" id="password" name="password" required>

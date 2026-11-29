@@ -480,3 +480,37 @@ func TestPocketBase_CheckboxAndDeleteIcon(t *testing.T) {
 		t.Fatalf("delete icon did not remove the todo: %v\n%s", err, bodyHTML(t, b.ctx))
 	}
 }
+
+// TestPocketBase_WrongPasswordShowsError submits a wrong password and checks
+// the sign-in page comes back with the error and the email still filled in.
+func TestPocketBase_WrongPasswordShowsError(t *testing.T) {
+	if testing.Short() {
+		t.Skip("e2e")
+	}
+	alloc := startChrome(t)
+	s := startServer(t)
+	b := newBrowser(t, alloc)
+	if err := chromedp.Run(b.ctx,
+		chromedp.Navigate(chromeURL(s, "/")),
+		chromedp.WaitVisible(`#login-email`, chromedp.ByQuery),
+		waitReady(),
+		chromedp.SendKeys(`#login-email`, alice, chromedp.ByQuery),
+		chromedp.SendKeys(`#password`, "not-the-password", chromedp.ByQuery),
+		chromedp.Click(`button[name="login"]`, chromedp.ByQuery),
+		e2etest.WaitForText(`main`, "Wrong email or password", 10*time.Second),
+		waitReady(),
+		chromedp.Sleep(time.Second),
+	); err != nil {
+		t.Fatalf("no error after a wrong password: %v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	if html := bodyHTML(t, b.ctx); !strings.Contains(html, "Wrong email or password") {
+		t.Errorf("error gone once the WebSocket connected:\n%s", html)
+	}
+	var email string
+	if err := chromedp.Run(b.ctx, chromedp.Value(`#login-email`, &email, chromedp.ByQuery)); err != nil {
+		t.Fatal(err)
+	}
+	if email != alice {
+		t.Errorf("email field = %q after the error, want %q kept", email, alice)
+	}
+}

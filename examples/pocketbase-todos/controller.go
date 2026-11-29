@@ -17,9 +17,11 @@ type Controller struct {
 }
 
 // State is the per-session view: who is signed in and their todos.
+// LoginEmail keeps what was typed into the sign-in form across a failed try.
 type State struct {
-	Email string
-	Todos []Todo
+	Email      string
+	Todos      []Todo
+	LoginEmail string `lvt:"persist"`
 }
 
 type Todo struct {
@@ -32,7 +34,7 @@ type Todo struct {
 // the user's topic, which the record hooks publish to.
 func (c *Controller) Mount(state State, ctx *livetemplate.Context) (State, error) {
 	if ctx.UserID() == "" {
-		return State{}, nil
+		return State{LoginEmail: state.LoginEmail}, nil
 	}
 	if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
 		return state, err
@@ -49,11 +51,13 @@ func (c *Controller) Mount(state State, ctx *livetemplate.Context) (State, error
 // an HttpOnly cookie, which the authenticator reads on every request and on
 // the WebSocket upgrade.
 func (c *Controller) Login(state State, ctx *livetemplate.Context) (State, error) {
-	rec, err := c.app.FindAuthRecordByEmail("users", ctx.GetString("email"))
+	state.LoginEmail = ctx.GetString("email")
+	rec, err := c.app.FindAuthRecordByEmail("users", state.LoginEmail)
 	if err != nil || !rec.ValidatePassword(ctx.GetString("password")) {
 		ctx.SetFlash("error", "Wrong email or password")
 		return state, nil
 	}
+	state.LoginEmail = ""
 	token, err := rec.NewAuthToken()
 	if err != nil {
 		return state, err
