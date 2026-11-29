@@ -1,9 +1,5 @@
 ---
 title: "LiveTemplate Observability Guide"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/guides/OBSERVABILITY.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
 ---
 
 # LiveTemplate Observability Guide

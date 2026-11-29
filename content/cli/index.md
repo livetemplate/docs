@@ -1,9 +1,5 @@
 ---
 title: "LiveTemplate CLI (`lvt`) - Complete Guide"
-source_repo: "https://github.com/livetemplate/lvt"
-source_path: "docs/guides/lvt-cli-guide.md"
-source_ref: "v0.3.1"
-source_commit: "57610b1af9713e18d9217e8f561d67339f2578fa"
 ---
 
 # LiveTemplate CLI (`lvt`) - Complete Guide

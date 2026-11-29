@@ -1,9 +1,5 @@
 ---
 title: "LiveTemplate Testing Framework"
-source_repo: "https://github.com/livetemplate/lvt"
-source_path: "testing/README.md"
-source_ref: "v0.3.1"
-source_commit: "57610b1af9713e18d9217e8f561d67339f2578fa"
 ---
 
 # LiveTemplate Testing Framework
@@ -53,6 +49,30 @@ func TestMyApp(t *testing.T) {
 - **Server Management**: Starts your Go server on free port
 - **WebSocket Ready**: Waits for LiveTemplate WebSocket connection
 - **Cleanup**: Automatic teardown of all resources
+
+### Starting only the server
+
+`StartServer` builds your server, runs it on a free port, waits until it
+answers, and stops it when the test ends. Use it when you drive the browser or
+HTTP client yourself.
+
+```go
+srv := lvttest.StartServer(t, lvttest.ServerOptions{
+    Package:     "./cmd",                      // what `go build` compiles
+    Env:         []string{"MOUNT_PATH=/app/"}, // added after PORT and LVT_DEV_MODE=true
+    ReadyPath:   "/app/",                      // polled until it answers
+    ReadyStatus: http.StatusOK,                // 0 accepts any status
+})
+resp, err := http.Get(srv.URL + "/app/")
+```
+
+`srv.Logs` holds the server's stdout and stderr, and they are printed when
+the test fails. Call `srv.Stop()` to stop the server before the test ends.
+
+Because `go run` starts the compiled server as a child process, killing
+`go run` leaves the server running. `StartServer` runs the built binary
+itself, named `lvt-test-server`, so `pgrep -f lvt-test-server` after a test
+run should find nothing.
 
 ### Loggers
 ```go
@@ -214,6 +234,8 @@ func TestManual(t *testing.T) {
     serverPort, _ := e2etest.GetFreePort()
     chromePort, _ := e2etest.GetFreePort()
 
+    // Leaks: go run starts the server as a child process, and Kill
+    // stops only go run.
     serverCmd := exec.Command("go", "run", "main.go")
     serverCmd.Env = append([]string{"PORT=" + fmt.Sprintf("%d", serverPort)}, ...)
     serverCmd.Start()
@@ -362,6 +384,19 @@ docker logs <chrome-container>
 - `Timeout` - Test timeout (default 60s)
 - `ChromeMode` - Docker/Local/Shared
 - `ChromePath` - Path to Chrome binary
+
+**ServerOptions** (for `StartServer`)
+- `Package` - What `go build` compiles, such as `./cmd` or `main.go`
+- `BinaryPath` - A pre-built binary; skips the build
+- `Port` - Server port (auto if 0)
+- `Env` - Extra environment variables
+- `ReadyPath`, `ReadyStatus`, `ReadyTimeout` - The readiness check (default `/`, any status, 10s)
+
+**Server**
+- `Port`, `URL` - Where the server listens
+- `Cmd` - The server process
+- `Logs` - Its stdout and stderr
+- `Stop()` - Stops it; also runs when the test ends
 
 **Assert**
 - 17 assertion methods

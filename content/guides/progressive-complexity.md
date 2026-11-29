@@ -1,9 +1,5 @@
 ---
 title: "Progressive Complexity Guide"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/guides/progressive-complexity.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
 ---
 
 # Progressive Complexity Guide
@@ -807,4 +803,4 @@ func (c *SearchController) ClearSearch(state SearchState, ctx *livetemplate.Cont
 
 ---
 
-See also: [Progressive Complexity Reference](/reference/progressive-complexity) for a quick-lookup table of HTML attributes and their framework behaviors, [Client Attributes Reference](/reference/client-attributes) for the complete `lvt-*` attribute listing, and [Ephemeral Components Guide](/guides/ephemeral-components) for implementing client-side toast/alert patterns.
+See also: [Progressive Complexity Reference](/reference/progressive-complexity) for a quick-lookup table of HTML attributes and their framework behaviors, and [Client Attributes Reference](/reference/client-attributes) for the complete `lvt-*` attribute listing.

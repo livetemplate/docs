@@ -1,0 +1,31 @@
+# Pages converted from mirrored to docs-native on 2026-11-29 that haven't had
+# their M2 rewrite yet (docs/plans/2026-11-29-content-design.md). voice-check.sh
+# skips them. Each phase removes the pages it rewrites; the list ends empty.
+content/cli/ai-assistants.md
+content/cli/auth-customization.md
+content/cli/components.md
+content/client/index.md
+content/cli/index.md
+content/cli/testing.md
+content/contributing/client.md
+content/contributing/cli.md
+content/contributing/livetemplate.md
+content/guides/custom-attributes.md
+content/guides/observability.md
+content/guides/progressive-complexity.md
+content/guides/scaling.md
+content/guides/standard-html-reactivity.md
+content/reference/api.md
+content/reference/authentication.md
+content/reference/client-attributes.md
+content/reference/configuration.md
+content/reference/controller-pattern.md
+content/reference/error-handling.md
+content/reference/limitations.md
+content/reference/navigate.md
+content/reference/progressive-complexity.md
+content/reference/pubsub.md
+content/reference/server-actions.md
+content/reference/session.md
+content/reference/template-support-matrix.md
+content/reference/uploads.md

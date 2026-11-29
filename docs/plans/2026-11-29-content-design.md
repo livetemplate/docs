@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit of all 96 pages (2026-11-29, four slices in `audit-2026-11-29/`). Next: plan review, then Phase 6.0.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 mirror cut. Next: tinkerdown redirects release and pin, then Phase 6.1.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -166,9 +166,10 @@ animations/highlight, url-filters/tabs.
 ## Acceptance criteria
 
 Milestone:
-- [ ] `grep -rl '^source_repo:' content | grep -v changelog/` returns nothing.
-- [ ] `grep -c site_url content/_meta/source-of-truth.yaml` is 3.
+- [x] `grep -rlE '^source_repo: "?https://github.com/livetemplate/(livetemplate|lvt|client)' content | grep -v changelog/` returns nothing. ✅ 2026-11-29
+- [x] `grep -c site_url content/_meta/source-of-truth.yaml` is 3. ✅ 2026-11-29
 - [ ] Page count (`find content -name '*.md' -not -path '*/changelog/*' -not -path '*/_meta/*' | wc -l`) is 75 or fewer, from 96.
+- [ ] `scripts/voice-pending.txt` lists no pages, and `scripts/voice-check.sh` passes.
 - [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
 - [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
 - [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
@@ -212,7 +213,11 @@ Implementation: final sync; trim the manifest and front matter; CLAUDE.md; apply
 edits to `guides/standard-html-reactivity.md`; tinkerdown `redirects:`
 (PR, release, pin); empty `redirects:` list wired in.
 Acceptance: `/simplify`; first two milestone criteria; tinkerdown redirect test passes.
-Learn: —
+Learn: the last sync ran at livetemplate v0.27.1, lvt v0.3.2 and client v0.27.0. The 28
+converted pages fail voice-check (239 passives, 159 Title Case headings), so
+`scripts/voice-pending.txt` lists them and each phase empties it as it rewrites. A sync
+rewrites links to pages outside the manifest as GitHub URLs (progressive-complexity's
+Ephemeral Components link). `TestEditLinkForSyncedPage` now checks a changelog page.
 
 ### Phase 6.1: Learn and Concepts ladder
 

@@ -1,9 +1,5 @@
 ---
 title: "Contributing to @livetemplate/client"
-source_repo: "https://github.com/livetemplate/client"
-source_path: "CONTRIBUTING.md"
-source_ref: "v0.26.0"
-source_commit: "461d113c1dd11509ce306fdf98dd13fd325c415e"
 ---
 
 # Contributing to @livetemplate/client

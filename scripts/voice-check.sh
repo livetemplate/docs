@@ -6,9 +6,9 @@
 # you bring one down, lower the ceiling in the same commit — that's what stops
 # the next rewrite from undoing this one.
 #
-# Scope is docs-native pages only. Pages with an upstream source_repo are
-# overwritten by cmd/sync, so failing the commit on them would punish the wrong
-# person; fix those at the source repo instead.
+# Scope is docs-native pages only. The changelogs, which keep an upstream
+# source_repo, are overwritten by cmd/sync. Pages listed in voice-pending.txt
+# were mirrored until 2026-11-29 and are skipped until their M2 rewrite.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,6 +38,7 @@ native() {
   local f r
   while IFS= read -r f; do
     r=$(grep -m1 'source_repo:' "$f" 2>/dev/null | sed 's/.*source_repo: *//;s/"//g')
+    grep -qxF "$f" scripts/voice-pending.txt && continue
     case "$r" in *livetemplate/docs|"") echo "$f";; esac
   done < <(find content -name '*.md' | sort)
 }

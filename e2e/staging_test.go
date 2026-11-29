@@ -355,23 +355,23 @@ func TestSidebarWalk(t *testing.T) {
 	}
 }
 
-// TestEditLinkForSyncedPage asserts that a page mirrored from another
-// repo (frontmatter source_repo + source_path set) renders an edit link
-// pointing at THAT repo, not the docs site. Without this, "Edit this
-// page" sends contributors to the wrong repo and edits get lost when
-// the next sync overwrites them.
+// TestEditLinkForSyncedPage asserts that a page copied from another repo
+// (frontmatter source_repo + source_path set; only the changelogs now)
+// renders an edit link pointing at THAT repo, not the docs site. Without
+// this, "Edit this page" sends contributors to the wrong repo and edits get
+// lost when the next sync overwrites them.
 func TestEditLinkForSyncedPage(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
 
 	var href string
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/guides/progressive-complexity"),
+		chromedp.Navigate(baseURL()+"/changelog/livetemplate"),
 		chromedp.AttributeValue(".page-edit-link a", "href", &href, nil, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("locate edit link: %v", err)
 	}
-	want := "https://github.com/livetemplate/livetemplate/edit/main/docs/guides/progressive-complexity.md"
+	want := "https://github.com/livetemplate/livetemplate/edit/main/CHANGELOG.md"
 	if href != want {
 		t.Errorf("synced page edit link = %q, want %q\n  (frontmatter source_repo+source_path should win over site repo)", href, want)
 	}

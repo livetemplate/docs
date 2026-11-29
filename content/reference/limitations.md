@@ -1,9 +1,5 @@
 ---
 title: "Current Limitations"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/references/current-limitations.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
 ---
 
 # Current Limitations
