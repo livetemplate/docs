@@ -17,7 +17,7 @@ Any row of the table turns into an edit form in place, one row at a time.
 ```html include="/examples/patterns/templates/forms/edit-row.tmpl"
 ```
 
-`{{if eq $.EditingID .ID}}` renders the form for the open row and plain cells for the rest. The Edit and Save buttons carry the row ID in `value`.
+`{{if eq $.EditingID .ID}}` renders the form for the open row and plain cells for the rest. The Edit and Save buttons carry the row ID in [`value`](/guides/standard-html-reactivity#reading-the-forms-fields).
 
 ## Handler & state
 
@@ -36,3 +36,5 @@ Any row of the table turns into an edit form in place, one row at a time.
 ## Next steps
 
 - [Click to Edit](/recipes/ui-patterns/forms/click-to-edit): the same idea for a single record.
+- [Bulk Update](/recipes/ui-patterns/forms/bulk-update): change a flag on many rows in one submit.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): remove a row instead of editing it.

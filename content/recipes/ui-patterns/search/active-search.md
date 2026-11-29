@@ -17,7 +17,7 @@ Type in the box and the server filters the contact list as you go.
 ```html include="/examples/patterns/templates/search/active-search.tmpl"
 ```
 
-Because the controller has a `Change` method, the client wires every named field whose `value` comes from the template, as the [Controller pattern](/reference/controller-pattern) describes. Here that's the input's `value="{{.Query}}"`. The client sends a `change` action with `query` 300 ms after typing stops, and the table re-renders.
+The input has no event attribute. Its `value="{{.Query}}"` comes from the template, so the client wires it to the controller's [`Change`](/reference/controller-pattern#live-input-with-change) method. It sends `query` 300 ms after typing stops, and the table re-renders.
 
 ## Handler & state
 
@@ -37,3 +37,5 @@ Because the controller has a `Change` method, the client wires every named field
 ## Next steps
 
 - [URL-Preserved Filters](/recipes/ui-patterns/search/url-filters): filter state that survives a reload.
+- [Large Table](/recipes/ui-patterns/lists/large-table): the same filter over 10,000 rows, with sort and edits.
+- [Live Preview](/recipes/ui-patterns/realtime/live-preview): `Change` that renders what the user types.

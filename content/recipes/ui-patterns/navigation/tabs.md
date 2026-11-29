@@ -36,4 +36,5 @@ The tabs are plain links, and the active one gets `aria-current="page"`. Switchi
 
 ## Next steps
 
-- [SPA Navigation](/recipes/ui-patterns/navigation/spa-navigation): the same interception for every link on a page.
+- [URL Filters](/recipes/ui-patterns/search/url-filters): a search form whose filters live in the query string.
+- [Navigate Action Reference](/reference/navigate): what `Mount` must handle when it runs again.

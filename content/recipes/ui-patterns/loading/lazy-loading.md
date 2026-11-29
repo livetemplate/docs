@@ -27,12 +27,12 @@ One `{{if .Loading}}` branch shows an `aria-busy` spinner, then the content. Wit
 ```go include="/examples/patterns/state_loading.go" region="lazy-loading-state"
 ```
 
-On the first page load `Mount` sets `Loading`. When the WebSocket opens, `OnConnect` starts a goroutine that sends `dataLoaded` with `session.TriggerAction`, and `DataLoaded` writes the content.
+`Mount` sets `Loading`, so the page arrives with the spinner. When the WebSocket opens, `OnConnect` starts a goroutine that sends `dataLoaded` with [`session.TriggerAction`](/recipes/server-push#pushing-from-a-goroutine), and `DataLoaded` writes the content.
 
 <details class="more">
 <summary>Reconnects and Reload</summary>
 
-`Mount` sets `Loading` only when `ctx.Action()` is empty, because it also runs before actions such as `Reload`. `OnConnect` skips the fetch when the data has already arrived, as it has on a reconnect. `Reload` runs the same flow again on demand.
+`Mount` runs again each time the WebSocket connects, so a reconnect shows the spinner and loads the data once more. `Reload` starts the same goroutine on demand, and does nothing while a load is running.
 
 </details>
 
@@ -44,3 +44,4 @@ On the first page load `Mount` sets `Loading`. When the WebSocket opens, `OnConn
 ## Next steps
 
 - [Async Operations](/recipes/ui-patterns/loading/async-operations) — a load the user starts, which can fail.
+- [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — a push for each step of a long job.

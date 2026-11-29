@@ -31,15 +31,6 @@ flowchart TD
     class shown result
 ```
 
-For most slow work, start with [`livetemplate.Async`](/reference/api#async): one method, with the goroutine and the final render handled for you.
-
-<details class="more">
-<summary>Why this page uses two actions instead</summary>
-
-The `apply` function passed to `Async` receives `(state, result, err)` and no `*Context`, so it can't set a flash on the final render. `FetchResult` sets one on both branches, so it has to be a real action. Use the two-action shape when the second render needs `ctx` (a flash, a cookie, navigation), when the work starts outside an action handler, or when it reports progress more than once.
-
-</details>
-
 ## Template
 
 ```html include="/examples/patterns/templates/loading/async-operations.tmpl"
@@ -56,6 +47,8 @@ Every branch reads `.Status`. While it is `loading`, the button reads "Fetching.
 ```
 
 `Fetch` ignores a second click while one fetch runs and checks the session before it changes state. The goroutine then sends `fetchResult` with `session.TriggerAction`.
+
+`FetchResult` sets a flash on both outcomes, and a flash needs the `*Context`. The `apply` function of `Async` gets none, so the demo uses two actions where [`Async`](/recipes/server-push#which-call-to-use) would take one.
 
 ## When to use
 

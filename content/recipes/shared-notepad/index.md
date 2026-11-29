@@ -12,88 +12,44 @@ Build a notepad where each user signs in with BasicAuth, keeps their own notes, 
 ```embed-lvt path="/apps/shared-notepad/" upstream="http://localhost:9091" height="520px"
 ```
 
-Type some text and click Save. Open this page in a second tab and save in one: the other updates. A private window gets a different user and separate notes.
-
-<details class="more">
-<summary>Why the demo above skips the sign-in</summary>
-
-The code below uses `NewDemoBasicAuth`, as do `examples/shared-notepad/` and the e2e suite. The username from the `Authorization` header becomes `ctx.UserID()`.
-
-The embed can't send a password, so it uses `AnonymousAuthenticator`. The controller stays the same.
-
-</details>
-
-<details class="more">
-<summary>How older versions synced tabs</summary>
-
-Before v0.10.0, LiveTemplate ran a controller method named `Sync` on every other tab after every action. [livetemplate#406](https://github.com/livetemplate/livetemplate/pull/406) removed that in favour of an explicit `Publish`, and v0.10.0 made the receiving side opt in with `Subscribe` too.
-
-</details>
-
-## How a save reaches your other tabs
-
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
-flowchart TD
-    save["Save in tab A"] e1@--> store["Write to the user's map"]
-    store e2@--> pub["Publish Refresh to your topic"]
-    pub e3@--> b["Tab B runs Refresh"]
-    b e4@--> reread["Tab B shows the new note"]
-    e1@{ animate: true }
-    e2@{ animate: true }
-    e3@{ animate: true }
-    e4@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    class save you
-    class reread seen
-```
-
-Every tab subscribes to `ctx.SelfTopic()` in `Mount`.
+Type some text and click Save. Open this page in a second tab and save in one: the other updates. The embed can't send a password, so it runs without the sign-in that the code below adds, and keeps one notepad per browser.
 
 ## The state
 
 ```go include="/examples/shared-notepad/controller.go" region="state"
 ```
 
-The three `lvt:"persist"` fields keep the note across reconnects. `Username` has none, because a username sent back by the client can't be trusted, so `Mount` reads it from `ctx.UserID()` each time.
+The three [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload) fields keep the note across reconnects. `Username` has no tag. `Mount` reads it from `ctx.UserID()` each time, so it always matches the signed-in user.
 
 ## BasicAuth sign-in
 
 ```go include="/examples/shared-notepad/handler.go" region="basicauth"
 ```
 
-`NewDemoBasicAuth` accepts any username with the password `demo`; a real app checks a user table. `NewBasicAuthenticator` makes the username `ctx.UserID()`, so `SelfTopic()` becomes `lvt:user:<username>`. Two tabs signed in as alice share it, and alice and bob share nothing.
+`NewDemoBasicAuth` accepts any username with the password `demo`; a real app checks a user table. The username becomes `ctx.UserID()` and the [session group](/guides/sessions#choosing-an-authenticator), so alice's tabs share a note, and alice and bob share nothing.
 
 ## Loading notes in Mount
 
 ```go include="/examples/shared-notepad/controller.go" region="mount"
 ```
 
-`Mount` subscribes the tab, sets `Username` from `ctx.UserID()`, and reads the note from the map under a read lock.
+`Mount` subscribes the tab, sets `Username` from `ctx.UserID()`, and reads the note from the map under a read lock. `noteKey` is the user ID, or the browser's group ID when nobody is signed in.
 
-<details class="more">
-<summary>The Subscribe error, and the lock</summary>
-
-`Mount` returns the `Subscribe` error anyway, though [`SelfTopic()`](/recipes/pubsub) needs no ACL entry.
-
-The `c.mu` lock is the only concurrency control in the recipe. `Save` takes the write lock, and `Mount`, `Refresh` and page loads take the read lock. A production app would use a database transaction in place of `map[string]NotepadState`, with the controller unchanged.
-
-</details>
+The `c.mu` lock is the only concurrency control in the app. `Save` takes the write lock, and `Mount` and `Refresh` take the read lock. A production app would use a database in place of `map[string]NotepadState`, with the controller unchanged.
 
 ## Saving a note
 
 ```go include="/examples/shared-notepad/controller.go" region="save"
 ```
 
-After the write, `ctx.Publish(ctx.SelfTopic(), "Refresh", nil)` queues `Refresh` for the user's other tabs, which run it after this tab gets its response. [Sync across tabs and users](/recipes/pubsub#how-an-update-reaches-another-tab) covers the rest.
+After the write, `Save` [publishes](/recipes/pubsub) `Refresh` to `ctx.SelfTopic()`, and the user's other tabs run it.
 
 ## The Refresh action
 
 ```go include="/examples/shared-notepad/controller.go" region="refresh"
 ```
 
-`Refresh` is an ordinary controller method. The framework reserves no name; it has to match the string in `Publish`.
+`Refresh` is an ordinary controller method, and it reads the note back from the map. Its name has to match the string in `Publish`.
 
 <details class="more">
 <summary>Renaming Refresh</summary>
@@ -102,35 +58,19 @@ Rename the method and the `Publish` call together. During a deploy, a tab on the
 
 </details>
 
-## Keeping the textarea on re-render
+## Keeping the text after Save
 
 ```html include="/examples/shared-notepad/notepad.tmpl" region="textarea"
 ```
 
-`lvt-form:preserve` keeps what the user typed while Save re-renders the article.
-
-<details class="more">
-<summary>What happens without preserve</summary>
-
-Save re-renders the article with a new `SavedAt` time. Without `lvt-form:preserve`, the textarea flashes empty until `{{.Content}}` binds again. [Preserve inputs](/recipes/ui-patterns/forms/preserve-inputs) shows how it combines with `Change()` for a live preview.
-
-</details>
+The client resets a form after a successful submit. `lvt-form:preserve` turns that off, so the textarea keeps the note after Save.
 
 ## Before production
 
-| Concern | This recipe | Production |
-|---|---|---|
-| Persistence | `map[string]NotepadState` in memory | SQLite or Postgres, one row per user; `Save` becomes an `UPDATE` |
-| Auth | BasicAuth with a hardcoded password | `BasicAuthenticator` with bcrypt, or a custom `Authenticator` that checks session tokens |
-| Several instances | One Fly machine, tabs tracked in memory | `WithPubSubBroadcaster` with Redis, so `Publish` reaches the other instances |
-| Audit | No event log | An append-only `audit` table that `Save` writes before returning |
-
-None of these changes the four action methods on `NotepadController`.
+The notes live in a map in memory, and the one password is hardcoded. Store one row per user in a database, so `Save` becomes an `UPDATE`, and check passwords against bcrypt hashes. The controller's methods stay as they are. With [more than one instance](/guides/scaling), a publish also has to reach the tabs connected to the others.
 
 ## Next steps
 
-- [Login](../login/) — form-based session auth with cookies, `OnConnect` and `session.TriggerAction`.
-- [Server push](/recipes/server-push) — `TriggerAction` for work the server starts.
-- [Pubsub](/recipes/pubsub) — sync across tabs and users with `Subscribe` and `Publish`.
-- [Preserve inputs](/recipes/ui-patterns/forms/preserve-inputs) — `lvt-form:preserve` on its own.
+- [Todos](/recipes/todos/) — the same sign-in with a database behind it.
+- [Login](/recipes/login/) — a sign-in form and a cookie in place of BasicAuth.
 - [Authentication reference](/reference/authentication) — the full `Authenticator` interface.

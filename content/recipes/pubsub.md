@@ -194,8 +194,7 @@ The mutex works on one process. On several replicas `c.messages` moves to a shar
 
 ## Recipes and patterns
 
-- [Multi-User Sync](/recipes/ui-patterns/realtime/multi-user-sync) — one value, refreshed in every browser.
-- [Presence Tracking](/recipes/ui-patterns/realtime/presence) — who is here, with join and leave.
+- [Presence and Sync](/recipes/ui-patterns/realtime/presence) — who is here, and one value refreshed in every browser.
 - [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
 - [Chat](/recipes/apps/chat) — a message log your tabs share.
 - [Seat Picker](/recipes/apps/seat-picker) — one seat map, many users.

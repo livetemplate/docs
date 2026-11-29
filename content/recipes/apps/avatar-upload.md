@@ -1,6 +1,6 @@
 ---
 title: "Avatar Upload"
-description: "A profile form that uploads an avatar with validation and an instant preview — a plain file input riding the ordinary form submit, using the default Volume upload mode."
+description: "A profile form that uploads an avatar with validation and an instant preview — a plain file input riding the ordinary form submit, with the limits set in UploadConfig."
 source_repo: "https://github.com/livetemplate/docs"
 source_path: "content/recipes/apps/avatar-upload.md"
 ---
@@ -14,38 +14,26 @@ Build a profile form with an avatar field: the file rides the ordinary form subm
 ```go include="/examples/avatar-upload/main.go" lines="119-128"
 ```
 
-`WithUpload("avatar", …)` declares the field and its limits. With no `Mode`, it uses Volume, the default of the [four upload modes](/reference/uploads#upload-modes). With no `Dir`, the bytes stage to a temp directory, and the app moves them on completion.
-
-<details class="more">
-<summary>Keeping the file where it lands</summary>
-
-Set `Dir: "uploads"` with `Mode: livetemplate.UploadModeVolume`, and LiveTemplate keeps the staged file in a directory you own, with no move step. See [Volume mode](/reference/uploads#volume--staged-to-the-servers-disk). For a stream straight to remote storage, or a browser upload to S3 or GCS, see [Upload Modes](/recipes/apps/upload-modes).
-
-</details>
+`WithUpload("avatar", …)` declares the field and its limits. With no `Mode` it uses [Volume](/reference/uploads#volume--staged-to-the-servers-disk), the default: the bytes stage to a temp directory, and the handler moves them.
 
 ## The form
 
 ```html include="/examples/avatar-upload/avatar-upload.tmpl" lines="34-72"
 ```
 
-The file input has no upload attribute. Its `name="avatar"` pairs it with the `WithUpload("avatar", …)` registration, and the file travels in the form's `multipart/form-data` submit. `{{range .lvt.Uploads "avatar"}}` lists the entries, and `.lvt.UploadError` shows a rejected file. `lvt-form:preserve` stops the client resetting the form after a save.
+The file input has no upload attribute. Its `name="avatar"` pairs it with the `WithUpload("avatar", …)` registration, and the file travels in the form's `multipart/form-data` submit. `{{range .lvt.Uploads "avatar"}}` lists the entries, and `.lvt.UploadError` shows a rejected file. `lvt-form:preserve` stops the client resetting the form after a save, so the name and email stay in their inputs.
 
-<details class="more">
-<summary>Why the progress bar doesn't animate</summary>
-
-On this path the whole file arrives in one multipart POST, so the entry is already complete when it renders. The `<progress>` element reports a finished upload. For byte-by-byte progress, add `lvt-upload="avatar"` to the input, which sends the file in chunks over the WebSocket. See [`upload-autoupload`](https://github.com/livetemplate/docs/tree/main/examples/upload-autoupload) and [Upload Modes](/recipes/apps/upload-modes).
-
-</details>
+The whole file arrives in one POST, so the `<progress>` element only ever reports a finished upload. [File Upload](/recipes/ui-patterns/forms/file-upload) has the chunked version with live progress.
 
 ## Saving the profile
 
 ```go include="/examples/avatar-upload/main.go" lines="29-45"
 ```
 
-```go include="/examples/avatar-upload/main.go" lines="72-88"
+```go include="/examples/avatar-upload/main.go" lines="47-94"
 ```
 
-The form's `name="updateProfile"` routes the submit to `UpdateProfile`, which reads the text fields and the file in one action. `ctx.GetCompletedUploads("avatar")` returns each staged file with its path in `entry.TempPath`. The handler renames it into `uploads/` and puts the URL in state.
+`UpdateProfile` reads the text fields and the file in one action. `ctx.GetCompletedUploads("avatar")` returns each staged file with its path in `entry.TempPath`. The handler renames it into `uploads/` and puts the URL in state, and the template shows it as the avatar.
 
 ## Validation
 
@@ -66,16 +54,16 @@ A client can send a false MIME type. For a security-critical upload, also check 
 
 ## Next steps
 
-- [File Upload pattern](/recipes/ui-patterns/forms/file-upload) — a plain multipart form, and a chunked one with live progress.
-- [Upload reference](/reference/uploads) — full config, helpers, and the mode matrix.
+- [Upload Modes](/recipes/apps/upload-modes) — the same input sent to cloud storage, through the server, or nowhere.
+- [Upload reference](/reference/uploads) — the full config and the template helpers.
 
 ## Appendix
 
-### Running the example
+### Run it
 
 ```bash
 cd examples/avatar-upload
 GOWORK=off go run main.go
 ```
 
-Open <http://localhost:8080>, choose an image, and click **Save Profile**. The avatar appears above the form. The [end-to-end test](https://github.com/livetemplate/docs/blob/main/examples/avatar-upload/avatar-upload_test.go) drives the same flow in a real browser.
+Open <http://localhost:8080>, choose an image, and click **Save Profile**. The avatar appears above the form.

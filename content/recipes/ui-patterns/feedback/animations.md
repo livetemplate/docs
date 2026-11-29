@@ -17,7 +17,7 @@ Add `lvt-fx:animate="fade"`, `"slide"` or `"scale"` to an element and it plays t
 ```html include="/examples/patterns/templates/feedback/animations.tmpl"
 ```
 
-Each row carries a stable `data-key`, so later renders keep the old rows and only the new one animates. The client also records every element it has animated in a `WeakSet` and skips it next time.
+Each row carries a stable [`data-key`](/getting-started/mental-model#lists-and-keys), so later renders keep the old rows. An element animates once, so only the new row moves.
 
 Set `--lvt-animate-duration` (default 500ms) in CSS to change the timing.
 
@@ -38,3 +38,4 @@ Set `--lvt-animate-duration` (default 500ms) in CSS to change the timing.
 ## Next steps
 
 - [Highlight on Change](/recipes/ui-patterns/feedback/highlight) — a flash for elements that change, not appear.
+- [Scrolling and motion](/guides/progressive-complexity#scrolling-and-motion) — the other `lvt-fx:` effects.

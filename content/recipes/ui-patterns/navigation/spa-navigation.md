@@ -21,7 +21,7 @@ Links inside the LiveTemplate wrapper change the page without a full reload. The
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     press["Click a link"] e1@--> path{"Same path?"}
-    path e2@-->|Yes| nav["__navigate__ over WebSocket"]
+    path e2@-->|Yes| nav["Navigate message over WebSocket"]
     nav e3@--> mount["Mount re-renders the page"]
     path e4@-->|No| fetch["Fetch the new page"]
     fetch e5@--> swap["Page swaps in"]
@@ -67,3 +67,4 @@ The client skips links to another origin. For a same-origin link the browser sho
 ## Next steps
 
 - [Tabs](/recipes/ui-patterns/navigation/tabs): one group of query-string links.
+- [Navigate Action Reference](/reference/navigate): the message a same-path link sends.

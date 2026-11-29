@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; in review). Next: Phase 6.2.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; in review). Next: Phase 6.3.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -174,7 +174,7 @@ Milestone:
 - [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
 - [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
 - [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
-- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 12 moves so far).
+- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 18 moves so far).
 - [ ] Each item in § Contradictions is resolved, with the source line that settles it.
 - [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
 
@@ -188,7 +188,7 @@ Milestone:
 - [ ] Env vars: api 623-633 lists 9 of configuration's 13.
 - [ ] `UploadConfig`: api 670 and uploads 260 lack `Mode` and `Dir`.
 - [x] Error display: error-handling's examples now use `ErrorTag` and `AriaInvalid` (error-handling 116-117). ✅ 6.1
-- [ ] `ctx.Action() == ""`: taught in url-filters, tabs, lazy-loading; controller-pattern 174 calls it the older idiom.
+- [x] `ctx.Action() == ""`: always true in `Mount` (mount.go:718, 975, 1268). No recipe or pattern teaches it; controller-pattern explains why. ✅ 6.2 (navigate.md follows in 6.3)
 
 ## Constraints
 
@@ -247,7 +247,17 @@ Audit: list each page's side quests from `audit-2026-11-29/A-core.md` and `B-app
 Implementation: the drops and merges in § Pages for recipes, apps and ui-patterns; replace restated
 concepts with a clause and a link; `ctx.Action()` idiom.
 Acceptance: `/simplify`; page count; meta grep.
-Learn: —
+Learn: 82 pages after this phase (target 75 or fewer; 6.3 and 6.4 hold the rest of the merges).
+Inside `Mount`, `ctx.Action()` is always `""` (mount.go:718, 975, 1268), so the guards in
+`examples/patterns` never skipped anything; they are removed, not replaced with `IsInitialMount`, which
+would have stopped tab and filter links from reading the query on a navigate. Lazy Loading's
+`!state.Loading` guard in `OnConnect` was dead for the same reason. The Shared Notepad demo on the site ran
+with `AnonymousAuthenticator`, whose user ID is `""`, so every visitor shared one notepad; `noteKey` now
+falls back to the session group. Demo templates carried `Tier 1/2` headings and version notes that the
+pages include; those are gone. Merged pattern pages keep both demos, and the catalog links each demo to
+its page through `PatternLink.Doc`. Facts only `apps/counter` had (its run commands, the
+`AnonymousAuthenticator` wiring include, a two-of-six-values update JSON) were dropped; `apps/index`
+keeps "Running an app". `/apps/draft-form/no-js/` is now embedded on no page.
 
 ### Phase 6.3: Reference and Deploy
 
@@ -274,5 +284,6 @@ Learn: —
 | The validation inference table and the infinite-scroll chat recipe were cut from progressive-complexity. 6.3 checks error-handling covers the first; 6.2 the second. | gap | low | open |
 | `Tier 1/2` wording for plain HTML vs `lvt-*` is no longer defined; removed from the reference pages that used it. `guides/scaling.md` keeps its own deployment tiers. | note | low | resolved 6.1 |
 | Client: a scoped trigger such as `lvt-el:addClass:on:saveDraft:pending` can't match a camelCase action, because HTML lowercases attribute names and `matchesEvent` compares exactly (`dom/reactive-attributes.ts:209`, `dom/directives.ts:129`). The page warns; needs a client issue. | risk | medium | open |
-| `ClearAllFlash` exists (context.go:744), so navigate 101 is the wrong side of that contradiction; navigate.md is a 6.3 page. `ctx.Action() == ""` is always true in `Mount` (mount.go:718); 6.2 replaces the guards with `IsInitialMount`. | note | low | open |
+| Live Preview sits under Real-Time but is about typing into a form; moving it to Forms changes its URL and catalog group. | question | low | open |
+| `ClearAllFlash` exists (context.go:744), so navigate 101 is the wrong side of that contradiction; navigate.md is a 6.3 page. `ctx.Action() == ""` is always true in `Mount` (mount.go:718); 6.2 removed the guards. navigate.md 47-66 still teaches the idiom (6.3). | note | low | open |
 | livetemplate#569 drops the v0.8.38 callout and adds the sync-across-tabs diagram upstream; the last sync picks it up only if it's released first. | risk | low | resolved 2026-11-29: Phase 6.0 applies both edits to the docs copy after the cut, so the site doesn't wait on #569. #569 merged 2026-11-29 (d41effeb). |

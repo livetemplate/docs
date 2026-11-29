@@ -17,7 +17,7 @@ Pick a make, and the server refills the model list and selects the first model.
 ```html include="/examples/patterns/templates/lists/value-select.tmpl"
 ```
 
-Both selects sit in one form, and changing the make runs `Change`. The model options come from `.Models`, and the model select stays `disabled` until the user picks a make.
+Both selects sit in one form, and changing either runs [`Change`](/reference/controller-pattern#live-input-with-change). The model options come from `.Models`, and the model select stays `disabled` until the user picks a make.
 
 ## Handler & state
 
@@ -36,4 +36,5 @@ Both selects sit in one form, and changing the make runs `Change`. The model opt
 
 ## Next steps
 
-- [Click to Load](/recipes/ui-patterns/lists/click-to-load): a list that grows on demand.
+- [Active Search](/recipes/ui-patterns/search/active-search): `Change` on a text input.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation): `Change` that returns field errors.

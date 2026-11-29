@@ -1,26 +1,19 @@
 ---
 title: "Login"
-description: "Form login as a controller action: a POST sets an HttpOnly cookie with ctx.SetCookie, OnConnect pushes a welcome message with session.TriggerAction, and a second POST logs out."
+description: "Form login as a controller action: a POST sets an HttpOnly cookie with ctx.SetCookie and redirects to the dashboard, and a second POST deletes the cookie and logs out."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/recipes/login/index.md
 ---
 
 # Login
 
-Build a login form that runs as a controller action: it sets a session cookie, redirects to a dashboard, and the server then pushes a welcome message to the page.
+Build a login form that runs as a controller action: it sets a session cookie and redirects to a dashboard. Logging out is a second action that deletes the cookie.
 
 ## Try it
 
 **[Launch the login demo →](/apps/login/)**
 
-Sign in with any username and the password `secret`. About half a second after the dashboard loads, a welcome message appears. The server pushes it unprompted.
-
-<details class="more">
-<summary>Why the demo opens at its own URL</summary>
-
-The form posts straight to the current URL. Inside an inline embed that URL is the docs page, so the `Login` action would never run. Any recipe that needs real browser navigation, such as a cookie set on a redirect, opens the same way.
-
-</details>
+Sign in with any username and the password `secret`. About half a second after the dashboard loads, the server pushes a welcome message.
 
 ## From form to welcome message
 
@@ -50,14 +43,14 @@ The login and the redirect are ordinary HTTP. Everything after the dashboard loa
 ```go include="/examples/login/controller.go" region="state"
 ```
 
-The state holds what the template needs for either the login form or the dashboard. Fields tagged `lvt:"persist"` survive a WebSocket reconnect. `ServerMessage` has no tag, because `OnConnect` sets it again on every connection, and a persisted copy would show stale text.
+The state holds what the template needs for either the login form or the dashboard. `IsLoggedIn` carries [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload), so the page load after the redirect still knows the user signed in. `ServerMessage` has no tag, because the server sets it again on every connection, and a persisted copy would show stale text.
 
 ## The login form
 
 ```html include="/examples/login/auth.html" region="loginform"
 ```
 
-`lvt-form:no-intercept` tells the client to leave the submit to the browser. The form posts as `application/x-www-form-urlencoded`, the button's `name` (`login`) picks the action, and the response is a 303 redirect.
+`lvt-form:no-intercept` tells the client to leave the submit to the browser. The form posts as `application/x-www-form-urlencoded` to `Login`, and the response is a 303 redirect.
 
 So the form works the same with JavaScript on or off, and the `Set-Cookie` header arrives on a real page load.
 
@@ -66,10 +59,10 @@ So the form works the same with JavaScript on or off, and the `Set-Cookie` heade
 ```go include="/examples/login/controller.go" region="login"
 ```
 
-- **`livetemplate.NewFieldError("field", err)`** ties an error to one input. `{{.lvt.ErrorTag "username"}}` and `{{.lvt.AriaInvalid "username"}}` show it, and the form keeps what the user typed.
 - **`ctx.SetCookie(&http.Cookie{...})`** sets the cookie from the action. The `Set-Cookie` header goes out on the redirect, so the browser stores it before the WebSocket connects.
 - **`return state, ctx.Redirect("", http.StatusSeeOther)`** returns the new state, and the response is a 303. The browser follows it, and the next GET renders the dashboard.
-- **`ctx.SetFlash("error", "Invalid credentials")`** stores a message in a cookie for the next render, which reads it with `{{.lvt.FlashTag "error"}}`.
+
+An empty field returns a [field error](/reference/error-handling#showing-errors), and a wrong password sets a flash. Neither sets the cookie.
 
 <details class="more">
 <summary>Why the redirect target is empty</summary>
@@ -94,40 +87,23 @@ Mount the app under a pattern with a trailing slash (`/apps/login/`). Without it
 ```go include="/examples/login/controller.go" region="onconnect"
 ```
 
-When the WebSocket connects, `OnConnect` saves the session handle from `ctx.Session()` and starts a goroutine. It returns straight away so the connection can finish opening.
-
-```go include="/examples/login/controller.go" region="serverpush"
-```
-
-The goroutine waits 500 ms for the dashboard to render, then calls `session.TriggerAction("serverWelcome", data)`. That runs `ServerWelcome` as if the browser had sent it, and the page gets a patch for `<ins id="server-welcome-message">`.
-
-<details class="more">
-<summary>Where the session handle goes in a real app</summary>
-
-`ctx.Session()` returns the handle that `ctx.Publish` and `session.TriggerAction` both use. The controller's `sessions` map stands in for a `SessionStore` and a pubsub channel.
-
-Background job results and subscription updates reach the page the same way. [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) say when to use `Publish` and when to use `TriggerAction`.
-
-</details>
+When the WebSocket connects, `OnConnect` starts a goroutine for a signed-in user and returns straight away. Half a second later the goroutine calls `session.TriggerAction("serverWelcome", data)`, which is [server push](/recipes/server-push#pushing-from-a-goroutine).
 
 ## Logging out
 
 ```go include="/examples/login/controller.go" region="logout"
 ```
 
-Logout is another `lvt-form:no-intercept` form and another action. `ctx.DeleteCookie` sends `Set-Cookie: session_token=; MaxAge=-1`, and the redirect lands on the login form.
+Logout is another `lvt-form:no-intercept` form and another action. `ctx.DeleteCookie` expires the cookie, and the redirect lands on the login form.
 
 ## Before production
 
 - **Check the session on every request.** Nothing here verifies that `session_<username>_<timestamp>` came from a real login. Use the cookie as a key into a session store, and reject tokens it doesn't hold.
 - **Hash passwords.** Store bcrypt or argon2 hashes and compare with `subtle.ConstantTimeCompare`.
-- **Add an `Authenticator`.** Without one, each browser gets its own session group. Have `Authenticate` look up the session store, so every action has a `ctx.UserID()`.
-
-The cookie, the form, `OnConnect` and `TriggerAction` stay as they are.
+- **Add an [authenticator](/guides/sessions#choosing-an-authenticator).** Have it look up the session store, so every action has a `ctx.UserID()`.
 
 ## Next steps
 
-- [Reference — Authentication](/reference/authentication) — the `Authenticator` interface.
-- [Reference — Session](/reference/session) — `session.TriggerAction`, `SessionStore` and session groups.
-- [Shared Notepad](../shared-notepad/) — BasicAuth, state per user, and sync across tabs.
-- [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) — when to use `Publish` and when to use `TriggerAction`.
+- [Authentication reference](/reference/authentication#cookie-operations) — the cookie and redirect methods in full.
+- [Todos](/recipes/todos/) — sign-in through `BasicAuthenticator`, and a list per user.
+- [Flash Messages](/recipes/ui-patterns/feedback/flash-messages) — the message a wrong password shows, on its own.

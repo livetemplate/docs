@@ -267,8 +267,9 @@ func main() {
 	// the embed here uses AnonymousAuthenticator because tinkerdown's
 	// embed-lvt server-side prefetch can't forward Authorization headers.
 	// Same-browser tabs share the cookie, so the Publish-to-SelfTopic
-	// multi-tab refresh story still works in the embed; cross-browser
-	// users get different identities for the isolation demo.
+	// multi-tab refresh story still works in the embed. With nobody signed
+	// in, the controller keys notes by session group, so each browser gets
+	// its own.
 	mux.Handle("/apps/shared-notepad/", http.StripPrefix("/apps/shared-notepad", notepad.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 		livetemplate.WithAuthenticator(&livetemplate.AnonymousAuthenticator{}),

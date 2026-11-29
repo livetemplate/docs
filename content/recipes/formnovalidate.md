@@ -1,6 +1,6 @@
 ---
 title: "Skip validation with formnovalidate"
-description: "Let one button on a form bypass server-side validation — a 'Save draft' next to 'Publish' — using the standard HTML formnovalidate attribute, honored with or without JavaScript and with no client code."
+description: "Let one button on a form bypass server-side validation — a 'Save draft' next to 'Publish' — using the standard HTML formnovalidate attribute, honored by the browser and by the server."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/recipes/formnovalidate.md
 ---
@@ -35,7 +35,7 @@ flowchart TD
     class result,saved seen
 ```
 
-The server check runs even when a client skips the browser's.
+The server check runs even when a client skips the browser's, and with [JavaScript off](/recipes/progressive-enhancement/#with-no-javascript) too.
 
 ## The form
 
@@ -49,34 +49,11 @@ The server check runs even when a client skips the browser's.
 ```go include="/examples/draft-form/draft.go" lines="21-48"
 ```
 
-Both handlers call `ctx.ValidateForm()`. It returns `nil` straight away when the clicked button carries `formnovalidate` in your template.
+Both handlers call [`ctx.ValidateForm()`](/reference/error-handling#rules-from-html-attributes). It returns `nil` straight away when the clicked button carries `formnovalidate` in your template.
 
 It skips the form rules and nothing else. So put checks that must always hold, such as ownership, quotas and sanitizing input, in the handler outside `ValidateForm()`.
 
-<details class="more">
-<summary>How the server knows which button submitted the form</summary>
-
-When it parses the template, the framework records every submit button that carries `formnovalidate` in the form schema (`FormSchema.NoValidateSubmitters`, keyed by the button's `name`). On each request it compares the button that submitted the form against that list.
-
-The check uses the button, not the action, so it still works with `lvt-on:submit` routing, where the action and the button differ.
-
-</details>
-
-## Without JavaScript
-
-```embed-lvt path="/apps/draft-form/no-js/" upstream="http://localhost:9091" height="320px"
-```
-
-This copy of the app runs with `WithWebSocketDisabled()`. With JavaScript off, the browser posts the form itself, and the server still skips validation for **Save draft**.
-
-<details class="more">
-<summary>How save-draft finds the SaveDraft method</summary>
-
-Without JavaScript, the button's `name` is the action as it stands. Action names match in kebab-case, camelCase, snake_case and PascalCase, so `name="save-draft"` runs the Go method `SaveDraft` with no hidden `lvt-action` field.
-
-</details>
-
 ## Next steps
 
-- [Transports & Progressive Enhancement](/recipes/progressive-enhancement/) — how these form posts work without JavaScript, and their CSRF protection.
-- [Recipes](/recipes/) — more apps built from plain HTML.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation) — the rules checked as the user types.
+- [Login](/recipes/login/) — field errors and a flash on a sign-in form.

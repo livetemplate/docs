@@ -37,7 +37,7 @@ flowchart TD
     class c,f seen
 ```
 
-A publish skips the connection that sent it. So `SelectSeat` updates Alice's own view, and `Refresh` updates everyone else's.
+`SelectSeat` updates Alice's own view, and the [publish](/recipes/pubsub) runs `Refresh` for everyone else.
 
 ## The seat buttons
 
@@ -52,7 +52,7 @@ A publish skips the connection that sent it. So `SelectSeat` updates Alice's own
 <button name="confirm">Book 2 seats</button>
 ```
 
-The button's `name` picks the Go method, and its `value` carries the seat id, which the server reads with `ctx.GetString("value")`. The markup carries no `hx-*`, `x-*` or `lvt-*` attributes.
+Each seat is a button whose `value` carries the seat id, which `SelectSeat` reads with `ctx.GetString("value")`. The markup has no `lvt-*` attributes.
 
 ## A topic every user shares
 
@@ -65,23 +65,16 @@ The button's `name` picks the Go method, and its `value` carries the seat id, wh
 ```go include="/examples/seat-picker/seatpicker.go" lines="197-217"
 ```
 
-Every connection subscribes to `event/main` in `Mount`, and every change publishes `Refresh` to it. Topics you name stay denied until `WithTopicACL` admits them.
-
-<details class="more">
-<summary>How this differs from chat and todos</summary>
-
-The [chat](/recipes/apps/chat) and [todos](/recipes/todos/) recipes sync one user's own tabs through `ctx.SelfTopic()`. This one syncs across users, so it needs a topic that every session can join. Both the clicker and everyone else end up running `project` and getting a diff, the same [update cycle](/getting-started/mental-model#the-update-cycle) as any action.
-
-</details>
+Every connection subscribes to `event/main` in `Mount`, and every change publishes `Refresh` to it. `SelfTopic()` would reach only the clicker's own tabs. A named topic reaches every session, once the [topic ACL](/recipes/pubsub#allowing-a-named-topic) admits it.
 
 ## Who owns a seat
 
-A seat belongs to the visitor's session id, `ctx.GroupID()`, which comes from the anonymous-session cookie. The name they type is only a label.
+A seat belongs to the visitor's [session group](/guides/sessions), `ctx.GroupID()`. The name they type is only a label.
 
 <details class="more">
 <summary>Why not key on the name</summary>
 
-Anyone can type "Alice". If the name owned the seat, anyone could release Alice's seats. The session id is hard to guess, and the server reads it from the request on every action, so it never sits in the state the client sends back. In an app with sign-in, key on the user id the same way. Two browsers are two sessions, and so two owners.
+Anyone can type "Alice". If the name owned the seat, anyone could release Alice's seats. The group ID is hard to guess, and the server reads it from the request on every action, so it never sits in the state the client sends back. In an app with sign-in, key on the user id the same way. Two browsers are two sessions, and so two owners.
 
 </details>
 
@@ -91,7 +84,9 @@ Anyone can type "Alice". If the name owned the seat, anyone could release Alice'
 
 ## Next steps
 
-- [Pubsub](/recipes/pubsub) — topics, the ACL and scaling past one server.
+- [Presence and Sync](/recipes/ui-patterns/realtime/presence) — who else is on the page, on the same kind of topic.
+- [Chat](/recipes/apps/chat) — a message list on the controller.
+- [Scaling](/guides/scaling) — a publish that has to reach more than one server.
 
 ## Appendix
 
@@ -102,4 +97,4 @@ cd examples/seat-picker
 GOWORK=off go run ./cmd
 ```
 
-Open it in two different browsers, join under two names, and pick seats. The full source is in [`examples/seat-picker/`](https://github.com/livetemplate/docs/tree/main/examples/seat-picker). The two-browser [end-to-end test](https://github.com/livetemplate/docs/blob/main/examples/seat-picker/seat_picker_test.go) drives two Chrome sessions the same way and fails on any inline event handler or inline style.
+Open it in two different browsers, join under two names, and pick seats. The full source is in [`examples/seat-picker/`](https://github.com/livetemplate/docs/tree/main/examples/seat-picker).

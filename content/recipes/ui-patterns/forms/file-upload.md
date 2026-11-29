@@ -17,7 +17,7 @@ One handler takes a file two ways: a plain multipart form, or a chunked upload w
 ```html include="/examples/patterns/templates/forms/file-upload.tmpl"
 ```
 
-The first form is a standard `multipart/form-data` form and works without JavaScript. The second adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket, and `{{range .lvt.Uploads "chunked-doc"}}` renders each file's progress.
+The first form is a standard `multipart/form-data` form, so it [works without JavaScript](/recipes/progressive-enhancement/). The second adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket, and `{{range .lvt.Uploads "chunked-doc"}}` renders each file's progress.
 
 ## Handler & state
 
@@ -29,18 +29,15 @@ The first form is a standard `multipart/form-data` form and works without JavaSc
 
 `WithUpload` declares each field and its size caps. `chunked-doc` uses 1 KB chunks so the progress bar moves on small files. `Upload` reads the completed entries and flashes the file name.
 
-<details class="more">
-<summary>Where the bytes go</summary>
-
-Neither field sets `Mode`, so both use the default, Volume: the bytes land on the server's disk, and the handler reads them from `entry.TempPath`. The [other upload modes](/reference/uploads#upload-modes) send the bytes elsewhere.
-
-</details>
+Neither field sets `Mode`, so the bytes land on the server's disk, the default of the four [upload modes](/reference/uploads#upload-modes).
 
 ## When to use
 
-- Any file input.
+- A file sent along with a form.
+- Large files, where the chunked form shows progress.
 
 ## Next steps
 
 - [Upload Modes](/recipes/apps/upload-modes): one input, four destinations for the bytes.
-- [Uploads](/reference/uploads): the full upload reference.
+- [Avatar Upload](/recipes/apps/avatar-upload): an upload that ends up on the page.
+- [Resetting and keeping form input](/recipes/ui-patterns/forms/form-reset): why both forms carry `lvt-form:preserve`.

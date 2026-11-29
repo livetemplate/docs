@@ -27,7 +27,7 @@ Each link carries the full query string, keeping the other parameter as it is. T
 ```go include="/examples/patterns/state_search.go" region="url-filters-state"
 ```
 
-`Mount` reads `status` and `sort` from the URL query. A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run `Mount`, which reads the query again.
+[`Mount`](/reference/controller-pattern#mount) reads `status` and `sort` from the URL query. A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run `Mount`, which reads the query again.
 
 ## When to use
 
@@ -37,3 +37,4 @@ Each link carries the full query string, keeping the other parameter as it is. T
 ## Next steps
 
 - [Active Search](/recipes/ui-patterns/search/active-search): filter by typed text instead of fixed links.
+- [Tabs](/recipes/ui-patterns/navigation/tabs): the same query-string links, used to switch panels.

@@ -29,14 +29,19 @@ flowchart TD
     class seen result
 ```
 
-The client retries on its 20-second heartbeat, or when the tab becomes visible or the network returns. The server finds the persisted fields by the session cookie's group.
+<details class="more">
+<summary>When the client reconnects</summary>
+
+The client retries on its 20-second heartbeat, or when the tab becomes visible or the network returns.
+
+</details>
 
 ## Template
 
 ```html include="/examples/patterns/templates/realtime/reconnection.tmpl"
 ```
 
-The notes form carries `lvt-form:preserve`, so the client doesn't reset it after Save Notes succeeds.
+The notes form carries [`lvt-form:preserve`](/guides/progressive-complexity#forms-and-links), so the client doesn't reset it after Save Notes succeeds.
 
 ## Handler & state
 
@@ -46,14 +51,9 @@ The notes form carries `lvt-form:preserve`, so the client doesn't reset it after
 ```go include="/examples/patterns/state_realtime.go" region="reconnection-state"
 ```
 
-The actions are ordinary. The `lvt:"persist"` tags do the work.
+Neither action does anything about the reconnect. `Counter` and `Notes` carry [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload), so the server saves them after each action and restores them on the next connection.
 
-<details class="more">
-<summary>Surviving a server restart</summary>
-
-The default session store lives in memory, so a restart loses it. The [Session reference](/reference/session) covers a store that outlives the process.
-
-</details>
+The demo keeps them in the default [session store](/guides/sessions#session-stores), which lives in memory. So a server restart loses both.
 
 ## When to use
 
@@ -62,4 +62,5 @@ The default session store lives in memory, so a restart loses it. The [Session r
 
 ## Next steps
 
-- [Pubsub](/recipes/pubsub#a-shared-message-log) — per-connection state that does not persist across tabs.
+- [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — persisted fields on a job that is still running.
+- [Presence and Sync](/recipes/ui-patterns/realtime/presence) — state that every user shares.

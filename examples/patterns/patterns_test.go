@@ -683,11 +683,11 @@ func TestFileUpload(t *testing.T) {
 		if !strings.Contains(html, "File Upload") {
 			t.Error("Page heading not found")
 		}
-		if !strings.Contains(html, "Tier 1") {
-			t.Error("Tier 1 section not found")
+		if !strings.Contains(html, "Standard HTML") {
+			t.Error("standard HTML section not found")
 		}
-		if !strings.Contains(html, "Tier 2") {
-			t.Error("Tier 2 section not found")
+		if !strings.Contains(html, "Chunked with progress") {
+			t.Error("chunked section not found")
 		}
 	})
 

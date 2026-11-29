@@ -17,7 +17,7 @@ A button opens a native `<dialog>` with a form. A valid save closes it, and an e
 ```html include="/examples/patterns/templates/navigation/modal-dialog.tmpl"
 ```
 
-`command="show-modal"` and `commandfor` open the dialog with no script, as does the `#edit-dialog` link. `AriaInvalid` and `ErrorTag` show each field's error.
+`command="show-modal"` and `commandfor` open the dialog with no script, as does the `#edit-dialog` link. [`AriaInvalid` and `ErrorTag`](/reference/error-handling#showing-errors) show each field's error.
 
 <details class="more">
 <summary>Why the dialog stays open on an error</summary>
@@ -44,3 +44,4 @@ The form posts through LiveTemplate. When the response reports success, the clie
 ## Next steps
 
 - [Confirm Dialog](/recipes/ui-patterns/navigation/confirm-dialog): a yes/no dialog before a destructive action.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation): the same field errors on a form in the page.

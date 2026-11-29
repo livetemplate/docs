@@ -43,7 +43,7 @@ func (c *NotepadController) Mount(state NotepadState, ctx *livetemplate.Context)
 	}
 	state.Username = ctx.UserID()
 	c.mu.RLock()
-	if saved, ok := c.notes[ctx.UserID()]; ok {
+	if saved, ok := c.notes[noteKey(ctx)]; ok {
 		state.Content = saved.Content
 		state.CharCount = saved.CharCount
 		state.SavedAt = saved.SavedAt
@@ -65,7 +65,7 @@ func (c *NotepadController) Save(state NotepadState, ctx *livetemplate.Context) 
 	state.SavedAt = time.Now().Format("15:04:05")
 
 	c.mu.Lock()
-	c.notes[ctx.UserID()] = state
+	c.notes[noteKey(ctx)] = state
 	c.mu.Unlock()
 
 	// Propagate Publish's error rather than log-and-swallow: the only errors
@@ -101,7 +101,7 @@ func (c *NotepadController) Change(state NotepadState, ctx *livetemplate.Context
 // for clearer control over when peers actually refresh.
 func (c *NotepadController) Refresh(state NotepadState, ctx *livetemplate.Context) (NotepadState, error) {
 	c.mu.RLock()
-	if saved, ok := c.notes[ctx.UserID()]; ok {
+	if saved, ok := c.notes[noteKey(ctx)]; ok {
 		state.Content = saved.Content
 		state.CharCount = saved.CharCount
 		state.SavedAt = saved.SavedAt
@@ -111,3 +111,13 @@ func (c *NotepadController) Refresh(state NotepadState, ctx *livetemplate.Contex
 }
 
 // <<< region:refresh
+
+// noteKey picks whose notes a request reads and writes: the signed-in user's,
+// or this browser's when nobody is signed in. Without the fallback every
+// anonymous visitor would share the notes stored under the empty user ID.
+func noteKey(ctx *livetemplate.Context) string {
+	if id := ctx.UserID(); id != "" {
+		return "user:" + id
+	}
+	return "group:" + ctx.GroupID()
+}

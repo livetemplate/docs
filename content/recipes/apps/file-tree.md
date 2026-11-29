@@ -1,6 +1,6 @@
 ---
 title: "File Tree"
-description: "A directory tree rendered by a template that invokes itself — the recursive shape template inlining cannot express, with updates that scope to a single leaf instead of re-sending the branch."
+description: "A directory tree of any depth, rendered by a template that invokes itself. A change deep in the tree updates one node, and a depth limit stops data that refers to itself."
 source_repo: "https://github.com/livetemplate/docs"
 source_path: "content/recipes/apps/file-tree.md"
 ---
@@ -23,25 +23,9 @@ Expand a folder or star a file. Each control is a plain `<button name="...">` in
 
 `node` renders one entry. For a directory, it loops over the children and invokes `node` again, to whatever depth the data goes.
 
-Each `<li>` takes its `data-key` from the full path, not the name. Two `README.md` files in different folders are different nodes, and a key on the name would let the diff move the wrong row.
+Each `<li>` takes its [`data-key`](/getting-started/mental-model#lists-and-keys) from the full path, not the name. Two `README.md` files in different folders are different nodes, and a key on the name would let the diff move the wrong row.
 
-<details class="more">
-<summary>Why recursion failed before v0.19.0</summary>
-
-LiveTemplate inlines `{{template}}` calls when it parses: it splices the invoked body into the caller and gets one flat template to split into statics and dynamics. A call to itself never stops expanding, so the parser rejected recursion.
-
-From v0.19.0, the parser finds templates that reach themselves and leaves those calls un-inlined. It evaluates them at build time as nested tree nodes, which keeps the recursive part inside the reactive tree instead of falling back to plain HTML.
-
-</details>
-
-<details class="more">
-<summary>How a change deep in the tree stays small</summary>
-
-The recursion produces nested structure, so a change diffs against it. Starring `query.go`, four levels down, sends an update addressed to that one node. The sibling `migrate.go` keeps its DOM node, and the end-to-end test checks that.
-
-Before per-leaf diffing, a change under a branch re-sent the whole branch. On a five-level tree that was about 100 times the bytes of the change.
-
-</details>
+A change deep in the tree stays small. Starring `query.go`, four levels down, sends an update addressed to that one node, and its sibling `migrate.go` keeps its DOM node.
 
 <details class="more">
 <summary>The depth limit</summary>
@@ -53,3 +37,4 @@ Data that refers to itself would recurse forever, so invocation depth stops at 1
 ## Next steps
 
 - [Sortable List](/recipes/ui-patterns/lists/sortable) — keyed rows that the user reorders.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a keyed list that loses one row.

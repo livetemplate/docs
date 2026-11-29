@@ -32,8 +32,8 @@ func TestBreadcrumbPillsNavigate(t *testing.T) {
 		{"Learn", "/getting-started/install", "Learn", "/getting-started/", "Learn"},
 		{"Concepts", "/guides/standard-html-reactivity", "Concepts", "/guides/", "Concepts"},
 		{"Reference", "/reference/api", "Reference", "/reference/", "Reference"},
-		{"Recipes", "/recipes/apps/counter", "Recipes", "/recipes/", "Recipes"},
-		{"Apps", "/recipes/apps/counter", "Apps", "/recipes/apps/", "App Recipes"},
+		{"Recipes", "/recipes/formnovalidate", "Recipes", "/recipes/", "Recipes"},
+		{"Apps", "/recipes/apps/chat", "Apps", "/recipes/apps/", "App Recipes"},
 		{"UIPatterns", "/recipes/ui-patterns/forms/click-to-edit", "UI Patterns", "/recipes/ui-patterns/", "UI Pattern Recipes"},
 	}
 

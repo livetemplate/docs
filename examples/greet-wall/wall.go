@@ -33,7 +33,7 @@ type State struct {
 
 const (
 	wallTopic = "wall" // shared cross-user topic (no ':' — developer-topic grammar)
-	maxWall   = 20      // ring-buffer cap: the wall is ephemeral and bounded
+	maxWall   = 20     // ring-buffer cap: the wall is ephemeral and bounded
 
 	// throttle rate-limits greetings per session group so one visitor can't
 	// flood the public wall by holding the button.
@@ -150,8 +150,8 @@ func (c *Controller) Greet(s State, ctx *livetemplate.Context) (State, error) {
 	s.Wall = c.snapshot()
 	c.mu.Unlock()
 
-	_ = ctx.Publish(ctx.SelfTopic(), "Refresh", nil)  // Step 5: your other tabs
-	_ = ctx.Publish(wallTopic, "WallRefresh", nil)    // Step 6: every other visitor
+	_ = ctx.Publish(ctx.SelfTopic(), "Refresh", nil) // Step 5: your other tabs
+	_ = ctx.Publish(wallTopic, "WallRefresh", nil)   // Step 6: every other visitor
 	return s, nil
 }
 

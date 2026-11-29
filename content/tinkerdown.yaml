@@ -58,8 +58,6 @@ navigation:
     pages:
       - title: "Recipes Overview"
         path: "recipes/index.md"
-      - title: "Counter"
-        path: "recipes/apps/counter.md"
       - title: "Skip Validation (formnovalidate)"
         path: "recipes/formnovalidate.md"
       - title: "Uploads"
@@ -67,9 +65,9 @@ navigation:
 
   # UI Patterns — one page per pattern (live embed + code + when-to-use).
   # tinkerdown only serves pages registered in nav, so every pattern page is
-  # listed here. The section is collapsed by default; its 31 patterns nest
+  # listed here. The section is collapsed by default; its 28 pattern pages nest
   # under collapsible category groups (also collapsed) so the sidebar stays
-  # scannable instead of one flat 31-item list. The Overview page is the hub.
+  # scannable instead of one flat 28-item list. The Overview page is the hub.
   - title: "UI Patterns"
     path: "recipes/ui-patterns"
     collapsed: true
@@ -87,21 +85,17 @@ navigation:
             path: "recipes/ui-patterns/forms/inline-validation.md"
           - title: "Bulk Update"
             path: "recipes/ui-patterns/forms/bulk-update.md"
-          - title: "Reset User Input"
-            path: "recipes/ui-patterns/forms/reset-input.md"
+          - title: "Resetting and keeping form input"
+            path: "recipes/ui-patterns/forms/form-reset.md"
           - title: "File Upload"
             path: "recipes/ui-patterns/forms/file-upload.md"
-          - title: "Preserving File Inputs"
-            path: "recipes/ui-patterns/forms/preserve-inputs.md"
       - title: "Lists & Data"
         collapsed: true
         pages:
           - title: "Delete Row"
             path: "recipes/ui-patterns/lists/delete-row.md"
-          - title: "Click to Load"
-            path: "recipes/ui-patterns/lists/click-to-load.md"
-          - title: "Infinite Scroll"
-            path: "recipes/ui-patterns/lists/infinite-scroll.md"
+          - title: "Loading more rows"
+            path: "recipes/ui-patterns/lists/pagination.md"
           - title: "Value Select"
             path: "recipes/ui-patterns/lists/value-select.md"
           - title: "Sortable List"
@@ -151,9 +145,7 @@ navigation:
       - title: "Real-Time & Multi-User"
         collapsed: true
         pages:
-          - title: "Multi-User Sync"
-            path: "recipes/ui-patterns/realtime/multi-user-sync.md"
-          - title: "Presence Tracking"
+          - title: "Presence and Sync"
             path: "recipes/ui-patterns/realtime/presence.md"
           - title: "Reconnection Recovery"
             path: "recipes/ui-patterns/realtime/reconnection.md"
@@ -263,6 +255,12 @@ navigation:
 # Old paths of pages that moved or merged. Each answers 301 to its new home
 # (tinkerdown >= v0.12.0). Add a line whenever a page is renamed or removed.
 redirects:
+  /recipes/apps/counter: /getting-started/introduction
+  /recipes/ui-patterns/forms/reset-input: /recipes/ui-patterns/forms/form-reset
+  /recipes/ui-patterns/forms/preserve-inputs: /recipes/ui-patterns/forms/form-reset
+  /recipes/ui-patterns/lists/click-to-load: /recipes/ui-patterns/lists/pagination
+  /recipes/ui-patterns/lists/infinite-scroll: /recipes/ui-patterns/lists/pagination
+  /recipes/ui-patterns/realtime/multi-user-sync: /recipes/ui-patterns/realtime/presence
   /getting-started/your-first-app: /getting-started/introduction
   /recipes/architecture-flow: /getting-started/mental-model#watching-it-happen
   /recipes/counter: /guides/sessions

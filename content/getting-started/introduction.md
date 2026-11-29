@@ -123,7 +123,6 @@ Use it for Go apps with live forms, dashboards and views shared between users. C
 
 ## Recipes and patterns
 
-- [Counter](/recipes/apps/counter) — this counter, with its full source.
 - [UI patterns](/recipes/ui-patterns/) — one idiom per page, each with a live demo.
 - [App recipes](/recipes/apps/) — complete apps to run.
 

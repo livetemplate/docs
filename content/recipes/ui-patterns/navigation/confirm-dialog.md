@@ -34,7 +34,7 @@ An `onclick="return confirm(…)"` handler is inline script, and a strict Conten
 ```go include="/examples/patterns/state_navigation.go" region="confirm-dialog-state"
 ```
 
-The button's `name="delete"` routes to `Delete`, which reads the id with `ctx.GetString("value")`. An unknown id removes nothing.
+`Delete` reads the row's id from the [button's `value`](/guides/standard-html-reactivity#a-button-calls-a-method). An unknown id removes nothing.
 
 ## When to use
 
@@ -43,3 +43,4 @@ The button's `name="delete"` routes to `Delete`, which reads the id with `ctx.Ge
 ## Next steps
 
 - [Modal Dialog](/recipes/ui-patterns/navigation/modal-dialog): a dialog that holds a full form.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): the delete, without the dialog.

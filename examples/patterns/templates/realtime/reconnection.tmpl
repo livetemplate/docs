@@ -1,7 +1,7 @@
 {{define "content"}}
 <article>
     <h3>Reconnection Recovery</h3>
-    <p><small>State fields tagged <code>lvt:"persist"</code> survive WebSocket disconnects, server restarts, and full page reloads — the framework restores them from the session store via the group cookie before the first render after reconnect.</small></p>
+    <p><small>State fields tagged <code>lvt:"persist"</code> survive WebSocket disconnects and full page reloads — the framework restores them from the session store via the group cookie before the first render after reconnect.</small></p>
 
     <p>Counter: <strong>{{.Counter}}</strong> <small>(<code>lvt:"persist"</code>)</small></p>
     <form method="POST">

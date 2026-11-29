@@ -273,7 +273,6 @@ func TestSidebarWalk(t *testing.T) {
 		"/recipes/progressive-enhancement/",
 		"/recipes/ui-patterns/",
 		"/recipes/apps/",
-		"/recipes/apps/counter",
 		"/recipes/apps/chat",
 		"/recipes/apps/avatar-upload",
 		"/recipes/apps/upload-modes",

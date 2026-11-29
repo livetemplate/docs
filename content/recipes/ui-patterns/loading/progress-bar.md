@@ -27,12 +27,12 @@ A native `<progress>` reads `.Progress` while the job runs or after it finishes.
 ```go include="/examples/patterns/state_loading.go" region="progress-bar-state"
 ```
 
-`Start` launches a goroutine that sends `updateProgress` with `session.TriggerAction` every 500ms, 10% at a time. `UpdateProgress` writes the value and, at 100%, sets `Done` and a success flash.
+`Start` launches a goroutine that sends `updateProgress` with [`session.TriggerAction`](/recipes/server-push#pushing-from-a-goroutine) every 500ms, 10% at a time. `UpdateProgress` writes the value and, at 100%, sets `Done` and a success flash.
 
 <details class="more">
 <summary>What happens on a flaky connection</summary>
 
-`tickWithRetry` retries each tick for about five seconds, so a phone that briefly backgrounds the page doesn't lose one. `Progress` and `Done` carry `lvt:"persist"`, so a finished run survives a reconnect. `Running` doesn't: a spinner with no goroutine behind it would never clear.
+`tickWithRetry` retries each tick for about five seconds, so a phone that briefly backgrounds the page doesn't lose one. `Progress` and `Done` carry [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload), so a finished run survives a reconnect. `Running` doesn't: a spinner with no goroutine behind it would never clear.
 
 </details>
 

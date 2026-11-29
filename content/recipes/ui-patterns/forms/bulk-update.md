@@ -27,8 +27,13 @@ Each checkbox's `name` is `active-<id>`, so the form carries every row's state i
 ```go include="/examples/patterns/state_forms.go" region="bulk-update-state"
 ```
 
-`BulkUpdate` reads each `active-<id>` with `ctx.GetBool`, counts the rows that changed, and flashes the count or "No changes".
+`BulkUpdate` reads each `active-<id>` with `ctx.GetBool`, counts the rows that changed, and [flashes](/reference/error-handling#flash-messages) the count or "No changes". A browser leaves an unchecked box out of the form, and `ctx.GetBool` reads a missing field as false.
 
 ## When to use
 
 - Boolean flags across many rows, where one commit is clearer than a save per row.
+
+## Next steps
+
+- [Edit Row](/recipes/ui-patterns/forms/edit-row): edit one row's fields in place.
+- [Flash Messages](/recipes/ui-patterns/feedback/flash-messages): the message a submit leaves behind.

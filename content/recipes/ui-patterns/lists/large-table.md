@@ -1,6 +1,6 @@
 ---
 title: "Large Table"
-description: "10k-row table with filter, sort, append, update, delete, reset (streaming range)."
+description: "A 10,000-row table with filter, sort, append, update, delete and reset."
 source_repo: "https://github.com/livetemplate/docs"
 source_path: "examples/patterns/templates/lists/large-table.tmpl"
 ---
@@ -17,7 +17,7 @@ A 10,000-row table you can filter, sort, append to, edit and delete from while i
 ```html include="/examples/patterns/templates/lists/large-table.tmpl"
 ```
 
-Each `<tr>` carries `data-key="{{.ID}}"`, so a change patches that one row instead of redrawing the table. The sort buttons carry their column in `value`. The filter has no button: typing runs `Change` after a 300 ms pause.
+Each `<tr>` carries a [`data-key`](/getting-started/mental-model#lists-and-keys), so a change patches that one row instead of redrawing the table. The sort buttons carry their column in `value`. The filter has no button: typing runs [`Change`](/reference/controller-pattern#live-input-with-change).
 
 ## Handler & state
 
@@ -27,14 +27,9 @@ Each `<tr>` carries `data-key="{{.ID}}"`, so a change patches that one row inste
 ```go include="/examples/patterns/state_lists.go" region="large-table-state"
 ```
 
+The rows live on the [controller](/reference/controller-pattern#controller-and-state-types), and `Filter`, `SortKey` and `SortDir` in each session's state. So one visitor's filter never changes what another sees, but a deleted row is gone for everyone.
+
 Every action changes the shared rows or the session's filter and sort, then calls `refreshView`, which filters and sorts a fresh snapshot.
-
-<details class="more">
-<summary>Shared rows, a view per session</summary>
-
-The rows live on the controller, behind a mutex, for the life of the process. `Filter`, `SortKey` and `SortDir` live in each session's state. So one visitor's filter never changes what another sees, but a deleted row is gone for everyone. `LARGE_TABLE_SIZE` overrides the 10,000-row seed.
-
-</details>
 
 ## When to use
 
@@ -44,4 +39,5 @@ The rows live on the controller, behind a mutex, for the life of the process. `F
 ## Next steps
 
 - [Delete Row](/recipes/ui-patterns/lists/delete-row): removing one row at a time.
-- [Click to Load](/recipes/ui-patterns/lists/click-to-load): growing a list on demand.
+- [Loading more rows](/recipes/ui-patterns/lists/pagination): send a page at a time instead of every row.
+- [Active Search](/recipes/ui-patterns/search/active-search): the filter by itself.

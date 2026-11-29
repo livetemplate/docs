@@ -29,11 +29,6 @@ func (c *LazyLoadController) Mount(state LazyLoadState, ctx *livetemplate.Contex
 }
 
 func (c *LazyLoadController) OnConnect(state LazyLoadState, ctx *livetemplate.Context) (LazyLoadState, error) {
-	// Skip if the data has already arrived (e.g., reconnect after a network
-	// hiccup) — re-spawning the goroutine would emit a duplicate update.
-	if !state.Loading {
-		return state, nil
-	}
 	// Session is guaranteed non-nil by livetemplate v0.8.18+ (every connect
 	// path wires WithSession). The defensive check stays so a future
 	// framework regression surfaces as "no push happens" rather than a

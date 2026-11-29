@@ -17,7 +17,7 @@ Update a preview as the user types, and save the value only when they click Save
 ```html include="/examples/patterns/templates/realtime/live-preview.tmpl"
 ```
 
-The input has no `lvt-*` attribute. Because its `value` comes from state and the controller has a `Change()` method, the client sends each edit to `Change` 300ms after typing stops.
+The input has no `lvt-*` attribute. The controller has a [`Change` method](/reference/controller-pattern#live-input-with-change), which gets each edit 300ms after typing stops.
 
 ## Handler & state
 
@@ -27,7 +27,7 @@ The input has no `lvt-*` attribute. Because its `value` comes from state and the
 ```go include="/examples/patterns/state_realtime.go" region="live-preview-state"
 ```
 
-`Change` updates `Preview` and leaves `Input` alone. `Submit` saves `Input`, which persists.
+`Change` updates `Preview` and leaves `Input` alone. `Submit` saves `Input`, which carries `lvt:"persist"`.
 
 <details class="more">
 <summary>Why Change never writes Input</summary>
@@ -43,4 +43,5 @@ Writing `state.Input` on every keystroke would patch the input's `value` while t
 
 ## Next steps
 
-- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — keep the typed value across a reload.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — what `lvt:"persist"` keeps across a reload.
+- [Active Search](/recipes/ui-patterns/search/active-search) — `Change` running a query on each keystroke.

@@ -17,7 +17,7 @@ Drag a row onto another to move it there. The server keeps the order, so it surv
 ```html include="/examples/patterns/templates/lists/sortable.tmpl"
 ```
 
-Each `<li>` is `draggable` with three `lvt-on:` bindings. The empty `dragstart` and `dragover` bindings let the client stash the row's `data-key` and accept the drop. `drop` sends `reorder` with both keys.
+Each `<li>` is `draggable` with three [`lvt-on:`](/guides/progressive-complexity#events-a-form-doesnt-send) bindings. The empty `dragstart` and `dragover` bindings let the client stash the row's `data-key` and accept the drop. `drop` sends `reorder` with both keys.
 
 ## Handler & state
 
@@ -27,7 +27,9 @@ Each `<li>` is `draggable` with three `lvt-on:` bindings. The empty `dragstart` 
 ```go include="/examples/patterns/state_lists.go" region="sortable-state"
 ```
 
-`Reorder` reads `dragSourceKey` and `dragTargetKey` and moves the source item to the target's place under a mutex. It copies the shared slice back into state every time, because the session's copy can be stale.
+`Reorder` reads `dragSourceKey` and `dragTargetKey` and moves the source item to the target's place under a mutex.
+
+The order lives on the [controller](/reference/controller-pattern#controller-and-state-types), where every session shares it, and a session's copy can be stale. So `Reorder` copies the shared slice back into state every time.
 
 <details class="more">
 <summary>What this demo leaves out</summary>
@@ -44,3 +46,4 @@ It's mouse only, with no keyboard path and no drop-zone highlight. Other open ta
 ## Next steps
 
 - [Delete Row](/recipes/ui-patterns/lists/delete-row): removing rows instead of moving them.
+- [Keyboard Shortcuts](/recipes/ui-patterns/navigation/keyboard-shortcuts): `lvt-on:` for a key press.

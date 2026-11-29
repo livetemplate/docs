@@ -7,7 +7,7 @@ source_path: content/recipes/todos/index.md
 
 # Todos
 
-Build a todo list where each user signs in and sees only their own todos. It adds sign-in, a database and two reusable components to what the counter has.
+Build a todo list where each user signs in and sees only their own todos. It has sign-in, a database and two reusable components, a modal and a toast.
 
 ## Try it
 
@@ -15,19 +15,12 @@ Build a todo list where each user signs in and sees only their own todos. It add
 
 Add a few todos as alice. Then open the link in a private window and sign in as bob: his list is empty, though both browsers talk to the same Go process.
 
-<details class="more">
-<summary>Why the demo opens in a new tab</summary>
-
-HTTP BasicAuth guards the demo, and the browser asks for the password on a page of its own. An inline embed can't show that prompt.
-
-</details>
-
 ## The handler
 
 ```go include="/examples/todos/handler.go" lines="87-138"
 ```
 
-Three options set up the app: `WithParseFiles` for the template, `WithAuthenticator` for sign-in, and `WithComponentTemplates` for the modal and toast. The `opts...` from the caller carry origin settings.
+Three options set up the app: `WithParseFiles` for the template, `WithAuthenticator` for sign-in, and `WithComponentTemplates` for the modal and toast.
 
 ## One list per user
 
@@ -51,16 +44,9 @@ flowchart TD
 ```sql include="/examples/todos/db/queries.sql" lines="1-15"
 ```
 
-`BasicAuthenticator` uses the username as the user ID and as the session group. Every query takes a `user_id`, and every action passes `ctx.UserID()`.
+`BasicAuthenticator` uses the username as the user ID and as the [session group](/guides/sessions#choosing-an-authenticator). So alice sees the same list on her phone and her laptop, and bob never sees it. Every query takes a `user_id`, and every action passes `ctx.UserID()`.
 
-<details class="more">
-<summary>Who sees which list</summary>
-
-- **One user, several tabs:** one group. `ctx.Subscribe(ctx.SelfTopic())` in `Mount` and `ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)` from each action that changes a todo keep the tabs in sync.
-- **Two users on one machine:** two groups, two lists.
-- **One user on two devices:** the username is the group, so alice sees the same list on her phone and her laptop.
-
-</details>
+Each action that changes a todo also [publishes](/recipes/pubsub) `RefreshTodos` to `ctx.SelfTopic()`, which keeps the user's other tabs in step.
 
 <details class="more">
 <summary>What stops a query leaking another user's todos</summary>
@@ -71,12 +57,12 @@ A production app would also enforce it in the database with a row-level security
 
 </details>
 
-## State that survives a reconnect
+## Components after a reconnect
 
 ```go include="/examples/todos/state.go" lines="63-94"
 ```
 
-Fields tagged `lvt:"persist"` come back after a reconnect: the search query, the page number, the pending delete ID. `Toasts` and `DeleteConfirm` have no tag and come back `nil`, so the controller builds them again.
+The search query, the page number and the pending delete ID carry [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload), so they come back after a reconnect. `Toasts` and `DeleteConfirm` have no tag and come back `nil`, so the controller builds them again.
 
 ```go include="/examples/todos/controller.go" lines="19-34"
 ```
@@ -111,19 +97,10 @@ The modal opens and closes with `state.DeleteConfirm.Show()` and `.Hide()`. It m
 
 ## Before production
 
-| Concern | This recipe | Production |
-|---|---|---|
-| Storage | In-memory SQLite, lost on restart | SQLite on disk or Postgres, with backups |
-| Sign-in | alice and bob, plaintext passwords | OAuth or SSO, and an `Authenticator` that checks session tokens |
-| Several servers | One Fly machine | `WithPubSubBroadcaster` (Redis), so `Publish` reaches every instance |
-| Sign-up | None | A sign-up endpoint with `lvt/components/form` validation |
-| Audit trail | None | An append-only log table |
-
-Each change swaps an implementation. The controller methods, the state struct and the components stay as they are.
+The demo keeps its todos in an in-memory SQLite database, so a restart loses them, and it checks two hardcoded passwords. Put the database on disk or use Postgres, and replace the password map with a check against real accounts. The controller methods, the state struct and the components stay as they are. With [more than one instance](/guides/scaling), a publish also has to reach the tabs connected to the others.
 
 ## Next steps
 
-- [Sync across tabs and users](/recipes/pubsub) — the `Subscribe(SelfTopic())` and `Publish` pair this app uses to sync across tabs, on its own.
-- [Reference — Authentication](/reference/authentication) — the `Authenticator` interface and what `BasicAuthenticator` implements.
-- [Reference — Components](/reference/components) — the modal and toast APIs, and the rest of `lvt/components`.
-- [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) — `Publish` to sync across tabs, and `TriggerAction` for updates the server starts.
+- [Authentication reference](/reference/authentication) — the `Authenticator` interface and what `BasicAuthenticator` implements.
+- [Components](/cli/components) — the modal and toast APIs, and the rest of `lvt/components`.
+- [Login](/recipes/login/) — a sign-in form in place of the browser's password prompt.

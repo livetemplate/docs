@@ -36,3 +36,4 @@ Press `/` to open a command panel and `Escape` to close it. Each key calls a ser
 ## Next steps
 
 - [Modal Dialog](/recipes/ui-patterns/navigation/modal-dialog): open a dialog with a form.
+- [Events a form doesn't send](/guides/progressive-complexity#events-a-form-doesnt-send): the other `lvt-on:` events, and how to skip a shortcut while the user types.

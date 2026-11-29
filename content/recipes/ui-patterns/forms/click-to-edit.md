@@ -17,7 +17,7 @@ A record shows read-only until the user clicks Edit, and then the same region be
 ```html include="/examples/patterns/templates/forms/click-to-edit.tmpl"
 ```
 
-One `{{if .Editing}}` picks the branch: a table and an Edit button, or the form with Save and Cancel. Each button's `name` is the action it runs.
+One `{{if .Editing}}` picks the branch: a table and an Edit button, or the form with Save and Cancel. Each button [calls the method it's named for](/guides/standard-html-reactivity#a-button-calls-a-method).
 
 ## Handler & state
 
@@ -36,3 +36,4 @@ One `{{if .Editing}}` picks the branch: a table and an Edit button, or the form 
 ## Next steps
 
 - [Edit Row](/recipes/ui-patterns/forms/edit-row): inline editing for many rows in a table.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation): check the fields before `Save` stores them.

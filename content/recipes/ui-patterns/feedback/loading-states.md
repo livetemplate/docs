@@ -17,7 +17,7 @@ Three ways to show that a slow action is running. All three forms call the same 
 ```html include="/examples/patterns/templates/feedback/loading-states.tmpl"
 ```
 
-The first form has no attributes: while the action runs, the client marks the form `aria-busy="true"` and disables its `<fieldset>`. The second swaps the button text with `lvt-form:disable-with`, and the third toggles an attribute with `lvt-el:setAttr:on:pending` and `:on:done`.
+The first form has no attributes: while the action runs, the client marks the form `aria-busy="true"` and disables its `<fieldset>`. The second swaps the button text with `lvt-form:disable-with`, and the third toggles an attribute with [`lvt-el:setAttr:on:pending`](/guides/progressive-complexity#feedback-while-an-action-runs) and `:on:done`.
 
 The waiting state lives in the browser and clears on `done`. The client re-applies `lvt-el:` classes and attributes after each server re-render, so they survive it.
 
