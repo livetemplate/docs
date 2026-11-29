@@ -18,7 +18,10 @@ Click `+1` or `-1`. Open this page in a second tab and click there: both tabs fo
 
 ## The state and the actions
 
-```go include="/examples/counter/counter.go" lines="9-45"
+```go include="/examples/counter/counter.go" region="state"
+```
+
+```go include="/examples/counter/counter.go" region="actions"
 ```
 
 The state is one number. Each exported method on the controller is an action: it gets a copy of the state and returns the new one. `Mount` subscribes the connection to `SelfTopic()`, and each action publishes itself there, so your other tabs run it too.

@@ -25,10 +25,10 @@ You'll add three files: `counter.go`, `main.go` and `counter.tmpl`.
 
 In `counter.go`, add the state and a controller with two actions:
 
-```go include="/examples/counter-basic/counter.go" lines="5-12"
+```go include="/examples/counter-basic/counter.go" region="state"
 ```
 
-```go include="/examples/counter-basic/counter.go" lines="14-31"
+```go include="/examples/counter-basic/counter.go" region="actions"
 ```
 
 Each exported method is an action the template can call by name.
@@ -112,7 +112,7 @@ The Go code and the template are the same either way. This is Tier 1 of [progres
 
 Add a `Mount` method and one line per action to `counter.go` (highlighted):
 
-```go include="/examples/counter/counter.go" lines="17-45" highlight="20,32,41"
+```go include="/examples/counter/counter.go" region="actions" highlight="19,28,37"
 ```
 
 ```mermaid

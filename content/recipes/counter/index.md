@@ -14,7 +14,7 @@ Learn how the counter from [Your First App](/getting-started/your-first-app) syn
 
 ## The handler
 
-```go include="/examples/counter/counter.go" lines="9-15"
+```go include="/examples/counter/counter.go" region="state"
 ```
 
 ```go include="/examples/counter/handler.go" lines="49-64"
@@ -76,7 +76,7 @@ The `Subscribe` and `Publish` calls and the state struct stayed the same.
 
 ## Subscribe and Publish
 
-```go include="/examples/counter/counter.go" lines="17-45" highlight="20,32,41"
+```go include="/examples/counter/counter.go" region="actions" highlight="19,28,37"
 ```
 
 `Mount` subscribes each connection to `SelfTopic()`, and each action [publishes](#how-publish-delivers-an-action) to it.
