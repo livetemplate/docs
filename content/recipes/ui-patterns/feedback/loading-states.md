@@ -19,7 +19,7 @@ Three ways to show that a slow action is running. All three forms call the same 
 
 The first form has no attributes: while the action runs, the client marks the form `aria-busy="true"` and disables its `<fieldset>`. The second swaps the button text with `lvt-form:disable-with`, and the third toggles an attribute with `lvt-el:setAttr:on:pending` and `:on:done`.
 
-The waiting state lives in the browser and clears on `done`. Since `@livetemplate/client` v0.18.1 the client re-applies `lvt-el:` classes and attributes after each server re-render, so they survive it.
+The waiting state lives in the browser and clears on `done`. The client re-applies `lvt-el:` classes and attributes after each server re-render, so they survive it.
 
 ## Handler & state
 
@@ -35,15 +35,7 @@ The waiting state lives in the browser and clears on `done`. Since `@livetemplat
 
 - Any action the user waits on: saving, uploading, calling a slow upstream.
 
-## Choosing an approach
-
-| Need | Reach for |
-|---|---|
-| Visual feedback only, single action | the three forms on this page |
-| Slow work off the event loop | [`Async` + `{{.lvt.Pending}}`](/reference/api#async), no state field |
-| Spinner must survive a reconnect, or fan out to peers | `Async` plus a `Loading bool` field tagged `lvt:"persist"` |
-| Work starts in `Mount`/`OnConnect`, or reports progress repeatedly | the manual two-action pattern, as in [`greet-loading-server`](/apps/greet-loading-server/) — `Async` is action-handler-only and one-shot |
-
 ## Next steps
 
+- [Which call to use](/recipes/server-push#which-call-to-use) — when the slow work needs more than a waiting state.
 - [Async Operations](/recipes/ui-patterns/loading/async-operations) — run the slow work without blocking the rest of the page.

@@ -43,4 +43,4 @@ One button and one counter. The sync happens on the server.
 
 ## Next steps
 
-- [Pubsub](/recipes/ui-patterns/realtime/pubsub) — share a growing log instead of one value.
+- [Pubsub](/recipes/pubsub#a-shared-message-log) — share a growing log instead of one value.

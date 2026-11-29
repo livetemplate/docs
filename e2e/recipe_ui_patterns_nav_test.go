@@ -13,7 +13,7 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// uiPatternCategories is the locked nesting: the 33 UI patterns group under
+// uiPatternCategories is the locked nesting: the 31 UI pattern pages group under
 // these 7 collapsible category sub-groups inside the "UI Patterns" section.
 var uiPatternCategories = []string{
 	"Forms & Editing", "Lists & Data", "Search & Filtering",
@@ -30,7 +30,7 @@ func detailsOpenExpr(cls, title string) string {
 		"."+cls, string(t))
 }
 
-// TestUIPatternsSidebarNesting verifies the 33 patterns render as nested,
+// TestUIPatternsSidebarNesting verifies the 31 pattern pages render as nested,
 // collapsible category groups (not a flat list), that the section + group
 // holding the active page auto-open while a sibling group stays closed, and
 // that the top-level IA section count is unchanged. Captures a sidebar
@@ -63,7 +63,7 @@ func TestUIPatternsSidebarNesting(t *testing.T) {
 		t.Errorf("h1 = %q, want it to contain \"Click to Edit\" (nested leaf may not be served)", h1)
 	}
 
-	// Top-level IA unchanged: "UI Patterns" is still one section, not 33.
+	// Top-level IA unchanged: "UI Patterns" is still one section, not 31.
 	if !slices.Contains(sectionTitles, "UI Patterns") {
 		t.Errorf("sidebar sections %v missing \"UI Patterns\"", sectionTitles)
 	}
@@ -113,7 +113,7 @@ func TestUIPatternsSidebarNesting(t *testing.T) {
 }
 
 // TestUIPatternsAllLeavesServed is the registration invariant: every one of
-// the 33 nested pattern pages must resolve to 200. A nested leaf missed by the
+// the 31 nested pattern pages must resolve to 200. A nested leaf missed by the
 // recursive nav builder would silently 303 to home in site mode.
 func TestUIPatternsAllLeavesServed(t *testing.T) {
 	leaves := []string{
@@ -126,11 +126,11 @@ func TestUIPatternsAllLeavesServed(t *testing.T) {
 		"navigation/modal-dialog", "navigation/confirm-dialog", "navigation/tabs",
 		"navigation/spa-navigation", "navigation/keyboard-shortcuts",
 		"feedback/animations", "feedback/loading-states", "feedback/highlight", "feedback/flash-messages",
-		"realtime/multi-user-sync", "realtime/pubsub", "realtime/presence",
-		"realtime/reconnection", "realtime/live-preview", "realtime/server-push",
+		"realtime/multi-user-sync", "realtime/presence",
+		"realtime/reconnection", "realtime/live-preview",
 	}
-	if len(leaves) != 33 {
-		t.Fatalf("expected 33 leaves, listed %d", len(leaves))
+	if len(leaves) != 31 {
+		t.Fatalf("expected 31 leaves, listed %d", len(leaves))
 	}
 
 	// Don't follow redirects — a 303 to home is the failure mode we're hunting.

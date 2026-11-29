@@ -56,7 +56,7 @@ The server rendered that number when the page loaded, from a JSON endpoint on th
 
 ## Next steps
 
-- [How a LiveTemplate Update Flows](/recipes/architecture-flow) — what happens between a click and a DOM patch.
+- [How a page updates](/getting-started/mental-model) — what happens between a click and a DOM patch.
 - [Live Framework Releases](/recipes/live-releases) — a second REST source, bound to GitHub.
 - [UI pattern recipes](/recipes/ui-patterns/) — the catalog, itself a recipe.
 

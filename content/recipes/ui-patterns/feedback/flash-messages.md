@@ -17,7 +17,7 @@ Set a message on the server with `ctx.SetFlash` and render it with `{{.lvt.Flash
 ```html include="/examples/patterns/templates/feedback/flash-messages.tmpl"
 ```
 
-Each `FlashTag` slot renders one key (`success`, `error`, `info`) as an `<output>` element, with `role="alert"` for `error` and `role="status"` for the rest. An unset key renders nothing.
+Each `FlashTag` slot renders one key (`success`, `error`, `info`) as an `<output>` element, with `role="alert"` for `error` and `role="status"` for the rest. An unset key renders nothing. A flash belongs to the connection that set it, so another tab doesn't show it.
 
 ## Handler & state
 

@@ -23,36 +23,35 @@ navigation:
         path: "getting-started/install.md"
       - title: "Your First App"
         path: "getting-started/your-first-app.md"
-      - title: "Mental Model"
+      - title: "How a page updates"
         path: "getting-started/mental-model.md"
 
-  # Concepts — the one model, explained, plus the how-it-works pages.
+  # Concepts — one concept per page, in teaching order: a page uses only
+  # what the pages above it explain.
   - title: "Concepts"
     path: "guides"
     collapsed: false
     pages:
       - title: "Overview"
         path: "guides/index.md"
-      - title: "Standard HTML Reactivity"
+      - title: "Forms and actions"
         path: "guides/standard-html-reactivity.md"
-      - title: "Progressive Complexity"
-        path: "guides/progressive-complexity.md"
-      - title: "The lvt-* Decision Tree"
-        path: "recipes/progressive-complexity-tree.md"
-      - title: "Custom Attributes"
-        path: "guides/custom-attributes.md"
-      - title: "Controller & State Pattern"
+      - title: "Controller and state"
         path: "reference/controller-pattern.md"
-      - title: "Error Handling"
+      - title: "Validation and errors"
         path: "reference/error-handling.md"
-      - title: "Transports & Progressive Enhancement"
+      - title: "Transports and no JavaScript"
         path: "recipes/progressive-enhancement/index.md"
-      - title: "The Update Flow"
-        path: "recipes/architecture-flow.md"
-      - title: "Pubsub"
+      - title: "Sessions"
+        path: "guides/sessions.md"
+      - title: "Sync across tabs and users"
         path: "recipes/pubsub.md"
-      - title: "Server push"
+      - title: "Server push and slow work"
         path: "recipes/server-push.md"
+      - title: "When HTML isn't enough"
+        path: "guides/progressive-complexity.md"
+      - title: "Custom attributes"
+        path: "guides/custom-attributes.md"
 
   # Recipes — short, copyable idioms.
   - title: "Recipes"
@@ -65,22 +64,14 @@ navigation:
         path: "recipes/apps/counter.md"
       - title: "Skip Validation (formnovalidate)"
         path: "recipes/formnovalidate.md"
-      - title: "Counter (Deep Dive)"
-        path: "recipes/counter/index.md"
-      - title: "Progressive Enhancement"
-        path: "recipes/apps/progressive-enhancement.md"
-      - title: "HTTP Only"
-        path: "recipes/apps/ws-disabled.md"
-      - title: "Flash Messages"
-        path: "recipes/apps/flash-messages.md"
       - title: "Uploads"
         path: "reference/uploads.md"
 
   # UI Patterns — one page per pattern (live embed + code + when-to-use).
   # tinkerdown only serves pages registered in nav, so every pattern page is
-  # listed here. The section is collapsed by default; its 33 patterns nest
+  # listed here. The section is collapsed by default; its 31 patterns nest
   # under collapsible category groups (also collapsed) so the sidebar stays
-  # scannable instead of one flat 33-item list. The Overview page is the hub.
+  # scannable instead of one flat 31-item list. The Overview page is the hub.
   - title: "UI Patterns"
     path: "recipes/ui-patterns"
     collapsed: true
@@ -164,16 +155,12 @@ navigation:
         pages:
           - title: "Multi-User Sync"
             path: "recipes/ui-patterns/realtime/multi-user-sync.md"
-          - title: "Pubsub"
-            path: "recipes/ui-patterns/realtime/pubsub.md"
           - title: "Presence Tracking"
             path: "recipes/ui-patterns/realtime/presence.md"
           - title: "Reconnection Recovery"
             path: "recipes/ui-patterns/realtime/reconnection.md"
           - title: "Live Preview"
             path: "recipes/ui-patterns/realtime/live-preview.md"
-          - title: "Server Push"
-            path: "recipes/ui-patterns/realtime/server-push.md"
 
   # Apps — full runnable examples.
   - title: "Apps"
@@ -192,8 +179,6 @@ navigation:
         path: "recipes/apps/seat-picker.md"
       - title: "File Tree"
         path: "recipes/apps/file-tree.md"
-      - title: "Custom Attributes"
-        path: "recipes/custom-attributes.md"
       - title: "Avatar Upload"
         path: "recipes/apps/avatar-upload.md"
       - title: "Upload Modes"
@@ -218,8 +203,6 @@ navigation:
         path: "reference/navigate.md"
       - title: "Template Support"
         path: "reference/template-support-matrix.md"
-      - title: "Progressive Complexity (Reference)"
-        path: "reference/progressive-complexity.md"
       - title: "Limitations"
         path: "reference/limitations.md"
 
@@ -278,6 +261,21 @@ navigation:
         path: "changelog/client.md"
       - title: "Changelog: CLI"
         path: "changelog/cli.md"
+
+# Old paths of pages that moved or merged. Each answers 301 to its new home
+# (tinkerdown >= v0.12.0). Add a line whenever a page is renamed or removed.
+redirects:
+  /recipes/architecture-flow: /getting-started/mental-model#watching-it-happen
+  /recipes/counter: /guides/sessions
+  /recipes/apps/progressive-enhancement: /recipes/progressive-enhancement#with-no-javascript
+  /recipes/apps/ws-disabled: /recipes/progressive-enhancement#over-http
+  /recipes/apps/flash-messages: /recipes/ui-patterns/feedback/flash-messages
+  /recipes/ui-patterns/realtime/pubsub: /recipes/pubsub#a-shared-message-log
+  /recipes/ui-patterns/realtime/server-push: /recipes/server-push#pushing-from-a-goroutine
+  /recipes/progressive-complexity-tree: /guides/progressive-complexity#plain-html-or-an-attribute
+  /recipes/custom-attributes: /guides/custom-attributes#try-it
+  /reference/progressive-complexity: /guides/progressive-complexity
+  /guides/ephemeral-components: /cli/components
 
 sources:
   # UI pattern recipe catalog index: served by the docs-site recipes binary

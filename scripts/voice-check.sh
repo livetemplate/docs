@@ -30,8 +30,8 @@ MAX_PASSIVE=25           # 114 -> 34 -> 31 -> 28 -> 25. What remains is mostly l
 strip() { awk '/^```/{c=!c; print ""; next} c{print ""; next} {print}' "$1"; }
 
 # Same, but also blanks table rows. Used only for the emoji count: ✅/⚠️/❌ in a
-# comparison matrix are scan markers doing real work (see the "does this scale?"
-# table in recipes/counter/index.md), not decoration. In prose they are.
+# comparison matrix are scan markers doing real work (a feature-by-transport
+# table, say), not decoration. In prose they are.
 strip_tables() { strip "$1" | awk '/^[[:space:]]*\|/{print ""; next} {print}'; }
 
 native() {

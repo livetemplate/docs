@@ -252,7 +252,7 @@ func TestSpineNoJSIframe(t *testing.T) {
 		chromedp.AttributeValue(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, "src", &src, nil),
 		chromedp.AttributeValue(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, "sandbox", &sandbox, nil),
 		chromedp.ScrollIntoView(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, chromedp.ByQuery),
-		chromedp.Sleep(2*time.Second),                                 // frame loads + renders
+		chromedp.Sleep(2*time.Second), // frame loads + renders
 	); err != nil {
 		t.Fatalf("iframe attrs: %v", err)
 	}

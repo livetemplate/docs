@@ -265,6 +265,9 @@ type PatternLink struct {
 	Path        string
 	Description string
 	Implemented bool
+	// Doc is the docs page that explains the pattern, when that isn't
+	// docBase + RelPath(): a pattern a concept page owns has no page of its own.
+	Doc string
 }
 
 // RelPath returns Path with the historical "/patterns" prefix
@@ -346,11 +349,11 @@ func allPatterns() []PatternCategory {
 			Name: "Real-Time & Multi-User",
 			Patterns: []PatternLink{
 				{Name: "Multi-User Sync", Path: "/patterns/realtime/multi-user-sync", Description: "Refresh every browser via Publish to a named topic", Implemented: true},
-				{Name: "Pubsub", Path: "/patterns/realtime/pubsub", Description: "Cross-browser updates via Publish to a named topic", Implemented: true},
+				{Name: "Pubsub", Path: "/patterns/realtime/pubsub", Description: "Cross-browser updates via Publish to a named topic", Implemented: true, Doc: "/recipes/pubsub#a-shared-message-log"},
 				{Name: "Presence Tracking", Path: "/patterns/realtime/presence", Description: "Explicit join/leave with shared state", Implemented: true},
 				{Name: "Reconnection Recovery", Path: "/patterns/realtime/reconnection", Description: "State persistence across disconnects", Implemented: true},
 				{Name: "Live Preview", Path: "/patterns/realtime/live-preview", Description: "Real-time input preview via Change()", Implemented: true},
-				{Name: "Server Push", Path: "/patterns/realtime/server-push", Description: "Background goroutine pushing updates", Implemented: true},
+				{Name: "Server Push", Path: "/patterns/realtime/server-push", Description: "Background goroutine pushing updates", Implemented: true, Doc: "/recipes/server-push#pushing-from-a-goroutine"},
 			},
 		},
 	}

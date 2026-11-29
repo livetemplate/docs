@@ -65,7 +65,7 @@ The browser keeps the static HTML from the first render and fills in the new val
 
 ## Next steps
 
-- [Counter (Deep Dive)](/recipes/counter/) — session groups, pubsub and scaling, on this same app.
+- [Sessions](/guides/sessions) — which tabs share this counter, and why.
 - [Progressive Complexity](/guides/progressive-complexity) — when to add `lvt-*` attributes, for what plain HTML can't express.
 - [Chat](/recipes/apps/chat) — the same pattern with a shared message list.
 

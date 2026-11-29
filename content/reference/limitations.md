@@ -40,7 +40,7 @@ These features require the JavaScript client (fetch or WebSocket transport). Sta
 | Server push / broadcast | N/A — poll or page reload | Requires WebSocket connection |
 | SPA navigation (link interception) | Standard full-page navigation | Requires JS to intercept clicks and use `fetch()` |
 
-See the [Transport Compatibility table](/reference/progressive-complexity#transport-compatibility) for a complete feature-by-transport breakdown.
+[Transports and no JavaScript](/recipes/progressive-enhancement/#what-each-mode-cant-do) lists what each transport can't do.
 
 ---
 

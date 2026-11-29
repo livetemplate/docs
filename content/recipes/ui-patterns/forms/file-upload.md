@@ -17,7 +17,7 @@ One handler takes a file two ways: a plain multipart form, or a chunked upload w
 ```html include="/examples/patterns/templates/forms/file-upload.tmpl"
 ```
 
-Tier 1 is a standard `multipart/form-data` form and works without JavaScript. Tier 2 adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket, and `{{range .lvt.Uploads "chunked-doc"}}` renders each file's progress.
+The first form is a standard `multipart/form-data` form and works without JavaScript. The second adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket, and `{{range .lvt.Uploads "chunked-doc"}}` renders each file's progress.
 
 ## Handler & state
 

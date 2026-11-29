@@ -1,10 +1,23 @@
 ---
 title: "Custom attributes"
+description: "Write your own lvt-x:* attribute in a script tag: a copy button, a star rating that sends an action, and keyboard shortcuts the server can switch off."
 ---
 
 # Custom attributes
 
-When the built-in `lvt-*` attributes don't cover what a page needs, write your own: a plain object in a `<script>` tag, using the interface the built-ins use. The server renders the attribute as ordinary HTML, and the client calls your handler for each element that carries it. The [custom attributes recipe](https://livetemplate.fly.dev/recipes/custom-attributes) runs every example on this page, with a browser test behind each. It needs livetemplate v0.25.5 or later. v0.25.4 shipped client 0.25.6 with `ctx.signal`; v0.25.5 keeps a handler script in `<body>` inside the app.
+Write an attribute of your own when no built-in `lvt-*` attribute fits. Then build three: a copy button, a star rating that sends an action, and keyboard shortcuts the server can turn off.
+
+## Try it
+
+```embed-lvt path="/apps/custom-attributes/" upstream="http://localhost:9091" height="420px"
+```
+
+Click a star, or press <kbd>1</kbd> to <kbd>5</kbd>. Copy the link, then turn shortcuts off and press a key.
+
+```html include="/examples/custom-attributes/custom-attributes.tmpl" lines="91-105"
+```
+
+The server renders `lvt-x:rating="SetRating"` like any other attribute, and `lvt-x:hotkey` only while `.Shortcuts` is true.
 
 ## A first handler
 
@@ -18,12 +31,9 @@ When the built-in `lvt-*` attributes don't cover what a page needs, write your o
     onElementAdded(el, ctx) {
       el.addEventListener(
         "click",
-        // ctx.value re-reads the attribute, so the click copies the current
-        // link. A destructured `const { value } = ctx` would freeze it.
+        // Read ctx.value at click time: it is the attribute's current value.
         () => navigator.clipboard.writeText(ctx.value),
-        // Aborts when the server removes the attribute, the element leaves
-        // the page or the client shuts down. Without it the button keeps
-        // copying, and gets a second listener if the attribute comes back.
+        // Removes the listener when the attribute or the element goes away.
         { signal: ctx.signal },
       );
     },
@@ -32,101 +42,46 @@ When the built-in `lvt-*` attributes don't cover what a page needs, write your o
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-An empty value (`lvt-x:copy=""`) counts as no attribute: the client logs a warning and skips the element.
+The client calls `onElementAdded` once for each element with the attribute. Because an inline `<script>` ignores `defer`, it runs before the client loads, so it queues the handler on `window.lvtAttributes`. Later code can call `LiveTemplateClient.registerAttribute(handler)`.
 
-Push onto `window.lvtAttributes` instead of calling the client, because an inline `<script>` ignores `defer` and runs before the client exists. The queue works in `<head>` or `<body>` and in any load order. Code that runs after the client can call `LiveTemplateClient.registerAttribute(handler)` instead.
+The client warns about an empty value, such as `lvt-x:copy=""`, and skips the element.
 
 ## Sending an action
 
-```html
-<div class="stars" lvt-x:rating="SetRating">
-  {{range .Stars}}<button type="button" data-star="{{.}}">★</button>{{end}}
-</div>
+```js include="/examples/custom-attributes/custom-attributes.tmpl" lines="22-34"
 ```
 
-```js
-(window.lvtAttributes ||= []).push({
-  attribute: "lvt-x:rating",
-  needsServerChannel: true, // without it, ctx.send is undefined
-  onElementAdded(el, ctx) {
-    el.addEventListener("click", (e) => {
-      const star = e.target.closest("[data-star]");
-      if (!star) return;
-      // ctx.send resolves the live connection on each read, so it survives a reconnect.
-      ctx.send?.({ action: ctx.value, data: { stars: Number(star.dataset.star) } });
-    }, { signal: ctx.signal });
-  },
-});
+```go include="/examples/custom-attributes/controller.go" lines="34-43"
 ```
 
-```go
-func (c *Controller) SetRating(s State, ctx *livetemplate.Context) (State, error) {
-    s.Rating = ctx.GetInt("stars")
-    return s, nil
-}
+`needsServerChannel: true` gives the handler `ctx.send`, which survives a reconnect. The server gets the message a `<button name="SetRating">` sends. So anyone can send `{"stars": 9000}` from the console, and the action checks the range.
+
+## A handler for the whole page
+
+```js include="/examples/custom-attributes/custom-attributes.tmpl" lines="49-89"
 ```
 
-The server receives the same message a `<button name="SetRating">` sends, so authorize it the way you authorize any action.
+Shortcuts share one `keydown` listener, which the per-element form has no place for. The low-level form takes `selectors` and a `setup()` that runs after every render. With shortcuts off, the stars render without `lvt-x:hotkey`, `setup()` builds an empty key map, and the keys stop.
 
-## The low-level form
+Use it for state shared across elements, several attributes, or work batched across a render. A handler that sends needs `needsServerChannel`. And because the first call's `send` dies with the first connection, it reads `send` from each `setup()`.
 
-Use the declarative form unless the handler:
-
-- keeps state shared across elements, such as one document-wide listener;
-- matches more than one attribute, or something that is not a plain attribute;
-- batches work across a whole render.
-
-Keyboard shortcuts use one `keydown` listener for every element:
-
-```js
-(() => {
-  // Every client on the page shares the handler, so key state by wrapperRoot.
-  const keysByRoot = new Map();
-  const onKey = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
-    for (const keys of keysByRoot.values()) {
-      const el = keys.get(e.key);
-      if (el) return el.click(); // first client with the key wins; click, don't send
-    }
-  };
-  (window.lvtAttributes ||= []).push({
-    name: "lvt-x:hotkey",           // required: names the handler in warnings
-    selectors: ["[lvt-x\\:hotkey]"], // you escape the selector yourself
-    claims: ["lvt-x:hotkey"],       // names this handler owns; "lvt-x:" would claim the namespace
-    runOnConnect: true,             // also run once at connect
-    // Runs after every render, so rebuild the map: a removed key drops out.
-    setup({ wrapperRoot }) {
-      const keys = new Map();
-      for (const el of wrapperRoot.querySelectorAll("[lvt-x\\:hotkey]")) {
-        keys.set(el.getAttribute("lvt-x:hotkey"), el);
-      }
-      keysByRoot.set(wrapperRoot, keys);
-      document.addEventListener("keydown", onKey); // same function each time, so it never stacks
-    },
-    teardown(root) { keysByRoot.delete(root); },                  // a client went away
-    dispose() { document.removeEventListener("keydown", onKey); }, // the last client went away
-  });
-})();
-```
-
-A low-level handler that sends reads `send` from each `setup()` call; the one from the first call dies with the first connection.
-
-## Namespaces and the census
+<details class="more">
+<summary>Names and the missing-handler warning</summary>
 
 Use `lvt-x:` or a prefix of your own, such as `lvt-acme:`. `lvt-fx:`, `lvt-el:` and `lvt-form:` belong to the framework and will grow.
 
-After the page's `load` event, the client warns once for each `lvt-*` name in the template that no handler claims. A handler that omits `claims` claims its own `name`, and `claims: []` claims nothing.
-
-A warning usually means a typo or a script that failed to load:
+After the page's `load` event, the client warns once for each `lvt-*` name in the template that no handler claims. A handler that omits `claims` claims its own `name`, and `claims: []` claims nothing. A warning usually means a typo or a script that failed to load:
 
 ```
 lvt-x:hotky is used by this page's template, but no attribute handler claims it, …
 ```
 
-## Sharing a handler
+</details>
 
-Push onto the queue and never bundle `@livetemplate/client`: a bundled copy has its own registry, which renders nothing. Import types with `import type`. A handler runs with the page's full privileges, so load it pinned and with an integrity hash:
+<details class="more">
+<summary>Sharing a handler as a package</summary>
+
+Push onto the queue and never bundle `@livetemplate/client`: a bundled copy has its own registry, and nothing registered there runs. Import types with `import type`. A handler runs with the page's full privileges, so load it pinned and with an integrity hash:
 
 ```html
 <script defer
@@ -135,7 +90,14 @@ Push onto the queue and never bundle `@livetemplate/client`: a bundled copy has 
   crossorigin="anonymous"></script>
 ```
 
-If a handler sends its attribute's value as an action, as `lvt-x:rating` does, declare that attribute on the server (from v0.26.0):
+The handler interface follows semver. A minor release may add optional members. The context objects the client passes to your callbacks may gain members in any release. Removing or renaming a member, adding a required one, or changing when a callback fires takes a major release, after a deprecation warning for at least one minor release.
+
+</details>
+
+<details class="more">
+<summary>Declaring an action attribute on the server</summary>
+
+When a handler sends its attribute's value as an action, as `lvt-x:rating` does, declare the attribute:
 
 ```go
 tmpl, err := livetemplate.New("app", livetemplate.WithActionAttributes("lvt-x:rating"))
@@ -143,7 +105,16 @@ tmpl, err := livetemplate.New("app", livetemplate.WithActionAttributes("lvt-x:ra
 
 Then `ctx.Publish` warns when it publishes an action an element on the page also sends, as it does for `<button name>` and `lvt-on:`. Without the declaration the server can't tell an action name from any other value. Only double-quoted values are read.
 
-## Testing a handler
+</details>
+
+## Next steps
+
+- [When HTML isn't enough](/guides/progressive-complexity): check that no built-in attribute fits first.
+- [Source on GitHub](https://github.com/livetemplate/docs/tree/main/examples/custom-attributes): the app on this page.
+
+## Appendix
+
+### Testing a handler
 
 ```ts
 import type { ElementContext } from "@livetemplate/client";
@@ -166,6 +137,4 @@ el.querySelector<HTMLElement>('[data-star="3"]')!.click();
 expect(sent).toHaveLength(1);
 ```
 
-Clipboard, pointer and key behaviour belong in a browser test, like the recipe's.
-
-The handler interface is versioned under semver. The [client README](https://github.com/livetemplate/client#attribute-handlers) lists what may change in which release.
+Clipboard, pointer and key behaviour belong in a browser test.

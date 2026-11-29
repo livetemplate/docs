@@ -171,7 +171,7 @@ Neither layer alone is sufficient. Transport isolation limits what data *reaches
 
 ## Topic Subscribe / Publish API
 
-`ctx.Subscribe(topic)` opts the calling connection into a topic; `ctx.Publish(topic, action, data)` fans out a named action to every connection subscribed to that topic. The complete primer is in the [Controller+State Pattern reference](/reference/controller-pattern#cross-tab-updates-with-subscribe--publish); what follows is the wire-level and operator contract.
+`ctx.Subscribe(topic)` opts the calling connection into a topic; `ctx.Publish(topic, action, data)` fans out a named action to every connection subscribed to that topic. The introduction is [Sync across tabs and users](/recipes/pubsub); what follows is the wire-level and operator contract.
 
 ### Topic Grammar
 
@@ -223,7 +223,7 @@ document.addEventListener("lvt:error", (event) => {
 
 **Envelope is emitted only on propagated error.** A controller that swallows the denied Subscribe — `_ = ctx.Subscribe("denied"); return s, nil` — produces **no envelope**, no Warn, no `lvt:error`. The propagation is the signal.
 
-**HTTP GET path does not get `lvt:error`.** The keep-open lifecycle is the WS-connect-path Mount only. A denied Subscribe on the HTTP GET path surfaces as HTTP 500 (pre-existing Phase-1 behavior). The [`IsInitialMount` guard pattern](/reference/controller-pattern#subscribing-to-acl-gated-developer-topics) is how controllers avoid the 500 — skip the gated Subscribe on the initial GET so the WS can exercise keep-open.
+**HTTP GET path does not get `lvt:error`.** The keep-open lifecycle is the WS-connect-path Mount only. A denied Subscribe on the HTTP GET path surfaces as HTTP 500 (pre-existing Phase-1 behavior). The [`IsInitialMount` guard pattern](/recipes/pubsub#allowing-a-named-topic) is how controllers avoid the 500 — skip the gated Subscribe on the initial GET so the WS can exercise keep-open.
 
 ### Out-of-Band `handler.Publish`
 

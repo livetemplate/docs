@@ -4,48 +4,13 @@ title: "Session Reference"
 
 # Session Reference
 
-Session infrastructure in LiveTemplate handles state storage, connection management, and WebSocket configuration. Below: the state safety guarantees, the session stores, connection management, and what to tune before production.
+The lookup for the persistence schedule, state safety, session stores, connections and WebSocket tuning. [Sessions](/guides/sessions) explains what a session group is, how an authenticator picks it, and what `lvt:"persist"` does.
 
 For pushing updates from server-side code, see [Server Actions Reference](/reference/server-actions).
 
-## Overview
+## State Persistence Matrix
 
-### Key Concepts
-
-- **Session groups**: Isolation boundaries for shared state. All connections with the same `groupID` share the same state instance.
-- **State**: Application state cloned per session group via `AsState()`
-- **Connections**: Individual WebSocket connections within a group
-- **Session store**: Persistence layer for session groups (in-memory or Redis)
-
-### State Persistence
-
-State persistence is controlled at the field level using the `lvt:"persist"` struct tag. Fields tagged with `lvt:"persist"` are serialized to SessionStore after every successful action (WebSocket, HTTP POST, dispatched, server-initiated). Fields without the tag are ephemeral -- they start at their zero value on each page load and are populated by `Mount()` from the database, URL params, or other sources.
-
-The SessionStore is only consulted when at least one field in the state struct has the `lvt:"persist"` tag. If no fields are tagged, the state is fully ephemeral -- equivalent to the old `WithEphemeralState()` behavior -- and the SessionStore is never read from or written to.
-
-```go
-type TodoState struct {
-    // Persisted -- survives page refresh
-    Filter string `json:"filter" lvt:"persist"`
-    Page   int    `json:"page" lvt:"persist"`
-
-    // Ephemeral -- loaded fresh by Mount()
-    Items      []Todo `json:"items"`
-    TotalCount int    `json:"total_count"`
-}
-```
-
-In this example, `Filter` and `Page` survive page refreshes because they are persisted to the SessionStore. `Items` and `TotalCount` are ephemeral -- they start as zero values and are loaded fresh by `Mount()` on every request, ensuring data is always current from the database.
-
-**Why selective persistence?** LiveTemplate supports both WebSocket and HTTP-only modes. In WebSocket mode, state naturally lives in memory for the lifetime of the connection. In HTTP-only mode (progressive enhancement), each request is stateless -- without persistence, form submissions via POST-Redirect-GET would lose UI state like filters and pagination. Selective persistence lets you persist only the lightweight UI state that needs to survive page refreshes, while keeping database-sourced data ephemeral and always fresh from `Mount()`.
-
-**Mount() lifecycle:** `Mount()` is called on every HTTP request (GET and POST) and every WebSocket connect (new and reconnect). It receives the current state (with persisted fields restored, ephemeral fields at zero value) and returns refreshed state. This ensures data is always fresh from the database. Keep Mount cheap -- it runs on every request.
-
-**Mount on POST:** Since Mount runs before actions on HTTP POST, it must populate ephemeral fields (e.g., `state.Items = db.GetItems(state.Filter)`). Persisted fields like `Filter` and `Page` are already restored from the SessionStore before Mount receives the state. Guard side effects with `ctx.IsInitialMount()` (preferred — true only on HTTP GET) or the older `ctx.Action() == ""` (true on GET, internal navigate POSTs, and WS connects/reconnects).
-
-### State Persistence Matrix
-
-Fields tagged with `lvt:"persist"` follow this persistence schedule. Untagged fields are always ephemeral (zero value on load, populated by `Mount()`). If no fields have the `lvt:"persist"` tag, the SessionStore is never consulted.
+When each kind of field is saved and restored. Untagged fields are always ephemeral (zero value on load, populated by `Mount()`). If no fields have the `lvt:"persist"` tag, the SessionStore is never consulted.
 
 | Operation | `lvt:"persist"` fields | Untagged fields |
 |-----------|----------------------|-----------------|
@@ -59,55 +24,7 @@ Fields tagged with `lvt:"persist"` follow this persistence schedule. Untagged fi
 | Dispatched action | Persisted on success | In-memory for connection lifetime |
 | Server action | Persisted (once per group) | In-memory for connection lifetime |
 | Page refresh | Restored from store | Zero value, loaded by Mount() |
-
-### Persistence and Path Navigation
-
-`lvt:"persist"` fields survive a **same-URL page refresh** (F5) and a **WebSocket reconnect**. They do **not** survive navigation to a different path:
-
-- Persistence is keyed by `groupID`, not by URL path.
-- When a GET request arrives on a path different from the group's last-seen path, LiveTemplate resets to fresh state for the new URL (persist fields go back to their zero values, then `Mount()` runs) and **overwrites** the group's stored persist fields with that fresh state.
-- Because the store is overwritten on navigation, navigating **back** to the original path does **not** restore the previously persisted values — they were replaced. Persist fields only ever round-trip across a refresh/reconnect on the *same* path.
-
-This matches the pre-`lvt:"persist"` behavior where a path change always meant fresh state. Treat `lvt:"persist"` as "survives refresh," not "survives navigation."
-
-### What the session store is not for
-
-`lvt:"persist"` and the `SessionStore` provide **session continuity** — carrying UI state across a refresh or reconnect within a session group. They are not a durable application datastore:
-
-- The default `MemorySessionStore` is in-process. A **server relaunch loses every session**; the browser's cookie survives but now misses the fresh empty store, so persist fields fall back to their zero values and `Mount()` repopulates them. `RedisSessionStore` survives a relaunch, but its purpose is shared continuity across instances, not per-user durable storage.
-- Persistence is keyed by the cookie-derived `groupID`. State stored there is scoped to *that browser session*, not to a user — the same person on a second device (a different cookie) gets a different group.
-
-So data that must **outlive a process relaunch** or mean the same thing **across a user's sessions and devices** — durable user preferences, saved documents, anything you'd call "app data" — belongs in your own store (a file, your database), loaded in `Mount()`. Keep only genuine session-continuity state (filters, pagination, an in-progress draft) on `lvt:"persist"`. Mixing the two is the trap: a preference parked in the session silently resets on the next relaunch. The framework deliberately owns session continuity and leaves durable app data to the app.
-
-### Explicit Peer Refresh
-
-```go
-func (c *TodoController) Mount(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    _ = ctx.Subscribe(ctx.SelfTopic()) // opt in to peer fan-out for this session
-    state.Items = c.DB.GetItems(ctx.UserID())
-    return state, nil
-}
-
-func (c *TodoController) Add(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    c.DB.AddItem(ctx.UserID(), ctx.GetString("text"))
-    state.Items = c.DB.GetItems(ctx.UserID())
-    ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)
-    return state, nil
-}
-
-func (c *TodoController) RefreshTodos(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    state.Items = c.DB.GetItems(ctx.UserID())
-    return state, nil
-}
-```
-
-**How it works:**
-- Each browser gets a unique session ID (via cookie: `livetemplate-id`)
-- All tabs in the same browser share this session ID (`groupID`); `ctx.SelfTopic()` resolves to the reserved-namespace topic `lvt:session:<groupID>` for that session
-- `Mount` subscribes the calling connection to `SelfTopic()` — this opt-in is what makes the connection a peer-receiver; without it, nothing reaches the tab
-- After a successful action, queued `ctx.Publish` calls fan out to every subscriber of the named topic in the group
-- Each peer connection runs the named action with its own state, reloading from the database
-- If no peer subscribed (or the action did not `Publish`), no cross-tab dispatch occurs
+| GET to a different path | Reset to zero, then persisted (overwrites the stored values) | Zero value, loaded by Mount() |
 
 ## State Safety
 
@@ -194,16 +111,7 @@ Session isolation ensures that user A's state is never visible to user B.
 
 #### GroupID as Isolation Boundary
 
-Every request — HTTP and WebSocket — goes through the `Authenticator` to compute a `groupID`:
-
-```
-Authenticator.Identify(r)           → userID
-Authenticator.GetSessionGroup(r, userID) → groupID
-```
-
-The `groupID` is the authorization boundary for all state access. Users cannot specify a `groupID` directly in the URL or headers — the `Authenticator` computes it from the request's identity (cookies, auth headers).
-
-The built-in `AnonymousAuthenticator` generates a random 256-bit `groupID` per browser (base64-encoded, stored in a `livetemplate-id` cookie). The `BasicAuthenticator` maps `groupID = userID` for authenticated users.
+Every request, HTTP and WebSocket, goes through the `Authenticator` to compute a `groupID`, and the `groupID` is the boundary for all state access. [Sessions](/guides/sessions#choosing-an-authenticator) covers the built-in authenticators.
 
 #### Per-Session State Cloning
 
@@ -220,7 +128,7 @@ State is deserialized fresh on each `Get()`, preventing reference sharing across
 
 #### Broadcast Scoping
 
-`SelfTopic()` resolves to `lvt:session:<groupID>` — scoped to the sender's own `groupID`. A `ctx.Publish(ctx.SelfTopic(), ...)` therefore reaches only connections in that same group (and only those that subscribed). The [ConnectionRegistry](#connection-registry) filters recipients via `GetByTopicExcept(topic, sender)`; different groups receive different `SelfTopic()` strings and are never informed of each other's updates.
+`SelfTopic()` resolves to `lvt:user:<userID>` for a signed-in user and to `lvt:session:<groupID>` otherwise, so a `ctx.Publish(ctx.SelfTopic(), ...)` reaches only that user's or that group's subscribed connections ([Sync across tabs and users](/recipes/pubsub)). The [ConnectionRegistry](#connectionregistry) filters recipients via `GetByTopicExcept(topic, sender)`; different groups receive different `SelfTopic()` strings and are never informed of each other's updates.
 
 #### HTTP Request Isolation
 
@@ -307,11 +215,10 @@ Redis-backed session store for distributed/multi-instance deployments.
 - Suitable for horizontal scaling
 - Automatic TTL refresh on access
 - Connection retry with exponential backoff
-- Serialization using gob encoding
+- State stored as JSON (older gob-encoded entries are still read)
 
 **Redis Key Schema:**
-- `livetemplate:session:{groupID}` -> Gob-encoded Stores
-- `livetemplate:session:{groupID}:access` -> Last access timestamp
+- `livetemplate:session:{groupID}` -> a hash with `state` (the JSON) and `_meta` (schema version and update time)
 
 **Configuration:**
 
@@ -336,32 +243,6 @@ tmpl := livetemplate.New("app",
 | `WithSessionTTL(ttl)` | 24 hours | TTL for sessions in Redis |
 | `WithMaxRetries(n)` | 3 | Retry attempts for Redis operations |
 | `WithRetryDelay(delay)` | 100ms | Base delay for exponential backoff |
-
-**Important: Register Custom Types**
-
-Custom state types MUST be registered with `gob.Register()` before use. Register ALL types that will be serialized, including nested structs and slice element types:
-
-```go
-type User struct {
-    ID   string
-    Name string
-}
-
-type MyState struct {
-    Value    int
-    Users    []User          // Nested type - must also register
-    Metadata map[string]any  // Maps with interface values need care
-}
-
-func init() {
-    // Register the state type AND all nested types
-    gob.Register(&MyState{})
-    gob.Register(&User{})        // Required for []User slice
-    gob.Register(map[string]any{}) // If using interface{} maps
-}
-```
-
-> **Common Pitfall:** Forgetting to register nested types causes silent serialization failures. If state doesn't persist across Redis, check gob registration.
 
 **Health Checks:**
 

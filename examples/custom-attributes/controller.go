@@ -8,7 +8,7 @@ import (
 
 // ShareBase is the page a copied link points at. The rating rides along as a
 // query parameter, so the copied text changes whenever the rating does.
-const ShareBase = "https://livetemplate.fly.dev/recipes/custom-attributes"
+const ShareBase = "https://livetemplate.fly.dev/guides/custom-attributes"
 
 // State is per-session data. Nothing in it knows the lvt-x:* attributes exist:
 // the template renders them as plain HTML and the server never sees them.

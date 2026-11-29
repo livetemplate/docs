@@ -108,7 +108,7 @@ The client resolves the action name in this order (first match wins):
 4. `form name="X"` → action is `X`
 5. None of the above → defaults to `"submit"` → routes to `Submit()`
 
-> **Legacy attribute:** `lvt-submit` is kept for backward compatibility but should be avoided in new code. Prefer button `name` (e.g., `<button name="save">`) or form `name` (e.g., `<form name="search">`) — these work natively without JavaScript. See [Progressive Complexity Reference — Action Resolution Order](/reference/progressive-complexity#action-resolution-order-tier-1) for the Tier 1 (standard HTML) routing rules.
+> **Legacy attribute:** `lvt-submit` is kept for backward compatibility but should be avoided in new code. Prefer button `name` (e.g., `<button name="save">`) or form `name` (e.g., `<form name="search">`) — these work natively without JavaScript. [Forms and actions](/guides/standard-html-reactivity#which-method-runs) has the routing rules.
 
 > **Note:** The form field name `action` is **not** reserved. A form field `<input name="action" value="approve">` flows through to `ActionData` as normal data. Use `lvt-form:action` on the `<form>` element for routing.
 
@@ -201,7 +201,7 @@ LiveTemplate uses `lvt-*` attributes to bind DOM events to server-side actions. 
 
 ## Data Passing
 
-Pass data to Tier 2 event handlers using `lvt-data-*` attributes. For Tier 1 forms, use standard HTML instead: hidden inputs (`<input type="hidden" name="id" value="{{.ID}}">`), button `value`, or `data-*` attributes on buttons. See [Standard HTML — Data Passing](#data-passing-1) above.
+Pass data to `lvt-on:*` event handlers using `lvt-data-*` attributes. For plain HTML forms, use standard HTML instead: hidden inputs (`<input type="hidden" name="id" value="{{.ID}}">`), button `value`, or `data-*` attributes on buttons. See [Standard HTML — Data Passing](#data-passing-1) above.
 
 ### Simple Data
 
@@ -402,7 +402,7 @@ These execute client-side with no server round-trip.
 </button>
 ```
 
-> For choosing between client-owned pending (`lvt-el:*:on:pending`) and server-owned loading (`{{if .Loading}}`), see [Loading States](/guides/progressive-complexity#7-loading-states) in the Progressive Complexity Guide.
+> For choosing between client-owned pending (`lvt-el:*:on:pending`) and server-owned loading (`{{if .Loading}}`), see [Feedback while an action runs](/guides/progressive-complexity#feedback-while-an-action-runs).
 
 **Form Reset on Success:**
 
@@ -782,7 +782,7 @@ Pairs naturally with `lvt-fx:scroll:on:click="bottom"` on the same element:
 
 ## Modals
 
-Use the native `<dialog>` element with `command`/`commandfor` for modal dialogs. No `lvt-*` attributes needed — this is a Tier 1 pattern.
+Use the native `<dialog>` element with `command`/`commandfor` for modal dialogs. No `lvt-*` attributes needed.
 
 The client polyfills the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/command) for browsers that don't support it natively (Firefox, Safari as of April 2026). The polyfill calls `.showModal()` / `.close()` on the target `<dialog>`, providing backdrop, focus trapping, and Escape key handling across all browsers. Feature detection via `commandForElement` makes the polyfill a no-op when native support lands.
 
@@ -799,7 +799,7 @@ Any form inside a `<dialog>` that completes successfully will have its parent di
 
 A `<form method="dialog">` inside a `<dialog>` closes the dialog immediately on submit (before the server responds). Use this only when you don't need server-side validation feedback inside the dialog.
 
-See [Progressive Complexity Guide — Dialogs](/guides/progressive-complexity#5-dialogs) for the full walkthrough.
+[Modal Dialog](/recipes/ui-patterns/navigation/modal-dialog) has a working example.
 
 ### Server-managed modals
 

@@ -14,9 +14,6 @@ Most use plain HTML forms, and add `lvt-*` attributes only where HTML can't expr
 ## Start here
 
 - [Counter](/recipes/apps/counter) — actions and per-session state.
-- [Progressive Enhancement](/recipes/apps/progressive-enhancement) — the same forms with and without JavaScript.
-- [HTTP Only](/recipes/apps/ws-disabled) — the client over HTTP, no WebSocket.
-- [Flash Messages](/recipes/apps/flash-messages) — one-time notices after an action.
 
 ## Sync across tabs and users
 

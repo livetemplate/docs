@@ -1,28 +1,31 @@
 ---
 title: "Concepts"
-description: "How LiveTemplate works: standard-HTML reactivity, progressive complexity, the controller & state pattern, error handling, transports, and how an update flows."
+description: "How LiveTemplate works, one concept per page: forms and actions, controller and state, validation, transports, sessions, sync, server push and lvt-* attributes."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/guides/index.md
 ---
 
 # Concepts
 
-How LiveTemplate works, from the HTML-first model to how an update flows. After [Learn](/getting-started/), start with the first two.
+One concept per page, in the order to read them. Each page uses only what the pages above it explain. They follow on from [Learn](/getting-started/).
 
-## The model
+## Forms and state
 
-- [Standard HTML Reactivity](/guides/standard-html-reactivity) — plain HTML first, reactivity on top.
-- [Progressive Complexity](/guides/progressive-complexity) — add capability only when an interaction needs it.
-- [The lvt-* Decision Tree](/recipes/progressive-complexity-tree) — when to add an `lvt-*` attribute.
+- [Forms and actions](/guides/standard-html-reactivity) — a button or form calls a Go method.
+- [Controller and state](/reference/controller-pattern) — where dependencies and per-session data live.
+- [Validation and errors](/reference/error-handling) — field errors, action errors and flash messages.
 
-## Writing apps
+## Connections and sessions
 
-- [Controller & State Pattern](/reference/controller-pattern) — controllers and per-session state.
-- [Error Handling](/reference/error-handling) — server errors, validation and flash messages.
-- [Transports & Progressive Enhancement](/recipes/progressive-enhancement/) — one controller over WebSocket, HTTP and no JavaScript.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/) — one controller over WebSocket, HTTP and plain form posts.
+- [Sessions](/guides/sessions) — which tabs share state, and what survives a reload.
 
-## How it works
+## Updates the user didn't click for
 
-- [The Update Flow](/recipes/architecture-flow) — one action, from click to DOM patch.
-- [Pubsub](/recipes/pubsub) — sync across tabs and users with `Subscribe` and `Publish`.
-- [Server push](/recipes/server-push) — `TriggerAction` from goroutines and background jobs.
+- [Sync across tabs and users](/recipes/pubsub) — `Subscribe` and `Publish`.
+- [Server push and slow work](/recipes/server-push) — `Async`, and `TriggerAction` from a goroutine.
+
+## Beyond plain HTML
+
+- [When HTML isn't enough](/guides/progressive-complexity) — when to add an `lvt-*` attribute, and which one.
+- [Custom attributes](/guides/custom-attributes) — your own `lvt-x:*` behaviour.

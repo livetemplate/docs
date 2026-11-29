@@ -43,4 +43,4 @@ A live count, and a join form that becomes a Leave button once you're in.
 
 ## Next steps
 
-- [Pubsub](/recipes/ui-patterns/realtime/pubsub) — exchange messages, not just presence.
+- [Pubsub](/recipes/pubsub#a-shared-message-log) — exchange messages, not just presence.

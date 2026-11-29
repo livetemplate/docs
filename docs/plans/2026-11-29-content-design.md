@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 mirror cut. Next: tinkerdown redirects release and pin, then Phase 6.1.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; in review). Next: Phase 6.2.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -150,7 +150,7 @@ animations/highlight, url-filters/tabs.
 - `content/getting-started/mental-model.md`, `content/guides/progressive-complexity.md`,
   `content/recipes/{pubsub,server-push,progressive-enhancement/index}.md`, `content/reference/*.md`,
   `content/guides/*.md`, `content/cli/*.md`, `content/contributing/*.md`: merges and trims per § Pages
-- `content/concepts/sessions.md` new?: Sessions concept page
+- `content/guides/sessions.md`: Sessions concept page
 - `content/recipes/ui-patterns/lists/pagination.md` new?, `.../forms/form-reset.md` new?: merged patterns
 - `e2e/*_test.go`: nav, breadcrumb, IA and staging page lists follow the new nav; a redirect test
 - tinkerdown repo: `internal/config` + `internal/server` `redirects:` support, a test, a release
@@ -173,7 +173,7 @@ Milestone:
 - [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
 - [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
 - [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
-- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go` new?).
+- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 11 moves so far).
 - [ ] Each item in § Contradictions is resolved, with the source line that settles it.
 - [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
 
@@ -181,12 +181,12 @@ Milestone:
 
 - [ ] break/continue: template-support-matrix 102-103 says supported, limitations 26 says planned.
 - [ ] `ClearAllFlash`: navigate 24 uses it, navigate 101 says it hasn't landed.
-- [ ] `sync.Map` registry: controller-pattern 417-453 recommends it, server-actions 298-308 calls it legacy.
-- [ ] `IsReconnect` + `IsNewConnect`: controller-pattern 199 and server-actions 650-663 disagree.
+- [x] `sync.Map` registry: legacy. `LiveHandler.Publish` with `UserTopic` replaces it (mount.go:137, topics.go:69); controller-pattern no longer teaches it. ✅ 6.1
+- [x] `IsReconnect` + `IsNewConnect`: server-actions is right (mount.go:549-552, context.go:520-543); controller-pattern now agrees. ✅ 6.1
 - [ ] Redirect targets: authentication 204-243 allows relative refs, authentication 448-453 and api 309 don't.
 - [ ] Env vars: api 623-633 lists 9 of configuration's 13.
 - [ ] `UploadConfig`: api 670 and uploads 260 lack `Mode` and `Dir`.
-- [ ] Error display: error-handling recommends `AriaInvalid`/`ErrorTag` but its examples use the long form.
+- [x] Error display: error-handling's examples now use `ErrorTag` and `AriaInvalid` (error-handling 116-117). ✅ 6.1
 - [ ] `ctx.Action() == ""`: taught in url-filters, tabs, lazy-loading; controller-pattern 174 calls it the older idiom.
 
 ## Constraints
@@ -226,7 +226,15 @@ Implementation: the nav order in the ladder diagram; mental-model absorbs archit
 progressive-complexity merge; the Sessions page; Transports absorbs apps/PE and ws-disabled; pubsub and
 server-push absorb their pattern twins; owners keep depth, others link.
 Acceptance: `/simplify`; the audit re-run shows no ordering problem on Learn/Concepts; redirects for every move.
-Learn: —
+Learn: the old pages carried claims the source contradicts; each rewrite checked its claims against
+livetemplate v0.27.1 and client v0.27.0. `lvt-target`, `lvt-region` and `.lvt.Errors` don't exist.
+`lvt-input` and `lvt-change` were removed. Action names match by camelCase, snake_case or kebab-case, not
+case-insensitively. The no-JavaScript redirect goes to `./`. The Redis session store saves JSON, not gob.
+A patch carries statics, dynamics and list operations, not DOM edits. The library needs Go 1.26.
+The Sessions page lives at `guides/sessions.md`, beside the other concept pages; there is no `concepts/` folder.
+Two pattern demos (pubsub, server push) now have no page of their own, so `PatternLink.Doc`
+names the concept page the catalog links to. `read-length.sh` failed on a page with no base version.
+Facts dropped by a merge and still without a page are in § Tracker.
 
 ### Phase 6.2: Recipes, patterns and apps
 
@@ -256,4 +264,10 @@ Learn: —
 |---|---|---|---|
 | Shared Notepad overlaps Login (auth) and Todos (CRUD). Drop the page and its example, or keep it as the BasicAuth app? | question | medium | resolved 2026-11-29: keep (reviewer) |
 | Should upstream repos delete their copies of the cut guides, or keep them for contributors? | question | low | open, upstream's call |
-| livetemplate#569 drops the v0.8.38 callout and adds the sync-across-tabs diagram upstream; the last sync picks it up only if it's released first. | risk | low | resolved 2026-11-29: Phase 6.0 applies both edits to the docs copy after the cut, so the site doesn't wait on #569 |
+| The CSRF note for a no-JavaScript POST (was progressive-complexity §12) is on no page. Phase 6.3 gives it a home in authentication or configuration. | gap | medium | open |
+| The LiveView feature-gap table (was in controller-pattern) is on no page. Phase 6.3 decides: limitations, or cut. | gap | low | open |
+| The validation inference table and the infinite-scroll chat recipe were cut from progressive-complexity. 6.3 checks error-handling covers the first; 6.2 the second. | gap | low | open |
+| `Tier 1/2` wording for plain HTML vs `lvt-*` is no longer defined; removed from the reference pages that used it. `guides/scaling.md` keeps its own deployment tiers. | note | low | resolved 6.1 |
+| Client: a scoped trigger such as `lvt-el:addClass:on:saveDraft:pending` can't match a camelCase action, because HTML lowercases attribute names and `matchesEvent` compares exactly (`dom/reactive-attributes.ts:209`, `dom/directives.ts:129`). The page warns; needs a client issue. | risk | medium | open |
+| `ClearAllFlash` exists (context.go:744), so navigate 101 is the wrong side of that contradiction; navigate.md is a 6.3 page. `ctx.Action() == ""` is always true in `Mount` (mount.go:718); 6.2 replaces the guards with `IsInitialMount`. | note | low | open |
+| livetemplate#569 drops the v0.8.38 callout and adds the sync-across-tabs diagram upstream; the last sync picks it up only if it's released first. | risk | low | resolved 2026-11-29: Phase 6.0 applies both edits to the docs copy after the cut, so the site doesn't wait on #569. #569 merged 2026-11-29 (d41effeb). |

@@ -1,11 +1,11 @@
 ---
-title: "Pubsub"
-description: "Sync an action across tabs and users with Subscribe and Publish: the model, a shared message log as the worked example, the mutex rules and Redis scaling."
+title: "Sync across tabs and users"
+description: "Make one connection's action update other tabs and other users with Subscribe and Publish: which topic to use, the topic ACL, and a shared message log as the worked example."
 source_repo: https://github.com/livetemplate/docs
 source_path: content/recipes/pubsub.md
 ---
 
-# Pubsub
+# Sync across tabs and users
 
 Make one connection's action update other connections: the same user's other tabs, or other users in a room. Then build a message log that several authors share.
 
@@ -56,13 +56,26 @@ func (c *TodosController) RefreshTodos(state State, ctx *livetemplate.Context) (
 
 `Subscribe` in `Mount` signs a connection up for a topic. `Publish` runs the named action on every other subscribed connection, which re-renders and gets a patch like any other action. `SelfTopic()` is a topic only the user's own tabs share.
 
+`Publish` skips the connection that called it. Because Tab A gets no `RefreshTodos`, `Save` sets `state.Items` itself, and Tab A re-renders from the state `Save` returns.
+
 <details class="more">
 <summary>Which topic to use</summary>
 
-- **`ctx.SelfTopic()`** reaches the same user's tabs. For a signed-in user it resolves to `lvt:user:<userID>`, which spans their devices. For an anonymous visitor it resolves to `lvt:session:<groupID>`, and the browser cookie puts every tab in one group.
-- **A topic you name**, such as `"announcements"`, reaches other sessions too: rooms, global feeds. Admit it in `WithTopicACL` first.
+- **`ctx.SelfTopic()`** reaches the same user's tabs. For a signed-in user it resolves to `lvt:user:<userID>`, which spans their devices. For an anonymous visitor it resolves to `lvt:session:<groupID>`, the tabs of one browser ([Sessions](/guides/sessions) covers how a browser gets its group). It needs no ACL, and a connection can't subscribe to anyone else's `lvt:` topic.
+- **A topic you name**, such as `"announcements"` or `"room/42"`, reaches other sessions too: rooms, global feeds. Segments are letters, digits, `_` and `-`, separated by `/`. Admit it in the [topic ACL](#allowing-a-named-topic) first.
 
 Nothing crosses connections unless an action publishes to a topic, and a tab that never subscribed gets nothing. Check that first when a tab doesn't follow.
+
+</details>
+
+<details class="more">
+<summary>Where to subscribe and publish</summary>
+
+Subscribe in `Mount`. `Mount` runs again when a WebSocket reconnects, so the subscription comes back. A `Subscribe` inside an action lasts only until the connection drops.
+
+Publish from actions, not `Mount`. `Mount` runs on every page load, so a `Publish` there fans out each time; guard it with `ctx.IsInitialMount()` if you need one.
+
+A publish goes one hop. An action that runs because of a `Publish` can't publish again: the library drops that call and logs it, which stops one message from bouncing between peers forever.
 
 </details>
 
@@ -78,12 +91,29 @@ Nothing crosses connections unless an action publishes to a topic, and a tab tha
 
 </div>
 
-Click `+1` in either counter, and the other follows. Both use the `Subscribe` and `Publish` pair above.
+Click `+1` in either counter, and the other follows. Both subscribe to `SelfTopic()`, and the two embeds share one anonymous session, as two tabs of one browser would ([Sessions](/guides/sessions)).
+
+## Allowing a named topic
+
+Named topics are refused until you allow them, because anyone who subscribes can read what is published there. Pass the rule to `New`:
+
+```go
+tmpl := livetemplate.Must(livetemplate.New("chat",
+    livetemplate.WithTopicACL(func(topic, userID string, r *http.Request) (bool, error) {
+        return topic == "announcements", nil
+    }),
+))
+```
+
+The function runs once per `Subscribe` and gets the user's ID (`""` for anonymous visitors), so a room can check membership. A refused `Subscribe` returns `ErrTopicForbidden`. Return that error from `Mount`, and the user gets a failed page instead of a page that never updates.
 
 <details class="more">
-<summary>Why both counters share a session</summary>
+<summary>Wildcards, open topics and publishing</summary>
 
-The `session=` attribute only groups the embeds on the page. They sync because the default `AnonymousAuthenticator` puts every tab of one browser in the same session group; [Counter (Deep Dive)](/recipes/counter/#how-session-groups-work) explains how.
+- **Wildcards.** A `*` segment matches exactly one segment, so `room/*` matches `room/42` but not `room/42/chat`. The ACL sees the literal `room/*`, not each room. Wildcards are for `Subscribe` only; `Publish` needs a concrete topic.
+- **Open topics.** `WithOpenTopics()` admits every topic. It and `WithTopicACL` can't both be set; `New` returns an error.
+- **Publishing runs no ACL.** The ACL decides who receives. Any action can publish to any valid topic.
+- **A refusal in `Mount` on the first page load** shows as an HTTP 500, since the ACL runs before the WebSocket opens.
 
 </details>
 
@@ -92,45 +122,44 @@ The `session=` attribute only groups the embeds on the page. They sync because t
 | Need | Use |
 |---|---|
 | An action should update the user's other tabs | `Subscribe(ctx.SelfTopic())` in `Mount`, `Publish` from the action |
-| An action should reach other sessions | `Subscribe` to a named topic admitted in `WithTopicACL`, `Publish` to it |
-| Background work should update one session | [Server push](/recipes/server-push): `session.TriggerAction` |
-| Background work should update many sessions | `Subscribe` to a topic in `Mount`, `handler.Publish` from the goroutine |
+| An action should reach other sessions | `Subscribe` to a named topic the ACL admits, `Publish` to it |
 | The action should update only its own connection | Return the new state |
+| The update comes from work the server starts: a timer, a job, a slow call | [Server push and slow work](/recipes/server-push#which-call-to-use) |
 
 ## A shared message log
 
 ```embed-lvt path="/apps/ui-patterns/realtime/pubsub" upstream="http://localhost:9091" height="380px"
 ```
 
-Open the page in a second browser, join with a different name, and send a message from either side. Both show it, and each keeps its own name.
+Open the page in a second browser, join with a different name, and send a message from either side. Both show it, and each keeps its own name. The same shape fits a chat, an activity log or live comments.
 
 <details class="more">
 <summary>Why the log reaches other browsers</summary>
 
-The demo publishes to the named topic `patterns/pubsub`, which `WithTopicACL` admits. `ctx.SelfTopic()` would reach only one browser's tabs, because each browser gets its own anonymous session.
+The demo publishes to the named topic `patterns/pubsub`, which its ACL admits. `ctx.SelfTopic()` would reach only one browser's tabs, because each browser gets its own anonymous session.
 
 </details>
+
+### The page
+
+```html include="/examples/patterns/templates/realtime/pubsub.tmpl" region="pubsub"
+```
+
+The join form gives way to the message list once the user picks a name.
 
 ### The state
 
 ```go include="/examples/patterns/state_realtime.go" region="pubsub-state"
 ```
 
-`Username` has no `lvt:"persist"` tag. Every tab in a browser shares a persisted field, and each tab here keeps its own name.
-
-<details class="more">
-<summary>When to persist a field</summary>
-
-`ReconnectionState`, in the same file, does persist its fields with `lvt:"persist"`. It reaches the same session group, and every connection sees the same value after a dropped connection.
-
-</details>
+`Username` has no `lvt:"persist"` tag, so each tab keeps its own name; a persisted field is shared by every tab in the session ([Sessions](/guides/sessions)).
 
 ### The controller
 
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-controller"
 ```
 
-The log lives on the controller, shared by every connection; state is per connection (see the [Controller+State pattern](/reference/controller-pattern)).
+The log lives on the controller, shared by every connection; state is per connection (see [Controller and state](/reference/controller-pattern)).
 
 `Mount` subscribes and also copies the current log into state, so a tab opened late shows the messages sent before it.
 
@@ -155,19 +184,12 @@ The log lives on the controller, shared by every connection; state is per connec
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-newmessage"
 ```
 
-`NewMessage` runs on every subscribed connection. It reads the log under `RLock` and copies it into state, and each tab receives a patch for one new message, not the full list.
+`NewMessage` runs on every subscribed connection except the sender's. It reads the log under `RLock` and copies it into state, and each tab receives a patch for one new message, not the full list.
 
-<details class="more">
-<summary>Running on several replicas</summary>
-
-On one process, the mutex orders the appends and pubsub runs in memory.
-
-On several replicas, pass Redis to [`WithPubSubBroadcaster`](/reference/pubsub). `Mount`, `Send` and `NewMessage` stay the same. Two things change. `c.messages` moves to a shared store. Each publish goes to Redis on `livetemplate:topic_action:<topic>`, and every replica runs `NewMessage` on its own subscribed connections. For wildcard topics, the library drops the duplicate delivery its two Redis subscriptions would cause.
-
-</details>
+The mutex works on one process. On several replicas `c.messages` moves to a shared store, and a Redis broadcaster passed to `WithPubSubBroadcaster` carries each publish to the other replicas ([Scaling](/guides/scaling)). `Mount`, `Send` and `NewMessage` stay the same.
 
 ## Next steps
 
-- [Pubsub pattern](/recipes/ui-patterns/realtime/pubsub) — the message log above, on its own page.
-- [Server push](/recipes/server-push) — updates from work the server starts on its own.
+- [Server push and slow work](/recipes/server-push) — updates from work the server starts on its own.
+- [Sessions](/guides/sessions) — which tabs share a session, and persisted fields.
 - [Reconnection pattern](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.

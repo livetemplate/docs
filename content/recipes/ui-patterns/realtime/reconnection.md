@@ -62,4 +62,4 @@ The default session store lives in memory, so a restart loses it. The [Session r
 
 ## Next steps
 
-- [Pubsub](/recipes/ui-patterns/realtime/pubsub) — per-connection state that does not persist across tabs.
+- [Pubsub](/recipes/pubsub#a-shared-message-log) — per-connection state that does not persist across tabs.

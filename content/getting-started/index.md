@@ -11,7 +11,7 @@ These four pages take you from installing LiveTemplate to a working app, and exp
 
 1. [Introduction](/getting-started/introduction) — what LiveTemplate is and when to use it.
 2. [Install](/getting-started/install) — add it to a Go project with one `go get`.
-3. [Your First App](/getting-started/your-first-app) — build a counter in about ten minutes, from a plain HTML form to sync across tabs.
-4. [Mental Model](/getting-started/mental-model) — how templates, controller methods, session state and DOM patches fit together.
+3. [Your First App](/getting-started/your-first-app) — build a counter.
+4. [How a page updates](/getting-started/mental-model) — from a click to a patch.
 
 After that, [Concepts](/guides/) explains each part in more depth, and [Recipes](/recipes/) has examples to copy.

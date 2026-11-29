@@ -86,7 +86,7 @@ The `c.mu` lock is the only concurrency control in the recipe. `Save` takes the 
 ```go include="/examples/shared-notepad/controller.go" region="save"
 ```
 
-After the write, `ctx.Publish(ctx.SelfTopic(), "Refresh", nil)` queues `Refresh` for the user's other tabs, which run it after this tab gets its response. [How Publish delivers an action](/recipes/counter/#how-publish-delivers-an-action) covers the rest.
+After the write, `ctx.Publish(ctx.SelfTopic(), "Refresh", nil)` queues `Refresh` for the user's other tabs, which run it after this tab gets its response. [Sync across tabs and users](/recipes/pubsub#how-an-update-reaches-another-tab) covers the rest.
 
 ## The Refresh action
 

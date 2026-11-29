@@ -269,7 +269,6 @@ func TestSidebarWalk(t *testing.T) {
 		"/cli/testing",
 		"/client/",
 		"/recipes/",
-		"/recipes/counter/",
 		"/recipes/todos/",
 		"/recipes/progressive-enhancement/",
 		"/recipes/ui-patterns/",
@@ -280,17 +279,12 @@ func TestSidebarWalk(t *testing.T) {
 		"/recipes/apps/upload-modes",
 		"/recipes/apps/seat-picker",
 		"/recipes/apps/file-tree",
-		"/recipes/apps/flash-messages",
-		"/recipes/apps/progressive-enhancement",
-		"/recipes/apps/ws-disabled",
 		"/recipes/formnovalidate",
 		"/recipes/shared-notepad/",
 		"/recipes/login/",
-		"/reference/progressive-complexity",
+		"/guides/sessions",
 		"/cli/ai-assistants",
 		"/recipes/pubsub",
-		"/recipes/architecture-flow",
-		"/recipes/progressive-complexity-tree",
 		"/recipes/server-push",
 		"/recipes/live-releases",
 		"/recipes/how-this-site-works",
@@ -377,76 +371,31 @@ func TestEditLinkForSyncedPage(t *testing.T) {
 	}
 }
 
-// TestRecipe2_ArchitectureFlowDiagramRenders verifies Phase 5 recipe 2:
-// the architecture page contains a Mermaid sequence diagram that
-// renders to inline SVG client-side, and the presentation-mode chrome
-// that lets the page be walked as a slide deck.
+// TestDiagramPagesRender verifies that the two Mermaid diagrams readers meet
+// first render to inline SVG: the update cycle on "How a page updates" and the
+// decision tree on "When HTML isn't enough".
 //
-// Mermaid hydrates after page load — wait for an <svg> to appear
-// inside the rendered block. The presence of the .presentation-btn
-// in the page chrome proves the second feature is wired.
-func TestRecipe2_ArchitectureFlowDiagramRenders(t *testing.T) {
-	ctx, cancel := newCtx(t)
-	defer cancel()
+// Mermaid hydrates after page load, so poll for an <svg> inside the block.
+func TestDiagramPagesRender(t *testing.T) {
+	const svgs = `document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length`
+	for _, path := range []string{"/getting-started/mental-model", "/guides/progressive-complexity"} {
+		t.Run(path, func(t *testing.T) {
+			ctx, cancel := newCtx(t)
+			defer cancel()
 
-	var svgCount, presentBtnCount int
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/recipes/architecture-flow"),
-		chromedp.WaitVisible("h1", chromedp.ByQuery),
-		// Mermaid initializes asynchronously after DOMContentLoaded.
-		// Poll until at least one rendered <svg> appears or the
-		// per-test timeout fires.
-		chromedp.Poll(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length > 0`,
-			nil,
-			chromedp.WithPollingTimeout(20*time.Second),
-		),
-		chromedp.Evaluate(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length`,
-			&svgCount,
-		),
-		chromedp.Evaluate(
-			`document.querySelectorAll('.presentation-btn').length`,
-			&presentBtnCount,
-		),
-	); err != nil {
-		t.Fatalf("hydrate: %v", err)
-	}
-
-	if svgCount == 0 {
-		t.Errorf("no Mermaid SVG rendered on architecture-flow recipe; mermaid bundle wired?")
-	}
-	if presentBtnCount == 0 {
-		t.Errorf("no .presentation-btn in chrome; presentation-mode feature regressed?")
-	}
-}
-
-// TestRecipe4_ProgressiveComplexityTreeRenders verifies the
-// progressive-complexity decision-tree recipe (mermaid flowchart).
-// Same client-side mermaid hydration assertion as recipe 2 — a single
-// rendered <svg> proves the bundle wired and the markdown parsed.
-func TestRecipe4_ProgressiveComplexityTreeRenders(t *testing.T) {
-	ctx, cancel := newCtx(t)
-	defer cancel()
-
-	var svgCount int
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/recipes/progressive-complexity-tree"),
-		chromedp.WaitVisible("h1", chromedp.ByQuery),
-		chromedp.Poll(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length > 0`,
-			nil,
-			chromedp.WithPollingTimeout(20*time.Second),
-		),
-		chromedp.Evaluate(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length`,
-			&svgCount,
-		),
-	); err != nil {
-		t.Fatalf("hydrate: %v", err)
-	}
-	if svgCount == 0 {
-		t.Errorf("no Mermaid SVG on progressive-complexity tree recipe")
+			var svgCount int
+			if err := chromedp.Run(ctx,
+				chromedp.Navigate(baseURL()+path),
+				chromedp.WaitVisible("h1", chromedp.ByQuery),
+				chromedp.Poll(svgs+` > 0`, nil, chromedp.WithPollingTimeout(20*time.Second)),
+				chromedp.Evaluate(svgs, &svgCount),
+			); err != nil {
+				t.Fatalf("hydrate: %v", err)
+			}
+			if svgCount == 0 {
+				t.Errorf("no Mermaid SVG rendered on %s", path)
+			}
+		})
 	}
 }
 

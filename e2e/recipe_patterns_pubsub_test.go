@@ -61,8 +61,8 @@ func TestRecipePubsubRenders(t *testing.T) {
 		t.Fatalf("chromedp run failed: %v\nconsole errors: %v", err, consoleErrs())
 	}
 
-	if !strings.Contains(title, "Pubsub") {
-		t.Errorf("title = %q, want to contain %q", title, "Pubsub")
+	if !strings.Contains(title, "Sync across tabs and users") {
+		t.Errorf("title = %q, want to contain %q", title, "Sync across tabs and users")
 	}
 	if !hasPubsubH {
 		t.Fatalf("Pubsub widget did not inline (no <h3>Pubsub</h3> inside mount); console errors: %v", consoleErrs())

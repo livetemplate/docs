@@ -123,7 +123,7 @@ Each change swaps an implementation. The controller methods, the state struct an
 
 ## Next steps
 
-- [Counter (Deep Dive)](/recipes/counter/) — the `Subscribe(SelfTopic())` and `Publish` pair this app uses to sync across tabs, on its own.
+- [Sync across tabs and users](/recipes/pubsub) — the `Subscribe(SelfTopic())` and `Publish` pair this app uses to sync across tabs, on its own.
 - [Reference — Authentication](/reference/authentication) — the `Authenticator` interface and what `BasicAuthenticator` implements.
 - [Reference — Components](/reference/components) — the modal and toast APIs, and the rest of `lvt/components`.
 - [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) — `Publish` to sync across tabs, and `TriggerAction` for updates the server starts.
