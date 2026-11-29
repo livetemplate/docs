@@ -208,7 +208,8 @@ Milestone:
 ### Phase 6.0: cut the mirror, add redirects
 
 Audit: confirm § Assumptions; list every URL this plan moves.
-Implementation: final sync; trim the manifest and front matter; CLAUDE.md; tinkerdown `redirects:`
+Implementation: final sync; trim the manifest and front matter; CLAUDE.md; apply livetemplate#569's two
+edits to `guides/standard-html-reactivity.md`; tinkerdown `redirects:`
 (PR, release, pin); empty `redirects:` list wired in.
 Acceptance: `/simplify`; first two milestone criteria; tinkerdown redirect test passes.
 Learn: —
@@ -248,6 +249,6 @@ Learn: —
 
 | Item | Type | Severity | Status |
 |---|---|---|---|
-| Shared Notepad overlaps Login (auth) and Todos (CRUD). Drop the page and its example, or keep it as the BasicAuth app? | question | medium | open |
+| Shared Notepad overlaps Login (auth) and Todos (CRUD). Drop the page and its example, or keep it as the BasicAuth app? | question | medium | resolved 2026-11-29: keep (reviewer) |
 | Should upstream repos delete their copies of the cut guides, or keep them for contributors? | question | low | open, upstream's call |
-| livetemplate#569 edits an upstream guide this plan stops mirroring; the last sync picks it up only if it's merged and released first. | risk | low | open |
+| livetemplate#569 drops the v0.8.38 callout and adds the sync-across-tabs diagram upstream; the last sync picks it up only if it's released first. | risk | low | resolved 2026-11-29: Phase 6.0 applies both edits to the docs copy after the cut, so the site doesn't wait on #569 |
