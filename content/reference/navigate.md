@@ -68,7 +68,7 @@ Because `ctx.IsInitialMount()` is false on a navigate, work behind it runs once 
 
 ### The other reserved action
 
-`__ping__` is the client's check that the socket is still alive. The server answers `{"pong":true}` and runs nothing: no `Mount`, no action, no render. A ping does count against the message rate limit.
+`__ping__` is the client's check that the socket is still alive. The server answers `{"pong":true}` and runs nothing else. A ping does count against the message rate limit.
 
 The client pings every 20 seconds and reconnects when no pong comes back. A phone can leave a socket reporting open after its network has gone, and no close event fires for that. Set `data-lvt-heartbeat-ms` on the wrapper or the `<body>` to change the interval, or to `0` to turn it off.
 

@@ -1,8 +1,8 @@
 ---
-title: "Authentication Reference"
+title: "Authentication"
 ---
 
-# Authentication Reference
+# Authentication
 
 The `Authenticator` interface, the two built-in authenticators, the session cookie, the cookie and redirect methods on `Context`, the cross-site request checks, and three authenticators to copy. [Sessions](/guides/sessions#choosing-an-authenticator) explains session groups and how to pick an authenticator.
 

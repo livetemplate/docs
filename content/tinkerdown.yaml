@@ -207,8 +207,6 @@ navigation:
         path: "reference/authentication.md"
       - title: "Session"
         path: "reference/session.md"
-      - title: "Pub/Sub"
-        path: "reference/pubsub.md"
       - title: "Observability"
         path: "guides/observability.md"
       - title: "Scaling"
@@ -255,6 +253,7 @@ navigation:
 # Old paths of pages that moved or merged. Each answers 301 to its new home
 # (tinkerdown >= v0.12.0). Add a line whenever a page is renamed or removed.
 redirects:
+  /reference/pubsub: /guides/scaling#pubsub-across-instances
   /recipes/apps/counter: /getting-started/introduction
   /recipes/ui-patterns/forms/reset-input: /recipes/ui-patterns/forms/form-reset
   /recipes/ui-patterns/forms/preserve-inputs: /recipes/ui-patterns/forms/form-reset

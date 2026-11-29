@@ -140,7 +140,7 @@ There is no once-only delivery. For a push that can't run twice, such as an audi
 
 Check the saved state, as above. `ctx.IsReconnect()` is true whenever the library restored saved state for this connect. That includes the first WebSocket after an ordinary page load, because the page load saved the state it restores. With no `lvt:"persist"` field, it is always false.
 
-`ctx.IsNewConnect()` is true only when nothing was saved, so the two together still can't tell the first WebSocket after a page load from one that came back after a dropped network. [Controller and state](/reference/controller-pattern#onconnect) has the table of when each is true.
+`ctx.IsNewConnect()` is true only when the store held nothing, so the two together still can't tell the first WebSocket after a page load from one that came back after a dropped network. [Controller and state](/reference/controller-pattern#onconnect) has the table of when each is true.
 
 </details>
 

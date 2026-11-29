@@ -1,12 +1,12 @@
 ---
-title: "Session Reference"
+title: "Session"
 ---
 
-# Session Reference
+# Session
 
 When the server saves and restores `lvt:"persist"` fields, the options of the two session stores, the contract for a store of your own, and what happens at a connection limit. [Sessions](/guides/sessions) explains session groups and the tag.
 
-## When persisted fields are saved
+## When the server saves persisted fields
 
 The server saves the tagged fields to the session store under the group ID, and restores them before `Mount` runs.
 

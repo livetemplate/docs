@@ -310,7 +310,7 @@ func main() {
   <div class="snip">
     <div class="snip-label">app.go · the server can send updates too</div>
 <pre class="language-go"><code class="language-go">sess.TriggerAction("ServerRefresh", nil)</code></pre>
-    <p class="note"><code>TriggerAction</code> runs an action on a session with no user involved. A timer uses it to update the "the server said hi at …" line in the cards above. Topics you define are blocked until you allow them, which is what <a href="/reference/pubsub"><code>WithTopicACL</code></a> in <code>main</code> does for <code>"wall"</code>.</p>
+    <p class="note"><code>TriggerAction</code> runs an action on a session with no user involved. A timer uses it to update the "the server said hi at …" line in the cards above. Topics you define are blocked until you allow them, which is what <a href="/reference/api#topics"><code>WithTopicACL</code></a> in <code>main</code> does for <code>"wall"</code>.</p>
   </div>
 
 </section>

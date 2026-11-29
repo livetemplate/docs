@@ -271,7 +271,7 @@ document.addEventListener("lvt:error", (event) => {
 }, true);
 ```
 
-A `Mount` that drops the error sends nothing: no message, no warning, no event.
+A `Mount` that drops the error sends nothing to the browser.
 
 Forms fire an event with the same name. That one targets the `<form>` and its `detail` holds the response metadata, so check `event.target` before reading `detail`.
 

@@ -67,4 +67,4 @@ The client skips links to another origin. For a same-origin link the browser sho
 ## Next steps
 
 - [Tabs](/recipes/ui-patterns/navigation/tabs): one group of query-string links.
-- [Navigate Action Reference](/reference/navigate): the message a same-path link sends.
+- [Navigate](/reference/navigate): the message a same-path link sends.

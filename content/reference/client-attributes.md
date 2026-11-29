@@ -1,9 +1,9 @@
 ---
-title: "Client Attributes Reference"
+title: "Client Attributes"
 description: "Every lvt-* attribute the LiveTemplate client reads, by family: its values, what triggers it and one example each."
 ---
 
-# Client Attributes Reference
+# Client Attributes
 
 Every `lvt-*` attribute the client reads, grouped by family, with its values, its triggers and one example. [When HTML isn't enough](/guides/progressive-complexity) says when to use each. A button or a form needs none of them: [Forms and actions](/guides/standard-html-reactivity) covers those.
 
@@ -215,7 +215,7 @@ The client already leaves some links alone: another origin, a `target` other tha
 | `lvt-scroll-sentinel` | none | sends the `load_more` action when the element comes within 200px of the viewport |
 | `lvt-scroll-away` | `bottom` or `top` | adds the class `visible` while the target sits further than the threshold from that edge |
 
-**Sentinel.** The action name is fixed, and it runs `LoadMore()`. The client watches the first sentinel on the page and keeps one `load_more` in flight at a time. If the sentinel is still on screen after the new rows land, it fires again. Render it inside `{{if .HasMore}}` so it leaves when the list ends.
+**Sentinel.** The action name never varies, and it runs `LoadMore()`. The client watches the first sentinel on the page and keeps one `load_more` in flight at a time. If the sentinel is still on screen after the new rows land, it fires again. Render it inside `{{if .HasMore}}` so it leaves when the list ends.
 
 **Scroll-away.** It needs `data-lvt-target` pointing at the scrolling container, as `#id` or `closest:selector`. The threshold comes from `--lvt-scroll-threshold` on the element and defaults to `200`. The class is all it sets. Your CSS does the showing:
 

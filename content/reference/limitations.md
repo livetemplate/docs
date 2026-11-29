@@ -42,7 +42,7 @@ The cookie methods and `ctx.Redirect()` return `ErrNoHTTPContext` from a WebSock
 | Limit | Detail | What to do |
 |-------|--------|------------|
 | State must survive JSON | The server copies state through a JSON round trip. Functions, channels and unexported fields don't survive it | Keep a database handle or a client on the controller |
-| State is copied once per session | Large state costs more on each new session | Keep state structs small |
+| The server copies state once per session | Large state costs more on each new session | Keep state structs small |
 | `AsState[T]()` catches known dependency types only | It panics on `*sql.DB`, `*http.Client`, `*redis.Client` and a few others. Your own wrapper type passes unnoticed | `AssertPureState[T](t)` runs the same check in a test. Review wrapper types by hand |
 | Tabs don't update each other by default | Each connection holds its own copy of state | Subscribe to a topic. See [Sync across tabs and users](/recipes/pubsub) |
 | One HTTP action at a time per session group | A lock makes HTTP requests from the same group wait their turn | Nothing. The lock prevents a data race |
@@ -59,7 +59,7 @@ The cookie methods and `ctx.Redirect()` return `ErrNoHTTPContext` from a WebSock
 
 [Validation and errors](/reference/error-handling) teaches both validators.
 
-## Compared with Phoenix LiveView
+## Compared with LiveView
 
 LiveView is the older and larger project, and it has features this library doesn't.
 

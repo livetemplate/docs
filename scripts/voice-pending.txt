@@ -10,16 +10,3 @@ content/cli/testing.md
 content/contributing/client.md
 content/contributing/cli.md
 content/contributing/livetemplate.md
-content/guides/observability.md
-content/guides/scaling.md
-content/reference/api.md
-content/reference/authentication.md
-content/reference/client-attributes.md
-content/reference/configuration.md
-content/reference/limitations.md
-content/reference/navigate.md
-content/reference/pubsub.md
-content/reference/server-actions.md
-content/reference/session.md
-content/reference/template-support-matrix.md
-content/reference/uploads.md

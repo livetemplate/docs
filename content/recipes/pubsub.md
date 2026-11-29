@@ -201,5 +201,5 @@ The mutex works on one process. On several replicas `c.messages` moves to a shar
 
 ## Reference
 
-- [Pub/Sub](/reference/pubsub) — topic rules, the Redis setup and what an operator must provide.
+- [Topics](/reference/api#topics) — topic names, wildcards and what a refused `Subscribe` returns.
 - [Scaling](/guides/scaling) — sync across several server instances.

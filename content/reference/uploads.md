@@ -76,7 +76,7 @@ func (c *Controller) OnUpload(part *livetemplate.UploadPart, ctx *livetemplate.C
 | `ctx.GetString(name)` | Only the fields marked `lvt-upload-with` |
 | State | Not available. `OnUpload` runs before the action |
 | `ctx.Publish()` | Doesn't carry over to the action that follows |
-| A file over `MaxFileSize` | The read returns `ErrUploadTooLarge`, not `io.EOF`. Return the error so that no partial object is stored |
+| A file over `MaxFileSize` | The read returns `ErrUploadTooLarge`, not `io.EOF`. Return the error so that the store keeps no partial object |
 
 A Proxied field sends every multipart POST on that handler through the streaming path, including a request that carries only Volume fields. The Volume files still land on disk as usual, so mixing modes on one handler works.
 

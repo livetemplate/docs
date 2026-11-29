@@ -37,4 +37,4 @@ The tabs are plain links, and the active one gets `aria-current="page"`. Switchi
 ## Next steps
 
 - [URL Filters](/recipes/ui-patterns/search/url-filters): a search form whose filters live in the query string.
-- [Navigate Action Reference](/reference/navigate): what `Mount` must handle when it runs again.
+- [Navigate](/reference/navigate): what `Mount` must handle when it runs again.

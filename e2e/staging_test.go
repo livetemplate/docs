@@ -257,7 +257,6 @@ func TestSidebarWalk(t *testing.T) {
 		"/reference/server-actions",
 		"/reference/authentication",
 		"/reference/uploads",
-		"/reference/pubsub",
 		"/reference/error-handling",
 		"/reference/controller-pattern",
 		"/reference/navigate",

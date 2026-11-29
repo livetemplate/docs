@@ -1,8 +1,8 @@
 ---
-title: "Configuration Reference"
+title: "Configuration"
 ---
 
-# Configuration Reference
+# Configuration
 
 Every option that `livetemplate.New` and `Handle` accept, and every `LVT_` environment variable.
 

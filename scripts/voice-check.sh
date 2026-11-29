@@ -22,7 +22,9 @@ MAX_HYPE=0               # 1 -> 0
 MAX_TRIADIC_NEGATION=0   # 5 -> 1 -> 0. The landing's hx-post/onClick/route list is now one
                          # negation ("no hx-post, onClick or route"), which doesn't match.
 MAX_EXCLAMATION=3        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
-MAX_PASSIVE=25           # 114 -> 34 -> 31 -> 28 -> 25. What remains is mostly legitimate: HTML attributes
+MAX_PASSIVE=28           # 114 -> 34 -> 31 -> 28 -> 25, then 28 when 13 reference pages joined the
+                         # check (three "is open" / "be open" adjectives). What remains is mostly
+                         # legitimate: HTML attributes
                          # ("is required"), Go terms ("are exported"), quoted strings,
                          # and adjectives the regex can't tell from verbs.
 
@@ -66,7 +68,8 @@ count() { # count <label> <max> <regex> [grep-flag=-oE] [stripper=strip]
 echo "voice-check: $(echo "$FILES" | wc -l) docs-native pages"
 
 count emoji            "$MAX_EMOJI"             '[\x{2705}\x{2728}\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]' -oP strip_tables
-count exclamation      "$MAX_EXCLAMATION"       '!'
+# `<!--` is a literal HTML comment opener, not an exclamation.
+count exclamation      "$MAX_EXCLAMATION"       '(^|[^<])!'
 count product-subject  "$MAX_PRODUCT_SUBJECT"   '^LiveTemplate (is|builds|provides|offers|supports|handles|makes|lets|gives|uses)'
 count royal-we         "$MAX_ROYAL_WE"          "(^|[^a-z])(we'll|we've|we're|let's)"
 # "the rest of the page" is often literal ("without blocking the rest of the

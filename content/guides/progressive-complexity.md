@@ -100,14 +100,16 @@ A click needs none of this. Use a `<button name>`, which inside a form works wit
 ### Feedback while an action runs
 
 ```html
-<button name="save"
-    lvt-el:addClass:on:save:pending="busy"
-    lvt-el:removeClass:on:save:done="busy">
-    Save
-</button>
+<form method="POST">
+    <button name="save"
+        lvt-el:addClass:on:save:pending="busy"
+        lvt-el:removeClass:on:save:done="busy">
+        Save
+    </button>
+</form>
 ```
 
-`pending` fires on the click, before the server gets the message. `success`, `error` and `done` follow the response. The methods are `addClass`, `removeClass`, `toggleClass`, `setAttr`, `toggleAttr` and `reset`.
+These fire for a form submit, so the button sits in a form. `pending` fires on the submit, before the server gets the message. `success`, `error` and `done` follow the response. The methods are `addClass`, `removeClass`, `toggleClass`, `setAttr`, `toggleAttr` and `reset`.
 
 Name the action in the attribute. Without it, `lvt-el:addClass:on:pending` reacts to every action on the page. The browser lowercases attribute names, so a scoped attribute only matches a lowercase action name such as `save` or `save-draft`, never `saveDraft`.
 

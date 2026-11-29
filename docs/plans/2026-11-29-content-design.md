@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; in review). Next: Phase 6.3.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; in review). Next: Phase 6.4.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -174,19 +174,19 @@ Milestone:
 - [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
 - [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
 - [ ] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs.
-- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 18 moves so far).
+- [ ] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`; passes for the 19 moves so far).
 - [ ] Each item in § Contradictions is resolved, with the source line that settles it.
 - [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
 
 ## Contradictions (from the audit; settle each against the source)
 
-- [ ] break/continue: template-support-matrix 102-103 says supported, limitations 26 says planned.
-- [ ] `ClearAllFlash`: navigate 24 uses it, navigate 101 says it hasn't landed.
+- [x] break/continue: both render, but the parser can't diff them and the whole template falls back to HTML diffing (template_test.go:2458, 2496; template.go:1694-1700). Both pages say so. ✅ 6.3
+- [x] `ClearAllFlash`: exists (context.go:744); navigate no longer says otherwise. ✅ 6.3
 - [x] `sync.Map` registry: legacy. `LiveHandler.Publish` with `UserTopic` replaces it (mount.go:137, topics.go:69); controller-pattern no longer teaches it. ✅ 6.1
 - [x] `IsReconnect` + `IsNewConnect`: server-actions is right (mount.go:549-552, context.go:520-543); controller-pattern now agrees. ✅ 6.1
-- [ ] Redirect targets: authentication 204-243 allows relative refs, authentication 448-453 and api 309 don't.
-- [ ] Env vars: api 623-633 lists 9 of configuration's 13.
-- [ ] `UploadConfig`: api 670 and uploads 260 lack `Mode` and `Dir`.
+- [x] Redirect targets: a path or a relative reference is allowed; a scheme, a host or `//host` is refused (context.go:325-345, action.go:385-397). authentication and api agree. ✅ 6.3
+- [x] Env vars: configuration lists all 14 (config.go); api links it. ✅ 6.3
+- [x] `UploadConfig`: both show `Mode` and `Dir` (internal/uploadtypes/types.go:61-70). ✅ 6.3
 - [x] Error display: error-handling's examples now use `ErrorTag` and `AriaInvalid` (error-handling 116-117). ✅ 6.1
 - [x] `ctx.Action() == ""`: always true in `Mount` (mount.go:718, 975, 1268). No recipe or pattern teaches it; controller-pattern explains why. ✅ 6.2 (navigate.md follows in 6.3)
 
@@ -264,7 +264,20 @@ keeps "Running an app". `/apps/draft-form/no-js/` is now embedded on no page.
 Audit: `audit-2026-11-29/D-reference.md` and § Contradictions.
 Implementation: reference/pubsub merge; trims; scaling and observability cuts; contradictions settled.
 Acceptance: `/simplify`; every contradiction ticked with its source line.
-Learn: —
+Learn: 81 pages after this phase. The docs repo pinned livetemplate v0.26.0 while the pages described
+v0.27.1; it now pins v0.27.1 and the suite passes. Reading the source for each page turned up library
+and client defects, filed as livetemplate#572 (`UploadConfig.ChunkSize` unread), #573 (three env vars
+parsed, never applied), #574 (`lvt-persist` has no server handler) and client#178 (camelCase scoped
+triggers). Still to file: a signed-out visitor can join a user's session group through the
+`livetemplate-id` cookie when an authenticator falls back to the anonymous group (see § Tracker);
+`SessionStoreHealthChecker` reports `RedisSessionStore` unhealthy; 15 of 22 metrics never change; the
+godoc for the connect helpers is wrong for a navigate. Attributes the client no longer reads
+(`lvt-submit`, `lvt-data-*`, `lvt-value-*`, `lvt-on:click-away`) are gone from the reference. The CSRF
+note lives in authentication § Cross-site requests: there is no token, only the origin check and a
+`SameSite=Lax` cookie. `reference/pubsub` split into `reference/api#topics` and
+`guides/scaling#pubsub-across-instances`. voice-check now covers the 13 rewritten pages; its passive
+ceiling moved from 25 to 28 for three "is open" adjectives, and it no longer counts `<!--` as an
+exclamation.
 
 ### Phase 6.4: Ecosystem and site meta
 
@@ -279,8 +292,10 @@ Learn: —
 |---|---|---|---|
 | Shared Notepad overlaps Login (auth) and Todos (CRUD). Drop the page and its example, or keep it as the BasicAuth app? | question | medium | resolved 2026-11-29: keep (reviewer) |
 | Should upstream repos delete their copies of the cut guides, or keep them for contributors? | question | low | open, upstream's call |
-| The CSRF note for a no-JavaScript POST (was progressive-complexity §12) is on no page. Phase 6.3 gives it a home in authentication or configuration. | gap | medium | open |
-| The LiveView feature-gap table (was in controller-pattern) is on no page. Phase 6.3 decides: limitations, or cut. | gap | low | open |
+| The CSRF note for a no-JavaScript POST (was progressive-complexity §12) is on no page. | gap | medium | resolved 6.3: authentication § Cross-site requests |
+| The LiveView feature-gap table (was in controller-pattern) is on no page. | gap | low | resolved 6.3: five verified rows in limitations |
+| Group ID cookie: the handler writes any group ID into `livetemplate-id` (mount.go:1111), and the anonymous authenticator trusts that cookie, so an authenticator that falls back to the anonymous group lets a signed-out visitor name a user's group. authentication warns against the pattern. Needs a library issue; filing it from this session was blocked. | risk | high | open |
+| Facts cut in 6.3 with no other page: allocation and benchmark numbers (limitations, scaling), ~980 bytes per connection, the login rate-limiter example, `handler.Publish` updates carry no `meta.action` (mount.go:2261), the topic `Seq` rolling-upgrade rule, `__ping__` kept only in navigate's appendix. | note | low | open |
 | The validation inference table and the infinite-scroll chat recipe were cut from progressive-complexity. 6.3 checks error-handling covers the first; 6.2 the second. | gap | low | open |
 | `Tier 1/2` wording for plain HTML vs `lvt-*` is no longer defined; removed from the reference pages that used it. `guides/scaling.md` keeps its own deployment tiers. | note | low | resolved 6.1 |
 | Client: a scoped trigger such as `lvt-el:addClass:on:saveDraft:pending` can't match a camelCase action, because HTML lowercases attribute names and `matchesEvent` compares exactly (`dom/reactive-attributes.ts:209`, `dom/directives.ts:129`). The page warns; needs a client issue. | risk | medium | open |
