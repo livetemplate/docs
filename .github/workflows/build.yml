@@ -134,3 +134,23 @@ jobs:
           LVT_UPLOAD_MODES_E2E: '1'
           LVT_CHROME: google-chrome-stable
         run: go test ./examples/upload-modes/... -count=1 -v -timeout 600s
+
+  # PocketBase example browser e2e. The example is its own module because
+  # PocketBase v0.42 needs Go 1.27, so the root `go test ./...` never reaches
+  # it. It boots PocketBase + LiveTemplate in one process and checks the
+  # WebSocket upgrade through PocketBase's router, cookie sign-in, and record
+  # hooks pushing admin edits to open pages.
+  pocketbase-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: examples/pocketbase-todos/go.mod
+
+      - name: Run PocketBase example e2e
+        working-directory: examples/pocketbase-todos
+        env:
+          GOWORK: "off"
+        run: go test ./... -count=1 -v -timeout 600s

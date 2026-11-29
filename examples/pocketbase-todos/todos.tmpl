@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>Todos — LiveTemplate + PocketBase</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="stylesheet" href="{{lvtClientStyleURL}}">
+    <script defer src="{{lvtClientScriptURL}}"></script>
+</head>
+<body>
+    <main class="container">
+        {{if .Email}}
+        <article>
+            <header>
+                <h1>Todos</h1>
+                <p>Signed in as <strong id="email">{{.Email}}</strong></p>
+            </header>
+            <form method="POST" name="add">
+                <fieldset role="group">
+                    <input type="text" id="title" name="title" placeholder="What needs doing?" required {{.lvt.AriaInvalid "title"}}>
+                    <button type="submit">Add</button>
+                </fieldset>
+                {{.lvt.ErrorTag "title"}}
+            </form>
+            <ul id="todos">
+                {{range .Todos}}
+                <li data-key="{{.ID}}" data-done="{{.Done}}">
+                    <form method="POST" class="inline">
+                        <input type="hidden" name="id" value="{{.ID}}">
+                        <button type="submit" name="toggle" class="compact outline">{{if .Done}}Undo{{else}}Done{{end}}</button>
+                        <span class="title">{{.Title}}</span>
+                        <button type="submit" name="delete" class="compact secondary outline">Delete</button>
+                    </form>
+                </li>
+                {{end}}
+            </ul>
+            <footer>
+                <form method="POST" lvt-form:no-intercept>
+                    <button type="submit" name="logout" class="compact contrast">Sign out</button>
+                </form>
+            </footer>
+        </article>
+        {{else}}
+        <article>
+            <h1>Sign in</h1>
+            {{.lvt.FlashTag "error"}}
+            <form method="POST" lvt-form:no-intercept>
+                <label for="login-email">Email
+                    <input type="email" id="login-email" name="email" required>
+                </label>
+                <label for="password">Password
+                    <input type="password" id="password" name="password" required>
+                </label>
+                <button type="submit" name="login">Sign in</button>
+            </form>
+            <small>Accounts live in PocketBase. Edit todos in the admin dashboard at <a href="/_/">/_/</a> and open pages update.</small>
+        </article>
+        {{end}}
+    </main>
+</body>
+</html>
