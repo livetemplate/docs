@@ -451,3 +451,32 @@ func apiJSON(t *testing.T, method, u, token string, body, out any) {
 		}
 	}
 }
+
+// TestPocketBase_CheckboxAndDeleteIcon ticks a todo's checkbox, then deletes
+// it with the row's icon button.
+func TestPocketBase_CheckboxAndDeleteIcon(t *testing.T) {
+	if testing.Short() {
+		t.Skip("e2e")
+	}
+	alloc := startChrome(t)
+	s := startServer(t)
+	b := newBrowser(t, alloc)
+	if err := login(b.ctx, s, alice, alicePw); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if err := addTodo(b.ctx, "tick me"); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.Click(`#todos li input[type="checkbox"]`, chromedp.ByQuery),
+		e2etest.WaitFor(`document.querySelector('#todos li')?.dataset.done === 'true'`, 10*time.Second),
+	); err != nil {
+		t.Fatalf("checkbox did not mark the todo done: %v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.Click(`#todos li button[name="delete"]`, chromedp.ByQuery),
+		e2etest.WaitFor(`document.querySelectorAll('#todos li').length === 0`, 10*time.Second),
+	); err != nil {
+		t.Fatalf("delete icon did not remove the todo: %v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}

@@ -8,6 +8,24 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <link rel="stylesheet" href="{{lvtClientStyleURL}}">
     <script defer src="{{lvtClientScriptURL}}"></script>
+    <style>
+        #todos { list-style: none; padding: 0; margin: 0; }
+        #todos li {
+            list-style: none; display: flex; align-items: center; gap: 0.75rem;
+            margin: 0; padding: 0.6rem 0; border-bottom: 1px solid var(--pico-muted-border-color);
+        }
+        #todos li:last-child { border-bottom: none; }
+        #todos input[type="checkbox"] { flex: none; margin: 0; }
+        #todos .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        #todos li[data-done="true"] .title { text-decoration: line-through; color: var(--pico-muted-color); }
+        #todos form { flex: none; margin: 0; }
+        #todos .icon {
+            width: auto; margin: 0; padding: 0.4rem; line-height: 0;
+            border: none; background: none; color: var(--pico-muted-color);
+        }
+        #todos .icon:hover, #todos .icon:focus-visible { color: var(--pico-del-color); }
+        #todos .icon svg { width: 1.15rem; height: 1.15rem; }
+    </style>
 </head>
 <body>
     <main class="container">
@@ -27,11 +45,15 @@
             <ul id="todos">
                 {{range .Todos}}
                 <li data-key="{{.ID}}" data-done="{{.Done}}">
-                    <form method="POST" class="inline">
+                    <input type="checkbox" {{if .Done}}checked{{end}} lvt-on:change="toggle" data-id="{{.ID}}" aria-label="Done: {{.Title}}">
+                    <span class="title">{{.Title}}</span>
+                    <form method="POST">
                         <input type="hidden" name="id" value="{{.ID}}">
-                        <button type="submit" name="toggle" class="compact outline">{{if .Done}}Undo{{else}}Done{{end}}</button>
-                        <span class="title">{{.Title}}</span>
-                        <button type="submit" name="delete" class="compact secondary outline">Delete</button>
+                        <button type="submit" name="delete" class="icon" aria-label="Delete {{.Title}}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>
+                            </svg>
+                        </button>
                     </form>
                 </li>
                 {{end}}
