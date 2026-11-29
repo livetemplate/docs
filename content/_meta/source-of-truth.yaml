@@ -28,9 +28,6 @@ pages:
   - site_url: /guides/standard-html-reactivity
     source_repo: https://github.com/livetemplate/livetemplate
     source_path: docs/guides/standard-html-reactivity.md
-  - site_url: /guides/ephemeral-components
-    source_repo: https://github.com/livetemplate/livetemplate
-    source_path: docs/guides/ephemeral-components.md
   - site_url: /guides/observability
     source_repo: https://github.com/livetemplate/livetemplate
     source_path: docs/guides/OBSERVABILITY.md

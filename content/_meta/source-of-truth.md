@@ -57,7 +57,6 @@ Order: getting-started -> guides -> reference -> CLI -> client -> recipes -> con
 |---|---|---|---|---|
 | Progressive Complexity | `livetemplate` | `docs/guides/progressive-complexity.md` | `/guides/progressive-complexity` | yes |
 | Standard HTML Reactivity | `livetemplate` | `docs/guides/standard-html-reactivity.md` | `/guides/standard-html-reactivity` | yes |
-| Ephemeral Components | `livetemplate` | `docs/guides/ephemeral-components.md` | `/guides/ephemeral-components` | yes |
 | Observability | `livetemplate` | `docs/guides/OBSERVABILITY.md` | `/guides/observability` | yes |
 | Scaling | `livetemplate` | `docs/guides/SCALING.md` | `/guides/scaling` | yes |
 | Custom attributes | `livetemplate` | `docs/guides/custom-attributes.md` | `/guides/custom-attributes` | yes |

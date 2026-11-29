@@ -41,8 +41,6 @@ navigation:
         path: "recipes/progressive-complexity-tree.md"
       - title: "Custom Attributes"
         path: "guides/custom-attributes.md"
-      - title: "Ephemeral Components"
-        path: "guides/ephemeral-components.md"
       - title: "Controller & State Pattern"
         path: "reference/controller-pattern.md"
       - title: "Error Handling"

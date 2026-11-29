@@ -248,7 +248,6 @@ func TestSidebarWalk(t *testing.T) {
 		"/getting-started/install",
 		"/guides/progressive-complexity",
 		"/guides/standard-html-reactivity",
-		"/guides/ephemeral-components",
 		"/guides/observability",
 		"/guides/scaling",
 		"/reference/api",
