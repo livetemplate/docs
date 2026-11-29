@@ -67,6 +67,13 @@ func main() {
 		"http://100.123.67.113:9091",
 		"http://100.123.67.113:9191",
 	}
+	// A preview behind another host or port (a review proxy, a tunnel) adds
+	// its origins here, comma-separated, instead of editing the list.
+	for _, o := range strings.Split(os.Getenv("EXTRA_ALLOWED_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			allowedOrigins = append(allowedOrigins, o)
+		}
+	}
 
 	mux := http.NewServeMux()
 	// Recipes are mounted under /apps/<slug>/ to match the embed-lvt
