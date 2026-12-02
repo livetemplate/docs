@@ -198,11 +198,13 @@ func TestDraftForm(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			network.Enable(),
+			serveCDNFromCache(ctx),
 			chromedp.Navigate(serverURL),
 			chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
-			chromedp.Sleep(1500*time.Millisecond), // WS connect + hydrate
+			waitClientReady(),
 			chromedp.Click(`button[name="save-draft"]`, chromedp.ByQuery),
-			chromedp.Sleep(1200*time.Millisecond), // action round-trip
+			// The action answered once a status or a field error shows.
+			waitFor(`!!document.querySelector('[data-status]') || !!((document.querySelector('form small')||{}).innerText||'').trim()`),
 			chromedp.Evaluate(`(document.querySelector('[data-status]')||{}).getAttribute?.('data-status')||''`, &status),
 			chromedp.Evaluate(`(document.querySelector('form small')||{}).innerText||''`, &errText),
 			chromedp.Evaluate(`(document.querySelector('input[name="title"]')||{}).getAttribute?.('aria-invalid')||''`, &aria),
@@ -243,9 +245,10 @@ func TestDraftForm(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			network.Enable(),
+			serveCDNFromCache(ctx),
 			chromedp.Navigate(serverURL),
 			chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
-			chromedp.Sleep(1500*time.Millisecond), // WS connect + hydrate
+			waitClientReady(),
 		); err != nil {
 			t.Fatalf("publish-empty connect: %v", err)
 		}
@@ -307,12 +310,13 @@ func TestDraftForm(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			network.Enable(),
+			serveCDNFromCache(ctx),
 			chromedp.Navigate(serverURL),
 			chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
-			chromedp.Sleep(1500*time.Millisecond), // WS connect + hydrate
+			waitClientReady(),
 			chromedp.SendKeys(`input[name="title"]`, title, chromedp.ByQuery),
 			chromedp.Click(`button[name="publish"]`, chromedp.ByQuery),
-			chromedp.Sleep(1200*time.Millisecond), // action round-trip
+			waitFor(`!!document.querySelector('[data-status]') || !!((document.querySelector('form small')||{}).innerText||'').trim()`),
 			chromedp.Evaluate(`(document.querySelector('[data-status]')||{}).getAttribute?.('data-status')||''`, &status),
 			chromedp.Evaluate(`(document.querySelector('[data-status]')||{}).innerText||''`, &statusText),
 			chromedp.OuterHTML("html", &html, chromedp.ByQuery),

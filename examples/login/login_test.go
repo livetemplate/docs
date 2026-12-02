@@ -283,7 +283,8 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 		chromedp.SendKeys(`#username`, "testuser", chromedp.ByQuery),
 		chromedp.SendKeys(`#password`, "secret", chromedp.ByQuery),
 		chromedp.Click(`button[type="submit"]`, chromedp.ByQuery),
-		chromedp.Sleep(2*time.Second),
+		// The dashboard is the only page with a logout button.
+		chromedp.WaitVisible(`button[name="logout"]`, chromedp.ByQuery),
 		chromedp.Location(&postLoginURL),
 		chromedp.OuterHTML(`body`, &html, chromedp.ByQuery),
 	); err != nil {
@@ -310,7 +311,7 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 	if err := chromedp.Run(ctx,
 		chromedp.WaitVisible(`button[name="logout"]`, chromedp.ByQuery),
 		chromedp.Click(`button[name="logout"]`, chromedp.ByQuery),
-		chromedp.Sleep(2*time.Second),
+		chromedp.WaitVisible(`#username`, chromedp.ByQuery),
 		chromedp.Location(&postLogoutURL),
 		chromedp.OuterHTML(`body`, &logoutHTML, chromedp.ByQuery),
 	); err != nil {
