@@ -185,7 +185,7 @@ type UploadConfig struct {
     MaxEntries  int        // files per field, 0 for no limit
     MaxFileSize int64      // bytes per file, 0 for no limit
     AutoUpload  bool       // start when the user picks a file
-    ChunkSize   int        // WebSocket chunk size
+    ChunkSize   int        // bytes per WebSocket chunk; 256 KB if zero
     Mode        UploadMode // UploadModeVolume (default), Direct, Proxied or Preview
     External    Presigner  // required for UploadModeDirect
     Dir         string     // where UploadModeVolume keeps files; a temp dir if empty

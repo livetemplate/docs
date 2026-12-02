@@ -115,7 +115,7 @@ The name has three parts: `lvt-el:{method}:on:{trigger}`, or `lvt-el:{method}:on
 
 **Without an action name, a state fires on every action.** `lvt-el:addClass:on:pending` reacts to every form on the page. Name the action.
 
-**Use a lowercase action name in a scoped trigger.** The browser lowercases attribute names, and the client compares the action name exactly. So `lvt-el:addClass:on:saveDraft:pending` never matches an action named `saveDraft`. Name the action `save` or `save-draft`.
+**A scoped trigger matches its action in any casing.** The browser lowercases attribute names, so the client compares the two names without case, hyphens or underscores. `lvt-el:addClass:on:saveDraft:pending` fires for an action named `saveDraft`, `save-draft` or `save_draft`.
 
 A DOM event trigger takes no action name. When a parent and a child both carry the same bubbling trigger, only the one nearest the event runs.
 
@@ -391,4 +391,4 @@ The client no longer reads these. Each one does nothing, and the census warns ab
 
 `lvt-no-intercept` still works on a form or a link and logs a deprecation warning. Write `lvt-form:no-intercept` or `lvt-nav:no-intercept`.
 
-A form with `lvt-persist="name"` still sends the action `persist:name` on submit. The Go library has no handler for it.
+`lvt-persist` is gone, with no replacement. The client no longer reads it, so a form that carries it submits like any other form.

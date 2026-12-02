@@ -35,9 +35,9 @@ tmpl, err := livetemplate.New("app", envConfig.ToOptions()...)
 | `LVT_LOADING_DISABLED` | boolean | `false` | `WithLoadingDisabled` |
 | `LVT_TEMPLATE_BASE_DIR` | path | empty | `WithTemplateBaseDir` |
 | `LVT_MAX_TEMPLATE_DEPTH` | integer, 1 or more | `128` | `WithMaxTemplateDepth` |
-| `LVT_SHUTDOWN_TIMEOUT` | Go duration, such as `30s` or `1m30s` | `30s` | Nothing. See below. |
-| `LVT_LOG_LEVEL` | `debug`, `info`, `warn` or `error`, in any case | `info` | Nothing. See below. |
-| `LVT_METRICS_ENABLED` | boolean | `true` | Nothing. See below. |
+| `LVT_SHUTDOWN_TIMEOUT` | Go duration, such as `30s` or `1m30s`. `0` means no limit | `30s` | `WithShutdownTimeout` |
+| `LVT_LOG_LEVEL` | `debug`, `info`, `warn` or `error`, in any case | `info` | None. See [the log level](#the-log-level). |
+| `LVT_METRICS_ENABLED` | boolean | `true` | `WithMetricsDisabled`, when `false` |
 
 The options tables below say what each one does.
 
@@ -45,21 +45,17 @@ A boolean is `true`, `1`, `yes` or `on`, or `false`, `0`, `no` or `off`, in any 
 
 `LVT_ALLOWED_ORIGINS` trims the spaces around each comma.
 
-### Variables the library doesn't apply
+### The log level
 
-`LoadEnvConfig` parses `LVT_SHUTDOWN_TIMEOUT`, `LVT_LOG_LEVEL` and `LVT_METRICS_ENABLED` into `EnvConfig`, but `ToOptions` produces no option for them. Read the fields and apply them yourself:
+`ToOptions` produces no option for `LVT_LOG_LEVEL`, because the app installs the `slog` handler, not the library. Pass `envConfig.SlogLevel()` to the handler you install:
 
 ```go
-ctx, cancel := context.WithTimeout(context.Background(), envConfig.ShutdownTimeout)
-defer cancel()
-handler.Shutdown(ctx)
+slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+    Level: envConfig.SlogLevel(),
+})))
 ```
 
-| Field | Apply it to |
-|---|---|
-| `envConfig.ShutdownTimeout` | The context you pass to `handler.Shutdown` |
-| `envConfig.LogLevel` | The `slog` handler you install. See [Observability](/guides/observability). |
-| `envConfig.MetricsEnabled` | Whether you mount `handler.MetricsHandler()` |
+[Observability](/guides/observability#logs) lists what each level adds.
 
 `envConfig.Validate()` checks the same ranges again. Call it if your code changes the fields after loading.
 
@@ -118,6 +114,8 @@ export LVT_WS_BUFFER_SIZE=100
 | `WithDispatchBufferSize(n)` | `16` | Pubsub deliveries the server queues per connection |
 | `WithWebSocketCompression()` | Off | Turns on permessage-deflate. It works only with the default Gorilla upgrader. |
 | `WithUpgrader(upgrader)` | `NewGorillaUpgrader()` | Replaces the WebSocket upgrader |
+| `WithShutdownTimeout(d)` | No limit | The longest `handler.Shutdown` waits before it force-closes connections. An earlier deadline on the context you pass wins. |
+| `WithMetricsDisabled()` | Metrics on | Records nothing, and `handler.MetricsHandler()` answers `404` |
 
 [Connection limits](/reference/session#connection-limits) lists what a client sees at each limit.
 

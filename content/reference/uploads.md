@@ -158,7 +158,7 @@ type UploadConfig struct {
 | `MaxEntries` | Most files the field holds at once | No limit |
 | `MaxFileSize` | Most bytes per file. The only size limit in Proxied | No limit |
 | `AutoUpload` | Start the upload when the user picks a file | Wait for the form to submit |
-| `ChunkSize` | Declared, but the server doesn't read it. The client sends 256 KB chunks | |
+| `ChunkSize` | Bytes per chunk when a Volume upload goes over the WebSocket. The server sends it to the client when the upload starts | 256 KB |
 | `Mode` | `UploadModeVolume`, `UploadModeDirect`, `UploadModeProxied` or `UploadModePreview` | Volume |
 | `External` | The presigner. Direct needs one | None |
 | `Dir` | Where Volume keeps the file | A temp directory |
@@ -395,7 +395,7 @@ func detectContentType(path string) (string, error) {
 | Symptom | Check |
 |---------|-------|
 | The upload never starts | The `lvt-upload` value matches the name passed to `WithUpload`. The browser console has no errors |
-| Progress jumps from 0 to 100 | The file is smaller than one 256 KB chunk, so no step in between exists |
+| Progress jumps from 0 to 100 | The file is smaller than one chunk (256 KB unless `ChunkSize` says otherwise), so no step in between exists |
 | Progress never moves | Progress comes from chunks over the WebSocket. Check that the socket is open |
 | The server rejects the file | `MaxFileSize` is in bytes: `5 << 20` is 5 MB. `Accept` needs the extension with its dot, such as `".pdf"` |
 | A staged file disappeared | With no `Dir`, the server removes staged files when the WebSocket closes. Set `Dir`, or move the file in the action |

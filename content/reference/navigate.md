@@ -44,7 +44,8 @@ The same `Mount` serves the page load and the navigate. It reads the query the s
 | `state` | The connection's current state, not a fresh one |
 | `ctx.GetString`, `ctx.GetInt`, ... | The link's query, and nothing else. A key the page's first URL had and the link doesn't is absent |
 | `ctx.Action()` | `""`, as in every `Mount` |
-| `ctx.IsInitialMount()`, `ctx.IsNewConnect()`, `ctx.IsReconnect()` | All `false` |
+| `ctx.IsInitialMount()` | `false` |
+| `ctx.IsNewConnect()`, `ctx.IsReconnect()` | The values this WebSocket got at connect. A navigate doesn't change them |
 | `ctx.Publish` | Works, and reaches subscribers after `Mount` returns |
 | `livetemplate.Async` | Ignored, with a warning in the server log |
 | `ctx.Redirect`, `ctx.SetCookie` | Return `ErrNoHTTPContext`. There is no HTTP response to write to |
