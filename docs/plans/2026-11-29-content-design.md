@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; approved 2026-11-29), Phase 6.4 (CLI, client, Contributing, site page; in review). Next: milestone acceptance (audit re-run, staging sweep), then the PR.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; approved 2026-11-29), Phase 6.4 (CLI, client, Contributing, site page; approved 2026-12-02). Audit re-run done 2026-12-02. Next: the PR; `make sweep` on staging after its deploy.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -171,8 +171,8 @@ Milestone:
 - [x] `grep -c site_url content/_meta/source-of-truth.yaml` is 3. ✅ 2026-11-29
 - [x] Page count (`find content -name '*.md' -not -path '*/changelog/*' -not -path '*/_meta/*' | wc -l`) is 75 or fewer, from 96. ✅ 75, 2026-11-29
 - [x] `scripts/voice-pending.txt` lists no pages, and `scripts/voice-check.sh` passes. ✅ 2026-11-29
-- [ ] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page.
-- [ ] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview).
+- [x] Re-running the audit brief (`docs/plans/audit-2026-11-29/BRIEF.md`) over the new nav reports no "assumes before introduced" entry on a Learn or Concepts page. ✅ 2026-12-02: the re-run found 13; 11 fixed with a sentence or a link, 2 left (see § Tracker)
+- [x] For each concept owner in § Concept owners, `grep` for its key API (`SelfTopic`, `TriggerAction`, `AnonymousAuthenticator`, `lvt:"persist"`, `WithPubSubBroadcaster`) finds explanatory prose only on the owner; other hits are one clause plus a link (reviewed in prereview). ✅ 2026-12-02: the re-run found 5 overlaps, now fixed; the landing page links the owners
 - [x] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs (and `_meta/`, which the site doesn't serve). ✅ 2026-11-29
 - [x] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`). ✅ 26 redirects, 2026-11-29
 - [x] Each item in § Contradictions is resolved, with the source line that settles it. ✅ 2026-11-29
@@ -309,6 +309,7 @@ client attribute handler registered late first runs.
 | The validation inference table and the infinite-scroll chat recipe were cut from progressive-complexity. 6.3 checks error-handling covers the first; 6.2 the second. | gap | low | open |
 | `Tier 1/2` wording for plain HTML vs `lvt-*` is no longer defined; removed from the reference pages that used it. `guides/scaling.md` keeps its own deployment tiers. | note | low | resolved 6.1 |
 | Client: a scoped trigger such as `lvt-el:addClass:on:saveDraft:pending` can't match a camelCase action, because HTML lowercases attribute names and `matchesEvent` compares exactly (`dom/reactive-attributes.ts:209`, `dom/directives.ts:129`). The page warns; needs a client issue. | risk | medium | open |
+| Audit re-run leftovers: `guides/custom-attributes` 106 mentions the `ctx.Publish` action-name warning that no concept page introduces; `controller-pattern`'s IsReconnect accordion leans on persisted fields with one link. | note | low | open |
 | Live Preview sits under Real-Time but is about typing into a form; moving it to Forms changes its URL and catalog group. | question | low | open |
 | `ClearAllFlash` exists (context.go:744), so navigate 101 is the wrong side of that contradiction; navigate.md is a 6.3 page. `ctx.Action() == ""` is always true in `Mount` (mount.go:718); 6.2 removed the guards. navigate.md 47-66 still teaches the idiom (6.3). | note | low | open |
 | livetemplate#569 drops the v0.8.38 callout and adds the sync-across-tabs diagram upstream; the last sync picks it up only if it's released first. | risk | low | resolved 2026-11-29: Phase 6.0 applies both edits to the docs copy after the cut, so the site doesn't wait on #569. #569 merged 2026-11-29 (d41effeb). |
