@@ -30,13 +30,9 @@ func newHandler(app core.App) (livetemplate.LiveHandler, error) {
 	return tmpl.Handle(&Controller{app: app}, livetemplate.AsState(&State{})), nil
 }
 
-// pbAuthenticator maps the pb_auth cookie to a PocketBase user.
-//
-// The session group comes from livetemplate's anonymous browser cookie, not
-// the user ID: livetemplate stores the group ID in that cookie, so a group
-// equal to the user ID would carry the user's state into the browser's
-// logged-out session. Cross-device sync uses ctx.SelfTopic(), which is
-// per user whatever the group.
+// pbAuthenticator maps the pb_auth cookie to a PocketBase user. A signed-in
+// user's session group is their user ID, shared by all their tabs and
+// devices; a signed-out browser gets the anonymous per-browser group.
 type pbAuthenticator struct {
 	app  core.App
 	anon livetemplate.AnonymousAuthenticator
@@ -55,6 +51,9 @@ func (a *pbAuthenticator) Identify(r *http.Request) (string, error) {
 }
 
 func (a *pbAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
+	if userID != "" {
+		return userID, nil
+	}
 	return a.anon.GetSessionGroup(r, userID)
 }
 

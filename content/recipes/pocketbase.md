@@ -77,14 +77,15 @@ func (a *pbAuthenticator) Identify(r *http.Request) (string, error) {
 }
 
 func (a *pbAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
+    if userID != "" {
+        return userID, nil // one session for all of the user's tabs and devices
+    }
     return a.anon.GetSessionGroup(r, userID) // livetemplate.AnonymousAuthenticator
 }
 ```
 
-The catch is the session group. LiveTemplate saves the group ID in its browser cookie,
-so a group equal to the user ID would follow the browser into its signed-out session.
-Take the group from the anonymous authenticator instead. Sync across devices still
-works, because `ctx.SelfTopic()` is per user whatever the group.
+Use livetemplate v0.27.2 or later. Earlier versions wrote a signed-in user's group into
+the browser's anonymous cookie, so after sign-out the browser kept the user's session.
 
 The authenticator checks the token when the page loads and when the WebSocket connects. An open page
 keeps working after the token expires. The next reload signs the user out.
