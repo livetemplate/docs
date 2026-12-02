@@ -1,210 +1,111 @@
 ---
-title: "Standard HTML Reactivity"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/guides/standard-html-reactivity.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
+title: "Forms and actions"
+description: "A button's name picks the Go method that runs, and the form's fields arrive through ctx: how a plain HTML form drives a LiveTemplate app with no lvt-* attributes."
 ---
 
-# Standard HTML Reactivity
+# Forms and actions
 
-LiveTemplate makes standard HTML reactive by default. A plain `<form method="POST">` with `<button name="add">` is interactive at every transport level — no framework-specific attributes required. How it works, how it compares to the alternatives, and what it costs you.
+Wire a form to Go. The button's `name` picks the method that runs, and the form's fields reach that method through `ctx`. The markup is ordinary HTML.
 
-> **Recent reinforcement:** As of client v0.8.38, the TypeScript client and the generated templates went through a deliberate "attribute reduction" pass that removed `lvt-*` attributes from anything HTML can already express. Tier 1 standard HTML is now the default everywhere; Tier 2 attributes are reserved for behaviors HTML cannot express (timing, keyboard shortcuts, reactive DOM).
+## A button calls a method
 
----
+```embed-lvt path="/apps/greet/" upstream="http://localhost:9091" height="230px"
+```
 
-## Why Standard HTML?
+```html include="/examples/greet/greet.tmpl" lines="13-16"
+```
 
-Every interactive feature in a traditional web app requires the same ceremony: design a REST endpoint, write a serializer, manage client-side state, update the DOM, and wire it all together. That overhead discourages interactivity — teams leave things static not because they should be, but because the plumbing isn't worth it. As Chris McCord [put it](https://fly.io/blog/how-we-got-to-liveview/) when explaining why he built Phoenix LiveView: conventional frameworks make you "fetch the world, munge it into some format, and shoot it over the wire... then throw all that state away" on every request.
+```go include="/examples/greet/greet.go" lines="19-24"
+```
 
-LiveView's answer was to keep all state on the server and push rendered updates over a persistent connection. LiveTemplate brings that approach to Go, with one major difference: it works equally well over standard HTTP. And it goes a step further — the HTML itself needs no framework-specific attributes for core interactions.
+The button is `name="greet"`, so pressing it runs `Greet`. The method reads the `name` field, returns the new state, and the page shows the change. Nothing in the markup is specific to LiveTemplate.
 
-## How It Works
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    press["Press Say hi"] e1@--> send["Form sends greet and name=Ada"]
+    send e2@--> run["Greet runs on the server"]
+    run e3@--> state["Greet returns Name: Ada"]
+    state e4@--> seen["Heading reads Hello, Ada"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
+    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    class press,send browser
+    class run,state server
+    class seen result
+```
 
-### Button Name = Action Routing
+The same form works over a WebSocket, over plain HTTP, and with JavaScript turned off. [Transports and no JavaScript](/recipes/progressive-enhancement/) covers each one.
 
-The `name` attribute on a button routes to a Go method:
+## Reading the form's fields
+
+```go
+func (c *Controller) Save(s State, ctx *livetemplate.Context) (State, error) {
+    s.Title = ctx.GetString("title")   // <input name="title">
+    s.Qty = ctx.GetInt("qty")          // <input name="qty" type="number">
+    s.Urgent = ctx.GetBool("urgent")   // <input name="urgent" type="checkbox">
+    if ctx.Has("note") {               // was the field sent at all?
+        s.Note = ctx.GetString("note")
+    }
+    return s, nil
+}
+```
+
+Every field the form submits is in `ctx`, keyed by its `name`. `ctx.Bind(&v)` fills a struct in one call.
+
+<details class="more">
+<summary>Sending an id with the button</summary>
 
 ```html
-<button name="add">Add</button>       <!-- routes to Add() -->
-<button name="delete">Delete</button>  <!-- routes to Delete() -->
+<button name="delete" value="{{.ID}}">Delete</button>
 ```
 
-This uses standard HTML semantics — the button `name` is included in form data on submit. LiveTemplate reads it and dispatches to the matching method. No custom attributes needed.
+With JavaScript, the button's `value` arrives as `ctx.GetString("value")`, and each `data-*` attribute on the button arrives under its own key. That covers most lists.
 
-### Form Auto-Interception
+Without JavaScript it doesn't. The server finds the pressed button as the one field with an empty value, so a button that carries a value isn't recognised. For a form that must work with no JavaScript, put the id in `<input type="hidden" name="id" value="{{.ID}}">` and leave the button's value empty.
 
-All `<form>` elements inside a LiveTemplate handler are automatically intercepted:
+</details>
 
-- **Without JavaScript**: The form submits as a standard POST. The server uses Post-Redirect-Get (PRG) — redirects on success, re-renders with errors on validation failure.
-- **With JavaScript (fetch)**: The JS client intercepts the submit, sends via `fetch()`, and patches the DOM with the response. No page reload.
-- **With JavaScript (WebSocket)**: Actions are sent over the WebSocket connection for real-time updates.
+## Which method runs
 
-The same HTML works identically across all three modes.
+| You write | Method |
+|---|---|
+| `<button name="save">` in a form | `Save` |
+| `<button name="save-draft">` | `SaveDraft` |
+| A form whose submit button has no `name` | `Submit` |
+| `<form name="search">` | `Search`, with JavaScript only |
+| `<button name="refresh">` outside any form | `Refresh`, with JavaScript only |
 
-### Validation
+The name matches the method in camelCase, snake_case, kebab-case or exact Go spelling, so `saveDraft`, `save_draft`, `save-draft` and `SaveDraft` all reach `SaveDraft`. It is not case-insensitive. `savedraft` reaches nothing.
 
-For production form validation, use `ctx.BindAndValidate()` with Go struct tags:
+The catch is that a name with no matching method fails quietly: nothing runs and no error shows. Check the spelling first when a button seems dead.
 
-```go
-// validate is a *validator.Validate from github.com/go-playground/validator/v10,
-// typically initialized once and stored on the controller.
-var input struct {
-    Email string `validate:"required,email,min=5"`
-}
-if err := ctx.BindAndValidate(&input, c.validate); err != nil {
-    return state, err // field errors sent to template automatically
-}
-```
+## Why no `lvt-*` attribute
 
-For HTML-attribute-based validation (`required`, `pattern`, `min`, `max`), see the [Error Handling reference](/reference/error-handling) for the `ValidateForm` + `WithFormSchema` pattern.
+A form already says what to send and the pressed button already names itself. So the server reads both, and the markup needs nothing extra. An `lvt-*` attribute is for behaviour HTML has no word for, such as a debounce or a key filter, and [When HTML isn't enough](/guides/progressive-complexity) lists them.
 
----
+There is a cost. Every form in the app talks to the server, so the markup doesn't show which elements are live. htmx and LiveView mark each one, and that reads more plainly. The [comparison on the home page](/#compare) says where each is the better fit.
 
-## Multi-User Peer Fan-Out
+## Next steps
 
-When one user's action should be visible to other WebSocket-connected tabs, the pattern is two-step: each connection that wants peer updates opts in via `ctx.Subscribe(ctx.SelfTopic())` in `Mount`, and the action that mutated shared state fans out via `ctx.Publish(ctx.SelfTopic(), "Refresh", nil)`. Peer fan-out is opt-in — a connection that didn't subscribe receives nothing.
+- [Controller and state](/reference/controller-pattern) — what a method receives, and when `Mount` runs.
+- [Validation and errors](/reference/error-handling) — check the fields and show an error next to each one.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/) — the same form over WebSocket, HTTP and no JavaScript.
+- [Sync across tabs and users](/recipes/pubsub) — make one tab's action update the others.
 
-`SelfTopic()` resolves to `lvt:session:<groupID>` — the reserved-namespace topic for this session's own connections, ACL-exempt by construction. For app-wide announcements that should cross session boundaries, use a developer-defined topic (e.g. `"announcements"`) and admit it in your `WithTopicACL` ruleset.
+## Recipes and patterns
 
-Note: `Publish` must be called AFTER all state mutations and `ctx.With*()` calls. `With*()` creates shallow copies, and publishes queued before the copy are stranded on the pre-copy Context and never propagate.
+- [Click to Edit](/recipes/ui-patterns/forms/click-to-edit) — switch between a view and a form.
+- [Edit Row](/recipes/ui-patterns/forms/edit-row) — edit one row of a table in place.
+- [Bulk Update](/recipes/ui-patterns/forms/bulk-update) — one form, many checkboxes.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a button that carries an id.
+- [Todos](/recipes/todos/) — these forms in a complete app.
 
-```go
-func (c *TodoController) Mount(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    _ = ctx.Subscribe(ctx.SelfTopic()) // opt this connection in to peer fan-out
-    return state, nil
-}
+## Reference
 
-func (c *TodoController) Add(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    state.Items = append(state.Items, Todo{Title: ctx.GetString("title")})
-    // Publish after all state changes — pushes to subscribed peer tabs
-    ctx.Publish(ctx.SelfTopic(), "Refresh", nil)
-    return state, nil
-}
-
-func (c *TodoController) Refresh(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    state.Items = c.loadItems()
-    return state, nil
-}
-```
-
-Peer fan-out is scoped to the session group. For multi-instance deployments, add Redis pub/sub:
-
-```go
-tmpl, _ := livetemplate.New("app",
-    livetemplate.WithPubSubBroadcaster(redisBroadcaster),
-)
-```
-
-See [PubSub Reference](/reference/pubsub) for details.
-
----
-
-## Comparison with Other Frameworks
-
-Every major reactive framework makes HTML reactive by adding a layer on top of it — custom attributes (`hx-*`, `wire:*`, `phx-*`) or a templating DSL.
-
-LiveTemplate keeps the HTML standard and moves the reactivity to the server. You add an `lvt-*` attribute only when the behavior is something HTML itself cannot define — timing, keyboard shortcuts, reactive DOM — never to make ordinary HTML reactive.
-
-The boundary is *what HTML can express*, not *how common the case is*.
-
-| Framework | Markup for a form action | Attributes to make it reactive |
-|-----------|--------------------------|--------------------------------|
-| **htmx** | `<form hx-post="/todos">` | `hx-post`, `hx-target`, `hx-swap`, `hx-trigger` |
-| **templ + htmx** | `<form hx-post="/todos">` (authored in templ, a Go DSL) | `hx-post`, `hx-target`, `hx-swap`, `hx-trigger` |
-| **Laravel Livewire** | `<form wire:submit="add">` (Blade) | `wire:submit`, `wire:model`, `wire:click` |
-| **Phoenix LiveView** | `<form phx-submit="add">` (HEEx) | `phx-submit`, `phx-click`, `phx-change` |
-| **LiveTemplate** | `<form method="POST">` (standard `html/template`) | None for standard interactions; `lvt-*` only for what HTML can't express |
-
-### htmx
-
-htmx extends HTML with `hx-*` attributes for AJAX interactions. A form without `hx-post` submits normally (full page reload). Every interactive element needs explicit `hx-*` attributes.
-
-### templ + htmx
-
-[templ](https://templ.guide) is a Go DSL for authoring and composing HTML as type-safe Go components — a popular alternative to `html/template`. It is a *templating* layer, not an interactivity layer, so it is commonly paired with htmx for reactivity. That means two things to learn and adopt: a new markup language **and** `hx-*` attributes on the rendered HTML.
-
-LiveTemplate takes the opposite trade: it stays on Go's standard `html/template` (no new DSL) and provides the reactivity itself. You compose with what `html/template` already gives you — partials and the `{{template}}` action — plus per-session state and one render-and-diff pipeline, rather than adopting a new language for either authoring or interactivity. If you specifically want compile-time-checked, function-composed markup, templ is the better fit; if you want standard HTML to be reactive without a DSL or `hx-*` wiring, that's LiveTemplate.
-
-### Laravel Livewire
-
-Livewire uses `wire:*` directives in PHP/Blade templates. `wire:submit` captures form submissions, `wire:model` enables two-way binding. State is serialized into HTML attributes.
-
-### Phoenix LiveView
-
-LiveView uses `phx-*` attributes and requires a persistent WebSocket connection. Forms need `phx-submit` to route actions. The initial page renders as static HTML, then upgrades to WebSocket.
-
-### LiveTemplate
-
-Standard HTML forms work reactively without any framework attributes. The button `name` routes to a Go method, form data is available via `ctx.GetString()`, and the response is a minimal tree diff. WebSocket is optional — only needed for server-initiated publishes (peer fan-out).
-
----
-
-## Feature Gap vs Phoenix LiveView
-
-LiveTemplate is inspired by Phoenix LiveView but does not yet cover its full feature set. Tracked gaps as of v0.8.23:
-
-| Feature | LiveView | LiveTemplate | Notes |
-|---------|----------|-------------|-------|
-| **Live Navigation** | `push_navigate`, `push_patch` | Partial — `__navigate__` action covers same-handler query-string navigation (no reconnect). Different-handler nav still falls back to fetch or full page load. | See [Navigate Action](/reference/navigate). |
-| **Stateful Components** | `LiveComponent` with own lifecycle | Stateless templates only | `{{template}}` invocations work but have no component-level state or event handling. |
-| **Streams** | `stream/3` for large lists | Not yet | LiveView streams handle large/infinite lists without keeping all items in server memory. Streaming-range rendering (PRs #366/#368/#369/#370) is the latest step toward this. |
-| **JS Commands** | `JS.push`, `JS.toggle`, `JS.show` | Partial | [`lvt-*` reactive attributes](/reference/client-attributes) cover common cases (disable, add/remove class, set attribute) but aren't as composable as LiveView's server-defined JS chains. |
-| **Client Hooks** | `phx-hook` lifecycle callbacks | Proposed | [`lvt-hook` proposal](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/proposals/lifecycle-hooks-proposal.md) covers third-party JS library integration; not yet shipped. |
-| **Presence** | `Phoenix.Presence` | Not built-in | Can be built on LiveTemplate's session stores; requires manual implementation. |
-| **Testing Helpers** | `live/2`, `render_click/3` | Minimal | `AssertPureState` exists; no view-level test DSL. Browser tests use chromedp. |
-| **Form Recovery** | Automatic on reconnect | Partial — `lvt-form:preserve` retains specific fields across re-renders | Full automatic recovery on WS reconnection is not yet built in. |
-
-For day-to-day workarounds, see [Current Limitations](/reference/limitations).
-
----
-
-## Progressive Complexity
-
-LiveTemplate follows a two-tier model:
-
-| Tier | What you write | When to use |
-|------|---------------|-------------|
-| **Tier 1: Standard HTML** | `<form>`, `<button name="add">`, `<dialog>`, `<a href>` | Forms, actions, modals, navigation |
-| **Tier 2: `lvt-*` attributes** | `lvt-on:`, `lvt-mod:debounce`, `lvt-el:`, `lvt-fx:` | Timing, keyboard shortcuts, reactive DOM |
-
-Tier 2 is only for behaviors standard HTML cannot express. For example, debounced search requires `lvt-mod:debounce` because HTML has no timing mechanism:
-
-```html
-<input name="Query" value="{{.Query}}"
-    lvt-on:input="search" lvt-mod:debounce="300"
-    placeholder="Search...">
-```
-
-See the [Progressive Complexity Guide](/guides/progressive-complexity) for the complete walkthrough.
-
----
-
-## Tradeoffs
-
-| Approach | Philosophy | Clarity | Flexibility |
-|----------|-----------|---------|-------------|
-| **Custom attributes** (htmx, Livewire, LiveView) | Explicit is better than implicit | High — clear what's reactive | High — opt-in reactivity |
-| **Standard HTML** (LiveTemplate) | Make the common case simple | Lower — everything is reactive | Lower — opt-out via `lvt-form:no-intercept` / `lvt-nav:no-intercept` |
-
-**Advantages of LiveTemplate's approach:**
-- Standard HTML works at all transport levels (no-JS, fetch, WebSocket)
-- No framework vocabulary to learn for common interactions
-- Progressive enhancement needs no extra wiring
-- Less markup to write
-
-**Disadvantages:**
-- Less visual distinction between reactive and static elements
-- Harder to tell at a glance which elements trigger server actions
-- Action routing via button `name` is less explicit than URL-based routing
-
----
-
-## See Also
-
-- [Progressive Complexity Guide](/guides/progressive-complexity) — Full walkthrough from standard HTML to `lvt-*` attributes
-- [Progressive Complexity Reference](/reference/progressive-complexity) — Quick-lookup table
-- [Controller+State Pattern](/reference/controller-pattern) — Core architecture pattern
-- [Client Attributes](/reference/client-attributes) — Complete `lvt-*` reference
-- [Examples](https://github.com/livetemplate/examples) — Counter, Todos, Chat, and more
+- [Reading fields](/reference/api#data-extraction) — every `ctx.Get*` method, `Has` and `Bind`.
+- [Client Attributes](/reference/client-attributes) — how the client picks the action for a form or button.

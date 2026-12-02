@@ -1,155 +1,79 @@
 ---
-title: "Navigate Action Reference"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/references/navigate.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
+title: "Navigate"
 ---
 
-# Navigate Action Reference
+# Navigate
 
-The `__navigate__` action is a reserved WebSocket-only message that re-runs `Mount` with new query parameters on the **same** WebSocket connection — no reconnect, no full-page reload. It powers in-handler SPA-style navigation (search filters, tab switches, faceted browse) without giving up the LiveTemplate session, the cached statics, or the open WS pipe.
+A link to the same path with a different query string doesn't reload the page. The client sends a `__navigate__` message over the open WebSocket, and the server runs `Mount` again with the link's query. This page lists when the client sends that message, what `Mount` sees, and what the server does with the result. [SPA navigation](/recipes/ui-patterns/navigation/spa-navigation) shows it running.
 
-This page is the invariant catalogue (issue #349). It documents what `__navigate__` does, when the client emits it, and the rules a controller must satisfy to behave correctly under it.
+## When the client sends it
 
----
+```json
+{"action": "__navigate__", "data": {"q": "shoes", "page": "2"}}
+```
 
-## What `__navigate__` Does
+`data` is the link's query string as a flat map. If a key repeats (`?tag=a&tag=b`), the last value wins and the client logs a warning.
 
-When the server receives `{action: "__navigate__", data: {<query params>}}` over a session's WebSocket:
+The client only looks at links inside the app's wrapper element.
 
-1. The event loop bypasses `DispatchWithState` (the normal action router).
-2. It treats `msg.Data` as the new query string and re-invokes `Mount` with that data.
-3. The render that follows is a tree **update**, not a full render — the client already has statics cached, so only the changed dynamic slots travel over the wire.
-4. Flash messages set with `SetFlash` survive the navigate by default; only `ClearFlash(key)` or `ClearAllFlash()` removes them. (See "Flash interaction" below.)
+| The link or event | What the client does |
+|---|---|
+| Click: same path, different query, WebSocket open | Sends `__navigate__`, then pushes the new URL to history |
+| Click: same path and query, different `#hash` | Nothing. The browser scrolls |
+| Click: different path | Fetches the page and swaps it in |
+| Click: same path, WebSocket not open or HTTP-only mode | Fetches the page and swaps it in |
+| Back or Forward | Fetches the page. Never `__navigate__` |
+| Another origin, `target` other than `_self`, `download`, `mailto:` and other non-HTTP links, [`lvt-nav:no-intercept`](/reference/client-attributes) | Leaves the link to the browser |
 
-The reserved constant lives at `livetemplate/action.go` — grep `actionNavigate = "__navigate__"`. There is **no controller method named `__navigate__`**, and adding one is not how you customize navigation behavior. Mount is the customization point.
+A fetch that fails falls back to a full page load.
 
----
-
-## When the Client Emits It
-
-The TypeScript client emits `__navigate__` from `client/dom/link-interceptor.ts`. The cases:
-
-| Trigger | Condition | What gets sent |
-|---|---|---|
-| `<a href>` click | Same pathname, only query string differs | `{action: "__navigate__", data: <new query params>}` over the open WS |
-| `popstate` (back/forward) | Same pathname as before, only query string changed | Same as above |
-| Different pathname | New path | Falls back to a fetch-based navigation (or full page load if WS is HTTP-only) |
-| External link, `target="_blank"`, `download`, or `lvt-nav:no-intercept` | Any | Not intercepted — browser handles the link normally |
-
-The popstate path matters: when a user hits Back, the browser updates `window.location` first and then fires the event. The link interceptor stores the previous URL on each push so the popstate handler can compare against the right "before" URL.
-
-If the WebSocket is not OPEN, the client falls through to fetch-based navigation. `__navigate__` is strictly the fast path; the slow path stays correct.
-
----
-
-## What the Controller Must Do
-
-### Mount must be safe to re-run
-
-Mount runs on every HTTP request, every WS connect, AND every `__navigate__`. Crucially, **inside Mount, a `__navigate__` re-run is indistinguishable from a connect-time Mount** — the dispatch loop deliberately rebinds `ctx.Action()` to `""` for navigate so handlers don't have to special-case it. (Grep `mount.go` for `WithAction("") // ctx.Action()=="" matches connect-time Mount`.)
-
-That means the standard `if ctx.Action() == "" { ... }` guard from the controller-pattern docs filters out form POSTs but does **not** filter out navigate re-mounts — it still fires on each `__navigate__`. There are two ways to handle one-time side effects (analytics page-view, audit log, expensive bootstrap):
-
-**Preferred — `ctx.IsInitialMount()`:** Returns true only for the initial HTTP GET, false for WS new-connects, reconnects, *and* `__navigate__` re-mounts (which dispatch through the WS event loop as an action, not as a GET). Side effects fire exactly once per initial page load:
+## What Mount sees
 
 ```go
-func (c *Controller) Mount(state State, ctx *livetemplate.Context) (State, error) {
-    if ctx.IsInitialMount() {
-        c.analytics.TrackPageView(ctx.UserID())
-    }
-    state.Filter = ctx.GetString("filter")
+func (c *ProductsController) Mount(state ProductsState, ctx *livetemplate.Context) (ProductsState, error) {
+    state.Query = ctx.GetString("q")
+    state.Results = c.DB.Search(ctx, state.Query)
     return state, nil
 }
 ```
 
-**Fallback — `ctx.Action() == ""` + persist flag:** If you still use the older idiom (which is true for GETs, WS connects, *and* navigate re-mounts), gate side effects on per-session state so they don't fire repeatedly:
+The same `Mount` serves the page load and the navigate. It reads the query the same way in both.
 
-```go
-if ctx.Action() == "" && !state.PageViewTracked {
-    c.analytics.TrackPageView(ctx.UserID())
-    state.PageViewTracked = true
-}
-```
+| Inside `Mount` on a navigate | Value |
+|---|---|
+| `state` | The connection's current state, not a fresh one |
+| `ctx.GetString`, `ctx.GetInt`, ... | The link's query, and nothing else. A key the page's first URL had and the link doesn't is absent |
+| `ctx.Action()` | `""`, as in every `Mount` |
+| `ctx.IsInitialMount()`, `ctx.IsNewConnect()`, `ctx.IsReconnect()` | All `false` |
+| `ctx.Publish` | Works, and reaches subscribers after `Mount` returns |
+| `livetemplate.Async` | Ignored, with a warning in the server log |
+| `ctx.Redirect`, `ctx.SetCookie` | Return `ErrNoHTTPContext`. There is no HTTP response to write to |
 
-**`ConnectKind` behavior during navigate re-mounts:** The dispatch loop applies `WithAction("")` to the WS connection's lifecycle Context for `__navigate__`, which shallow-copies the Context and preserves `connectKind`. So inside a navigate re-mount:
+Because `ctx.IsInitialMount()` is false on a navigate, work behind it runs once per page load ([Controller and state](/reference/controller-pattern#mount)). Everything outside it runs on each navigate, so keep `Mount` cheap.
 
-- `ctx.IsInitialMount()` is always **false** (the GET fired earlier, with a different Context).
-- `ctx.IsNewConnect()` reflects the *original* WS connect-time classification — true if the underlying WS was the first connect for this group, false otherwise.
-- `ctx.IsReconnect()` likewise reflects the original WS classification — true if state was restored when the WS first connected.
+## What the server does next
 
-Only `IsInitialMount()` is guaranteed false inside a navigate re-mount; the other two helpers report the underlying WS's connect-kind, not a navigate-specific value.
+| `Mount` returns | Result |
+|---|---|
+| No error | Saves the state, then sends the values that changed ([How a page updates](/getting-started/mental-model)) |
+| `FieldError` or `MultiError` | Keeps the old state and renders with those field errors |
+| Any other error | Keeps the old state and renders with a general error ([Validation and errors](/reference/error-handling)) |
 
-### Read query params from `ctx`
+- **`Mount` can't refuse a navigate.** The client pushes the new URL as soon as it sends the message. After an error the address bar shows the new query and the page shows the old state.
+- **Flash messages stay.** A flash set before the navigate is still there after it, until its [lifecycle](/reference/error-handling#flash-message-lifecycle) clears it.
+- **No controller method.** `__navigate__` is a reserved name. A method called `Navigate` has nothing to do with it.
+- **WebSocket only.** An HTTP POST carrying `__navigate__` gets a 400.
 
-Inside Mount, `ctx.GetString("filter")` and friends return whatever was in `msg.Data` for a `__navigate__`, or the URL query for the initial GET. Same call site, same data shape — your Mount code does not need to branch on "am I initial vs. navigate."
+## Appendix
 
-### Don't touch the URL yourself
+### The other reserved action
 
-The client owns `pushState`. Mount must not redirect or rewrite paths in response to a `__navigate__` — doing so will desynchronize the browser URL from the server-side state. If you need to deny a navigation, return an error from Mount; the client surfaces it without committing the URL change.
+`__ping__` is the client's check that the socket is still alive. The server answers `{"pong":true}` and runs nothing else. A ping does count against the message rate limit.
 
----
+The client pings every 20 seconds and reconnects when no pong comes back. A phone can leave a socket reporting open after its network has gone, and no close event fires for that. Set `data-lvt-heartbeat-ms` on the wrapper or the `<body>` to change the interval, or to `0` to turn it off.
 
-## Flash Interaction
+## Next steps
 
-PR #344 paired `__navigate__` with a "persist-until-cleared" flash lifecycle. The rules:
-
-- `ctx.SetFlash(key, msg)` — flash persists across renders, including across `__navigate__` re-mounts, until explicitly cleared.
-- `ctx.SetFlash(key, msg, livetemplate.FlashExpiry(5*time.Second))` — flash auto-expires after the duration even if not cleared.
-- `ctx.ClearFlash(key)` — removes a single keyed flash.
-- A bulk `ClearAllFlash()` API is proposed in [issue #345](https://github.com/livetemplate/livetemplate/issues/345) but has not landed — until then, clear keys individually.
-
-The "cleared after one render" semantics from older versions are gone. If you want one-shot flash-after-action, call `ClearFlash` at the top of the handler that consumes it (typically in Mount when the relevant query param disappears).
-
----
-
-## What Travels Over the Wire
-
-Because the client has the statics cached from the initial render, a `__navigate__` response is a tree **update** — only the changed dynamic slots ship. The shape is identical to any other action's update payload. No special framing, no per-page bundle.
-
-For a counter-template-sized handler (two slots: `Selected`, `MountCount`), the navigate update is on the order of 10-20 bytes. For a search-results handler (item list), it's roughly the bytes of the item list, with the surrounding chrome (header, filter UI, footer) shipped only once at first connect.
-
----
-
-## Verification
-
-The test that proves this is `TestNavigateActionReMountsWithNewQueryData` in `navigate_test.go`. It:
-
-1. Connects a WebSocket with `?s=alpha`.
-2. Confirms the rendered tree shows `state.Selected == "alpha"` and `MountCount == 1`.
-3. Sends `{action: "__navigate__", data: {s: "beta"}}` over the same WS.
-4. Confirms the next render flips `Selected` to `"beta"` and bumps `MountCount` to `2` — proving Mount re-ran without any reconnect.
-
-Browser-level chromedp tests live in the lvt repo at `e2e/livetemplate_core_test.go` per the [test strategy](https://github.com/livetemplate/livetemplate/blob/v0.27.1/CLAUDE.md). Both layers must stay green.
-
----
-
-## Related: the `__ping__` reserved action (liveness heartbeat)
-
-`__ping__` is the other reserved WebSocket-only action. A client sends
-`{action: "__ping__"}` and the server replies with exactly `{"pong":true}` —
-a bare liveness reply, **not** an `UpdateResponse` (no `tree`, no `meta`). The
-reply is short-circuited in the event loop *after* the message rate limiter but
-*before* the action/render pipeline, so a ping neither runs Mount/dispatch nor
-perturbs connection state, and a flood of pings is throttled like any other
-message.
-
-It exists because browsers cannot send WebSocket ping *control frames* from JS,
-so a client that wants to detect a dead — or **zombie** (still reports `OPEN`
-while its TCP is gone, firing no `close` event, a documented mobile behaviour) —
-socket needs an app-level round-trip: it pings on a timer and treats a missing
-pong as a dead socket, then reconnects. The server half is just the echo;
-non-heartbeat clients that never send `__ping__` see no behavior change. The
-client half lives in the separate [`client`](https://github.com/livetemplate/client)
-repo (`data-lvt-heartbeat-ms`).
-
----
-
-## See Also
-
-- [Controller+State Pattern](/reference/controller-pattern) — Mount-time conventions
-- [Client Attributes](/reference/client-attributes) — `lvt-nav:no-intercept` opt-out
-- [Standard HTML Reactivity](/guides/standard-html-reactivity) — Why navigation is a Tier 1 concern
-- [PR #344](https://github.com/livetemplate/livetemplate/pull/344) — Original implementation
-- Follow-up issues: [#345](https://github.com/livetemplate/livetemplate/issues/345) (`ClearAllFlash`), [#346](https://github.com/livetemplate/livetemplate/issues/346) (peer-fan-out inside `Mount` on navigate — see `ctx.Publish` to `SelfTopic()`), [#347](https://github.com/livetemplate/livetemplate/issues/347), [#348](https://github.com/livetemplate/livetemplate/issues/348)
+- [Controller and state](/reference/controller-pattern) — when `Mount` runs, and the other lifecycle methods.
+- [Forms and actions](/guides/standard-html-reactivity) — why a plain link needs no attribute.
+- [Client attributes](/reference/client-attributes) — `lvt-nav:no-intercept` and the rest.

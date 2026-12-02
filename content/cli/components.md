@@ -1,297 +1,149 @@
 ---
-title: "LiveTemplate Components Library"
-source_repo: "https://github.com/livetemplate/lvt"
-source_path: "components/README.md"
-source_ref: "v0.3.1"
-source_commit: "57610b1af9713e18d9217e8f561d67339f2578fa"
+title: "lvt components"
+description: "Use the lvt component library: register the templates, keep a component in your state, render it, restyle it, or copy its source into your app."
 ---
 
-# LiveTemplate Components Library
+# lvt components
 
-![Components Independence](https://github.com/livetemplate/lvt/actions/workflows/components-independence.yml/badge.svg)
+`github.com/livetemplate/lvt/components` is a Go library of dropdowns, modals, tabs, tables and other UI parts. Each one is a Go struct you keep in your state and a named template you render. This page shows how to use one, lists them all, and covers the ways to change how one looks.
 
-A set of reusable UI components for the [LiveTemplate](https://github.com/livetemplate/livetemplate) framework.
-
-## Features
-
-- **Zero Boilerplate** - Use components directly via library API with functional options
-- **Tailwind CSS** - Styled variants with Tailwind classes, plus unstyled semantic HTML options
-- **Server-Side State** - All component state managed on the server via LiveTemplate
-- **lvt-* Attributes** - Uses existing generic attributes, no client library changes needed
-- **Full Customization** - Override templates or eject for complete control
-
-## Installation
+## Use a component
 
 ```bash
 go get github.com/livetemplate/lvt/components
 ```
 
-## Quick Start
-
-### 1. Register Templates (once in main.go)
+Register the component's templates when you create your template:
 
 ```go
-import "github.com/livetemplate/lvt/components"
-
-tmpl := livetemplate.NewTemplates(
-    livetemplate.WithComponentTemplates(components.All()),
-    livetemplate.ParseGlob("internal/app/**/*.tmpl"),
+import (
+    "github.com/livetemplate/livetemplate"
+    "github.com/livetemplate/lvt/components/dropdown"
 )
+
+tmpl := livetemplate.Must(livetemplate.New("profile",
+    livetemplate.WithComponentTemplates(dropdown.Templates()),
+))
 ```
 
-### 2. Use Components in Your Page
+Keep the component in your state:
 
 ```go
-import "github.com/livetemplate/lvt/components/dropdown"
-
 type State struct {
-    CountrySelect *dropdown.Searchable
+    Country *dropdown.Dropdown
 }
 
-// In init
-CountrySelect: dropdown.NewSearchable("country", countries,
-    dropdown.WithPlaceholder("Select country"),
-    dropdown.WithSelected(user.CountryCode),
-)
+countries := []dropdown.Item{
+    {Value: "us", Label: "United States"},
+    {Value: "ca", Label: "Canada"},
+}
+
+state := &State{
+    Country: dropdown.New("country", countries,
+        dropdown.WithPlaceholder("Select country"),
+        dropdown.WithSelected("us"),
+    ),
+}
 ```
 
-### 3. Render in Templates
+Render it:
 
 ```html
-<div class="form-group">
-    <label>Country</label>
-    {{template "lvt:dropdown:searchable:v1" .CountrySelect}}
-</div>
+<label>Country</label>
+{{template "lvt:dropdown:default:v1" .Country}}
 ```
 
-## Available Components
+Handle its action in your controller:
 
-### Form Controls
-| Component | Package | Templates | Description |
-|-----------|---------|-----------|-------------|
-| Dropdown | `dropdown` | default, searchable, multi | Single and multi-select dropdowns |
-| Autocomplete | `autocomplete` | default | Search with suggestions |
-| Date Picker | `datepicker` | single, range, inline | Date selection |
-| Time Picker | `timepicker` | default | Time selection |
-| Tags Input | `tagsinput` | default | Tag/chip input |
-| Toggle | `toggle` | default, checkbox | Toggle switches |
-| Rating | `rating` | default | Star ratings |
+```go
+func (c *Controller) SelectCountry(state State, ctx *livetemplate.Context) (State, error) {
+    state.Country.Select(ctx.GetString("value"))
+    return state, nil
+}
+```
 
-### Layout
-| Component | Package | Templates | Description |
-|-----------|---------|-----------|-------------|
-| Tabs | `tabs` | horizontal, vertical, pills | Tab navigation |
-| Accordion | `accordion` | default, single | Collapsible sections |
-| Modal | `modal` | default, confirm, sheet | Modal dialogs |
-| Drawer | `drawer` | default | Slide-out panels |
+The dropdown opens and closes in the browser. Picking an option sends the action `select_country`, built from the ID you passed to `dropdown.New`, and that reaches `SelectCountry`. The component templates use `lvt-el:` and `lvt-on:` attributes for this, which [Client attributes](/reference/client-attributes) lists.
 
-### Feedback
-| Component | Package | Templates | Description |
-|-----------|---------|-----------|-------------|
-| Toast | `toast` | default, container | Toast notifications |
-| Tooltip | `tooltip` | default | Tooltips |
-| Popover | `popover` | default | Content popovers |
-| Progress | `progress` | default, circular, spinner | Progress indicators |
-| Skeleton | `skeleton` | default, avatar, card | Loading placeholders |
+To register every component at once, pass `components.All()...` from `github.com/livetemplate/lvt/components` to `WithComponentTemplates`.
 
-### Data Display
-| Component | Package | Templates | Description |
-|-----------|---------|-----------|-------------|
-| Data Table | `datatable` | default | Tables with sorting/pagination |
-| Timeline | `timeline` | default | Event timelines |
-| Breadcrumbs | `breadcrumbs` | default | Navigation breadcrumbs |
+The library is its own Go module. Importing it doesn't pull in the `lvt` CLI, and you don't need the CLI installed to use it.
 
-### Navigation
-| Component | Package | Templates | Description |
-|-----------|---------|-----------|-------------|
-| Menu | `menu` | default, nested | Navigation menus |
+## Template names
 
-## Template Naming Convention
-
-All templates follow the pattern: `lvt:<component>:<variant>:v<version>`
+Every template name follows `lvt:<component>:<variant>:v<version>`:
 
 ```html
-{{template "lvt:dropdown:default:v1" .MyDropdown}}
-{{template "lvt:dropdown:searchable:v1" .SearchDropdown}}
-{{template "lvt:tabs:horizontal:v1" .MyTabs}}
-{{template "lvt:modal:confirm:v1" .ConfirmModal}}
+{{template "lvt:dropdown:searchable:v1" .CountrySearch}}
+{{template "lvt:tabs:horizontal:v1" .Tabs}}
+{{template "lvt:modal:confirm:v1" .ConfirmDelete}}
 ```
 
-## Styling Options
+## Available components
 
-### Styled (Default)
-Components come with Tailwind CSS classes baked in:
+| Component | Package | Variants |
+|---|---|---|
+| Dropdown | `dropdown` | `default`, `searchable`, `multi` |
+| Autocomplete | `autocomplete` | `default`, `multi` |
+| Date picker | `datepicker` | `single`, `range`, `inline` |
+| Time picker | `timepicker` | `default`, `duration` |
+| Tags input | `tagsinput` | `default` |
+| Toggle | `toggle` | `default`, `checkbox` |
+| Rating | `rating` | `default`, `readonly` |
+| Tabs | `tabs` | `horizontal`, `vertical`, `pills` |
+| Accordion | `accordion` | `default`, `single` |
+| Modal | `modal` | `default`, `confirm`, `sheet` |
+| Drawer | `drawer` | `default` |
+| Toast | `toast` | `container` |
+| Tooltip | `tooltip` | `default` |
+| Popover | `popover` | `default` |
+| Progress | `progress` | `default`, `circular`, `spinner` |
+| Skeleton | `skeleton` | `default`, `avatar`, `card` |
+| Data table | `datatable` | `default` |
+| Timeline | `timeline` | `default` |
+| Breadcrumbs | `breadcrumbs` | `default` |
+| Menu | `menu` | `default`, `context`, `nav` |
 
-```go
-dropdown.New("id", options)
-```
+`lvt component list` prints the same list from the CLI.
 
-### Unstyled
-For custom CSS or other frameworks, use unstyled mode:
+## Change how a component looks
 
-```go
-dropdown.New("id", options, dropdown.WithStyled(false))
-```
+Four ways, from the smallest change to the largest.
 
-This renders semantic HTML without any classes.
-
-## Customization
-
-### Option 1: Functional Options
-Most customization can be achieved through functional options:
+**Pass options.** Each constructor takes options for the common settings. A searchable dropdown takes its search settings through `WithSearchOptions`:
 
 ```go
 dropdown.NewSearchable("country", countries,
-    dropdown.WithPlaceholder("Select country"),
-    dropdown.WithSelected("US"),
+    dropdown.WithPlaceholder("Search countries"),
+).WithSearchOptions(
     dropdown.WithMinChars(2),
-    dropdown.WithDebounce(300),
 )
 ```
 
-### Option 2: Override Template
-Define the same template name in your project - it takes precedence:
+**Drop the Tailwind classes.** Components render with Tailwind CSS classes by default. `WithStyled(false)` renders plain semantic HTML for your own CSS:
 
-```html
-{{/* internal/app/templates/dropdown-override.tmpl */}}
-{{define "lvt:dropdown:searchable:v1"}}
-<div class="my-custom-dropdown">
-    {{/* Your custom markup */}}
-</div>
-{{end}}
+```go
+dropdown.New("country", countries, dropdown.WithStyled(false))
 ```
 
-### Option 3: Eject Template Only
-Extract just the HTML template while keeping the Go logic:
+**Replace one template.** Define a template with the same name in your app, and yours wins. `eject-template` copies the library's version to `internal/templates/dropdown-searchable.tmpl` as a starting point:
 
 ```bash
 lvt component eject-template dropdown searchable
 ```
 
-### Option 4: Full Eject
-Get complete source code for total control:
+The Go code stays in the library, so you still get its updates.
+
+**Copy the whole component.** `eject` copies the Go source and the templates into `internal/components/dropdown/`:
 
 ```bash
 lvt component eject dropdown
-```
-
-## CLI Commands
-
-### List Available Components
-```bash
-lvt component list
-```
-
-### Eject Full Component
-```bash
-lvt component eject <component>
 lvt component eject dropdown --dest internal/ui/dropdown
 ```
 
-### Eject Template Only
-```bash
-lvt component eject-template <component> <template>
-lvt component eject-template dropdown searchable
-```
+Change your imports from `github.com/livetemplate/lvt/components/dropdown` to the new path. From then on the code is yours, and library updates don't reach it.
 
-### Scaffold New Component
-```bash
-lvt new component <name>
-lvt new component my-widget
-```
+## Next steps
 
-## Component Development
-
-### Creating a New Component
-
-```bash
-lvt new component rating
-```
-
-This creates:
-```
-components/rating/
-  rating.go           # Component struct and constructor
-  options.go          # Functional options
-  templates.go        # Template embedding
-  rating_test.go      # Tests
-  templates/
-    default.tmpl      # HTML template
-```
-
-### Component Structure
-
-```go
-// rating.go
-package rating
-
-import "github.com/livetemplate/lvt/components/base"
-
-type Rating struct {
-    base.Base
-    Value    int
-    MaxStars int
-}
-
-func New(id string, opts ...Option) *Rating {
-    r := &Rating{
-        Base:     base.NewBase(id, "rating"),
-        MaxStars: 5,
-    }
-    for _, opt := range opts {
-        opt(r)
-    }
-    return r
-}
-```
-
-### Template Structure
-
-```html
-{{define "lvt:rating:default:v1"}}
-{{if .IsStyled}}
-<div class="flex gap-1" data-component="rating" data-id="{{.ID}}">
-  {{/* Tailwind styled version */}}
-</div>
-{{else}}
-<div data-component="rating" data-id="{{.ID}}">
-  {{/* Unstyled semantic HTML */}}
-</div>
-{{end}}
-{{end}}
-```
-
-## Independence Guarantee
-
-The components module is fully independent from the parent `lvt` CLI tool.
-This means external projects can import and use components without pulling
-in the entire `lvt` dependency tree.
-
-**What CI checks:**
-- No imports of `github.com/livetemplate/lvt` (parent module)
-- No imports of `github.com/livetemplate/lvt/internal` or `github.com/livetemplate/lvt/commands` (fully-qualified import paths)
-- `components/go.mod` does not require the parent module
-- `go build ./...` and `go test ./...` pass with `GOWORK=off`
-- An external test module can import and build against components
-
-**Using components in your project:**
-
-```go
-import "github.com/livetemplate/lvt/components/modal"
-
-m := modal.New("my-modal", modal.WithTitle("Confirm"))
-```
-
-No `lvt` CLI installation required — components are a standalone Go library.
-
-## Contributing
-
-See [CONTRIBUTING.md](https://github.com/livetemplate/lvt/blob/v0.3.1/components/CONTRIBUTING.md) for guidelines on:
-- Component naming conventions
-- Template requirements
-- Test requirements
-- PR process
-
-## License
-
-MIT License - see LICENSE file for details.
+- [lvt CLI](/cli/) — the generators, which use `modal` and `toast` in the pages they write.
+- [When HTML isn't enough](/guides/progressive-complexity) — which pages need `lvt-*` attributes.
+- [Client attributes](/reference/client-attributes) — every attribute the component templates use.

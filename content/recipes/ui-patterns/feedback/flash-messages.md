@@ -1,35 +1,23 @@
 ---
 title: "Flash Messages"
 description: "Toast-style notifications set on the server with ctx.SetFlash and rendered as accessible output tags."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/feedback/flash-messages.tmpl"
 ---
 
 # Flash Messages
 
-Set a message server-side with `ctx.SetFlash("key", text)` and render it with
-`{{.lvt.FlashTag "key"}}`, which emits an accessible `<output>` tag. Over a WebSocket
-connection a flash persists across renders until you `ctx.ClearFlash(key)` it or it
-auto-prunes via `FlashExpiry(d)`; over plain HTTP it is one-shot. This example shows a
-required-field error that stays put, a success toast that expires after 5s, and a notice
-that lingers until dismissed.
+Set a message on the server with `ctx.SetFlash` and render it with `{{.lvt.FlashTag "key"}}`.
 
 ```embed-lvt path="/apps/ui-patterns/feedback/flash-messages" upstream="http://localhost:9091" height="340px"
 ```
 
 ## Template
 
-Two forms plus three `FlashTag` slots — one each for the success, error, and info keys
-the handler sets.
-
 ```html include="/examples/patterns/templates/feedback/flash-messages.tmpl"
 ```
 
-## Handler & state
+Each [`FlashTag`](/reference/error-handling#flash-messages) slot renders one key: `success`, `error` or `info`.
 
-`Save` sets either an error or a 5s-expiring success; `Notify` / `DismissNotify` set and
-clear a persistent info flash. Because `FlashExpiry` is render-driven, a small goroutine
-nudges a re-render at the deadline so the expired toast actually leaves the DOM.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_feedback.go" region="flash-messages"
 ```
@@ -37,12 +25,20 @@ nudges a re-render at the deadline so the expired toast actually leaves the DOM.
 ```go include="/examples/patterns/state_feedback.go" region="flash-messages-state"
 ```
 
+`Save` sets an error, or a success that `FlashExpiry` removes after five seconds. `Notify` and `DismissNotify` set and clear the notice.
+
+<details class="more">
+<summary>Removing an expired flash</summary>
+
+An expired flash goes on the next render, not on a timer ([flash message lifecycle](/reference/error-handling#flash-message-lifecycle)). So `Save` calls `nudgeFlashExpiry`, a helper in the same file. It starts a goroutine that calls `session.TriggerAction("refresh", nil)` at the deadline, and the no-op `Refresh` action re-renders the page without the expired message.
+
+</details>
+
 ## When to use
 
-- Transient confirmations and errors that belong to the response, not to the page's
-  persistent state — "Saved", "Name is required", "Copied".
-- Notices that should auto-dismiss after a moment, or stick until the user acknowledges
-  them.
+- Confirmations and errors that belong to one response, not to the page's state: "Saved", "Name is required", "Copied".
+- Notices that leave after a moment, or stay until dismissed.
 
-For the same feedback during a slow action rather than after it, see
-[Loading States](/recipes/ui-patterns/feedback/loading-states).
+## Next steps
+
+- [Loading States](/recipes/ui-patterns/feedback/loading-states) — feedback while a slow action runs, before the result arrives.

@@ -26,9 +26,9 @@ type apiPattern struct {
 
 // docBase is where the per-pattern markdown doc pages live
 // (docBase/<cat>/<slug>), distinct from the live-app basePath
-// (/apps/ui-patterns/<cat>/<slug>) the doc pages embed. Every pattern has a
-// doc page (content/recipes/ui-patterns/<cat>/*.md), so the catalog always
-// links here; the live apps are reached only via each doc page's embed.
+// (/apps/ui-patterns/<cat>/<slug>) the doc pages embed. A pattern without a
+// page of its own names its page in PatternLink.Doc. The catalog always links
+// to a doc page; the live apps are reached only via that page's embed.
 const docBase = "/recipes/ui-patterns"
 
 // apiIndexHandler exposes the pattern catalog as JSON for the
@@ -78,6 +78,10 @@ func apiIndexHandler() http.Handler {
 				Patterns: make([]apiPattern, 0, len(c.Patterns)),
 			}
 			for _, p := range c.Patterns {
+				doc := p.Doc
+				if doc == "" {
+					doc = docBase + p.RelPath()
+				}
 				status := "stable"
 				if !p.Implemented {
 					status = "soon"
@@ -85,7 +89,7 @@ func apiIndexHandler() http.Handler {
 				ac.Patterns = append(ac.Patterns, apiPattern{
 					Slug:        patternSlugFromPath(p.Path),
 					Name:        p.Name,
-					Path:        docBase + p.RelPath(),
+					Path:        doc,
 					Description: p.Description,
 					Status:      status,
 					Category:    c.Name,

@@ -265,6 +265,9 @@ type PatternLink struct {
 	Path        string
 	Description string
 	Implemented bool
+	// Doc is the docs page that explains the pattern, when that isn't
+	// docBase + RelPath(): a pattern a concept page owns has no page of its own.
+	Doc string
 }
 
 // RelPath returns Path with the historical "/patterns" prefix
@@ -292,17 +295,17 @@ func allPatterns() []PatternCategory {
 				{Name: "Edit Row", Path: "/patterns/forms/edit-row", Description: "Inline editing of table rows", Implemented: true},
 				{Name: "Inline Validation", Path: "/patterns/forms/inline-validation", Description: "Server-side field validation as you type", Implemented: true},
 				{Name: "Bulk Update", Path: "/patterns/forms/bulk-update", Description: "Batch checkbox operations", Implemented: true},
-				{Name: "Reset User Input", Path: "/patterns/forms/reset-input", Description: "Auto-clear forms after submission", Implemented: true},
+				{Name: "Reset User Input", Path: "/patterns/forms/reset-input", Description: "Auto-clear forms after submission", Implemented: true, Doc: "/recipes/ui-patterns/forms/form-reset"},
 				{Name: "File Upload", Path: "/patterns/forms/file-upload", Description: "Standard and chunked file uploads", Implemented: true},
-				{Name: "Preserving File Inputs", Path: "/patterns/forms/preserve-inputs", Description: "Retain form values across re-renders", Implemented: true},
+				{Name: "Preserving File Inputs", Path: "/patterns/forms/preserve-inputs", Description: "Retain form values across re-renders", Implemented: true, Doc: "/recipes/ui-patterns/forms/form-reset"},
 			},
 		},
 		{
 			Name: "Lists & Data",
 			Patterns: []PatternLink{
 				{Name: "Delete Row", Path: "/patterns/lists/delete-row", Description: "Animated row removal", Implemented: true},
-				{Name: "Click To Load", Path: "/patterns/lists/click-to-load", Description: "Append-only pagination", Implemented: true},
-				{Name: "Infinite Scroll", Path: "/patterns/lists/infinite-scroll", Description: "Auto-load on scroll with IntersectionObserver", Implemented: true},
+				{Name: "Click To Load", Path: "/patterns/lists/click-to-load", Description: "Append-only pagination", Implemented: true, Doc: "/recipes/ui-patterns/lists/pagination"},
+				{Name: "Infinite Scroll", Path: "/patterns/lists/infinite-scroll", Description: "Auto-load on scroll with IntersectionObserver", Implemented: true, Doc: "/recipes/ui-patterns/lists/pagination"},
 				{Name: "Value Select", Path: "/patterns/lists/value-select", Description: "Cascading dependent selects", Implemented: true},
 				{Name: "Sortable List", Path: "/patterns/lists/sortable", Description: "Drag-and-drop reordering with native HTML5 drag events", Implemented: true},
 				{Name: "Large Table", Path: "/patterns/lists/large-table", Description: "10k-row table with filter, sort, append, update, delete, reset (streaming range)", Implemented: true},
@@ -328,7 +331,7 @@ func allPatterns() []PatternCategory {
 			Patterns: []PatternLink{
 				{Name: "Modal Dialog", Path: "/patterns/navigation/modal-dialog", Description: "Native dialog with command/commandfor", Implemented: true},
 				{Name: "Confirm Dialog", Path: "/patterns/navigation/confirm-dialog", Description: "CSP-compliant confirmation flow", Implemented: true},
-				{Name: "Tabs (HATEOAS)", Path: "/patterns/navigation/tabs", Description: "Server-driven tabs via SPA navigation", Implemented: true},
+				{Name: "Tabs", Path: "/patterns/navigation/tabs", Description: "Server-driven tabs via SPA navigation", Implemented: true},
 				{Name: "SPA Navigation", Path: "/patterns/navigation/spa-navigation", Description: "Auto link interception with pushState", Implemented: true},
 				{Name: "Keyboard Shortcuts", Path: "/patterns/navigation/keyboard-shortcuts", Description: "Global keyboard event binding", Implemented: true},
 			},
@@ -345,12 +348,12 @@ func allPatterns() []PatternCategory {
 		{
 			Name: "Real-Time & Multi-User",
 			Patterns: []PatternLink{
-				{Name: "Multi-User Refresh", Path: "/patterns/realtime/multi-user-sync", Description: "Explicit peer refresh via Publish to SelfTopic()", Implemented: true},
-				{Name: "Pubsub", Path: "/patterns/realtime/pubsub", Description: "Cross-connection updates via Publish to SelfTopic()", Implemented: true},
+				{Name: "Multi-User Sync", Path: "/patterns/realtime/multi-user-sync", Description: "Refresh every browser via Publish to a named topic", Implemented: true, Doc: "/recipes/ui-patterns/realtime/presence"},
+				{Name: "Pubsub", Path: "/patterns/realtime/pubsub", Description: "Cross-browser updates via Publish to a named topic", Implemented: true, Doc: "/recipes/pubsub#a-shared-message-log"},
 				{Name: "Presence Tracking", Path: "/patterns/realtime/presence", Description: "Explicit join/leave with shared state", Implemented: true},
 				{Name: "Reconnection Recovery", Path: "/patterns/realtime/reconnection", Description: "State persistence across disconnects", Implemented: true},
 				{Name: "Live Preview", Path: "/patterns/realtime/live-preview", Description: "Real-time input preview via Change()", Implemented: true},
-				{Name: "Server Push", Path: "/patterns/realtime/server-push", Description: "Background goroutine pushing updates", Implemented: true},
+				{Name: "Server Push", Path: "/patterns/realtime/server-push", Description: "Background goroutine pushing updates", Implemented: true, Doc: "/recipes/server-push#pushing-from-a-goroutine"},
 			},
 		},
 	}

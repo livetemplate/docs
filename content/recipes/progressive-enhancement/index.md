@@ -1,62 +1,74 @@
 ---
-title: "Progressive enhancement: graceful degradation"
-description: "How a LiveTemplate app stays functional across three transports — full live, HTTP fetch fallback, and raw form POST — from a single controller and a single template. The only code-level switch between modes is one option flag."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/progressive-enhancement/index.md
+title: "Transports and no JavaScript"
+description: "One controller and one template that work over WebSocket, over HTTP, and with no JavaScript, with one option between the first two."
 ---
 
-# Progressive enhancement: graceful degradation
+# Transports and no JavaScript
 
-Most "live" frameworks assume JavaScript is on, the WebSocket connects, and the user agent cooperates. Take any one of those away and the app stops. LiveTemplate is built so that those assumptions can fail one at a time without the app breaking. The same controller, the same template, and the same form markup degrade through three modes:
+Run one todo app three ways: over a WebSocket, over HTTP, and with no JavaScript. The controller and the template stay the same in all three.
 
-- **Tier A** — JS on, WS on (default). Actions travel over the WebSocket; UI updates as diff patches.
-- **Tier B** — JS on, WS off (`WithWebSocketDisabled()`). The client falls back to plain HTTP `fetch()`; same diff patches over a different transport.
-- **Tier C** — JS off entirely. Browser submits the form natively; server responds with `303 See Other` (POST-Redirect-GET).
+## Three transports, one controller
 
-The interesting bit is that **the template doesn't change between tiers** — every form is `<form method="POST" name="add">`, every button is `<button name="add">`. Tier C falls out of native browser behavior, the framework just has to handle the POST. The only code-level distinction across the three modes is one option flag for Tier B.
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    ws["WebSocket message"] e1@--> m["Add on the controller"]
+    http["HTTP fetch"] e2@--> m
+    post["Form POST, no JavaScript"] e3@--> m
+    m e4@--> patch["Patch in place"]
+    m e5@--> reload["303, then a fresh page"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
+    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    class ws,http,post browser
+    class m server
+    class patch,reload result
+```
 
-## Tier A — full live (the default)
+| Mode | Setup | What the browser gets |
+|---|---|---|
+| WebSocket | The default | Patches over the WebSocket |
+| HTTP | `WithWebSocketDisabled()` | The same patches, one request per action |
+| No JavaScript | Nothing; the browser posts the form | A `303 See Other` and a fresh page |
 
-The live demo below uses LiveTemplate's normal transport: a WebSocket per session, diff patches over the wire, no whole-page reload between actions. Add a todo, toggle one, delete one — all without a navigation event.
+Each form and its button carry the same action name in every mode, so [the button's name picks the method](/guides/standard-html-reactivity) whichever way the request arrives.
+
+## Over WebSocket
 
 ```embed-lvt path="/apps/progressive-enhancement/" upstream="http://localhost:9091" height="420px"
 ```
 
-The handler that produces this is the smallest possible recipe shape — no auth, no DB:
+Add, toggle and delete a todo. The page updates in place and never reloads.
 
-```go include="/examples/progressive-enhancement/handler.go" lines="77-92"
+```go include="/examples/progressive-enhancement/handler.go" lines="76-90"
 ```
 
-That's it. `WithParseFiles(extractTemplate())` ships the embedded `.tmpl` into the framework; everything else (`opts...`) is what the caller — `cmd/site` in production, the e2e harness in tests — supplies for origin policy and dev-mode static assets.
-
-## Tier B — WebSocket disabled (HTTP fetch fallback)
-
-Same app, same template, same controller. The only difference is one option appended at construction time:
+## Over HTTP
 
 ```go
 livetemplate.WithWebSocketDisabled()
 ```
 
-When the server rejects the WebSocket upgrade, the client library detects it, falls back to plain HTTP `fetch()` for action delivery, and applies the same diff patches it would have applied over WS. The user-visible behavior is identical — instant updates, no page reload — but the network path is request/response.
-
 ```embed-lvt path="/apps/progressive-enhancement/no-ws/" upstream="http://localhost:9091" height="420px"
 ```
 
-This mount refuses a WebSocket upgrade before negotiation:
+With this option the server refuses the WebSocket upgrade with a `400`. The client sends each action with `fetch()` and applies the same patches, so the page still updates without a reload.
 
-```text
-GET /no-ws/ HTTP/1.1
-Upgrade: websocket
-Connection: Upgrade
+Use it behind a proxy, a firewall or a host that blocks WebSocket upgrades. It also spares you a WebSocket-aware load balancer.
 
-→ HTTP/1.1 400 Bad Request   (or similar non-101)
-```
+<details class="more">
+<summary>How the client picks HTTP</summary>
 
-The e2e suite asserts this directly with `TestPE_TierB_WebSocketRejected`. When you see a 101 from this mount, something is wrong.
+Every response from the handler carries `X-LiveTemplate-WebSocket`, set to `enabled` or `disabled`. On load, the client sends a `HEAD` request to the page and reads that header. On `disabled`, it fetches the initial state as JSON and sends each action with `fetch()`. A missing header or a failed probe means it tries the WebSocket.
 
-## Tier C — JavaScript disabled (POST-Redirect-GET)
+</details>
 
-Tier C is the one that surprises people new to LiveTemplate, because there's no toggle for it on the server side — it's just what happens when the JS client isn't there to intercept the form submit. The browser sends `POST` with `Accept: text/html` to the form's action (the page's own URL), the framework handles the action, and the response is a `303 See Other` to the same URL with the flash message stashed in a cookie:
+## With no JavaScript
 
 ```text
 POST / HTTP/1.1
@@ -66,58 +78,97 @@ Accept: text/html
 add=&title=Pick+up+milk
 
 → HTTP/1.1 303 See Other
-   Location: /
-   Set-Cookie: lvt-flash=success=Added%3A+Pick+up+milk; ...
+   Location: ./
+   Set-Cookie: lvt-flash=success=Added%3A+Pick+up+milk; Max-Age=10; HttpOnly; SameSite=Lax
 ```
 
-The browser follows the redirect, the next `GET` re-renders with the new state, and the flash cookie is read once and cleared. POST-Redirect-GET is a well-known pattern; LiveTemplate just speaks it natively when the request shape says "no JS interception."
+With no client to intercept the submit, the browser posts the form to the page's own URL. The server runs the action and answers with a 303 to the same page, so a refresh doesn't submit the form twice. This is POST-Redirect-GET.
 
-The template carries one piece of UX scaffolding for this mode — a `<noscript>` banner that only shows when scripts are off:
+The flash message from `ctx.SetFlash` rides across the redirect in the `lvt-flash` cookie, which lasts ten seconds. The next `GET` reads it, shows it through `.lvt.Flash "success"` and clears the cookie.
 
-```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" lines="27-33"
+On a validation error there is no redirect. The server renders the page again with the errors inline. [Validation and errors](/reference/error-handling) covers both kinds of message.
+
+```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" region="noscript-banner"
 ```
 
-To try Tier C live: open the [Tier A demo](/apps/progressive-enhancement/) in a new tab, then in DevTools (Cmd-Option-I / F12) → Settings → Debugger, check "Disable JavaScript" and refresh. The banner appears, every action causes a full page navigation, but the app remains fully functional.
+A `<noscript>` banner shows only when scripts are off.
 
-## Why `InputTitle` is on the state struct
+To try it, open the [WebSocket demo](/apps/progressive-enhancement/) in a new tab. In DevTools (Cmd-Option-I or F12), open Settings → Debugger, check "Disable JavaScript" and reload. The banner appears, and each action loads a new page.
 
-Forms reset on submit. If the user types `ab` (too short), submits, and gets a validation error, the framework re-renders — and on Tier A/B the framework's diff doesn't *reset* the input field, but on Tier C the page is fully reloaded after a 303 round-trip and the input is gone. Without explicit handling, the user retypes from scratch.
+<details class="more">
+<summary>An action that redirects</summary>
 
-The fix is one persisted field on state and one template binding:
+When an action calls `ctx.Redirect`, the server sends that redirect instead of the 303 to the same page. A flash set in that action is lost, because no cookie is written.
 
-```go include="/examples/progressive-enhancement/controller.go" lines="69-89"
+</details>
+
+<details class="more">
+<summary>Turning it off</summary>
+
+It's on by default. Turn it off in code:
+
+```go
+tmpl, err := livetemplate.New("app", livetemplate.WithProgressiveEnhancement(false))
 ```
 
-On validation failure, `state.InputTitle = ctx.GetString("title")` captures whatever the user typed; the template binds it back via `value="{{.InputTitle}}"`. After a successful submit, `state.InputTitle = ""` clears it. The same persistence works across all three tiers because state round-trips through the framework regardless of transport.
+`LVT_PROGRESSIVE_ENHANCEMENT=false` does the same in an app that builds its options with `LoadEnvConfig()` and `ToOptions()` ([Configuration](/reference/configuration)).
 
-## Action resolution: form name vs button name
+With it off, a plain form POST gets the JSON update instead of a page.
 
-All three forms in the template use the same shape:
+</details>
 
-```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" lines="41-54"
+## Keeping typed input
+
+```go include="/examples/progressive-enhancement/controller.go" lines="62-82"
 ```
 
-The form has `name="add"` and a button with `name="add"`. Both naming the same action is intentional belt-and-suspenders:
+When validation fails, `state.InputTitle = ctx.GetString("title")` keeps what the user typed, and the template puts it back with `value="{{.InputTitle}}"`. A successful submit clears it.
 
-- **Browser-native POST** (Tier C): the browser only includes form fields in the body. The clicked button's `name=value` pair rides along, so the body is `add=&title=...` — the framework reads `add=` from the body to route the action.
-- **JS-intercepted submit** (Tier A/B): the client library reads the form's `name` attribute as the action.
+<details class="more">
+<summary>Why the field is on the state</summary>
 
-Either path resolves to the controller's `Add` method. The toggle and delete forms follow the same shape with hidden `id` inputs to carry the row identity.
+Over WebSocket or HTTP, a patch leaves the input as it is. With no JavaScript, the page is rendered again and the input would come back empty, so the user would retype from scratch. State reaches the template in every mode, so one field covers all three.
 
-## Where this stops being free
+</details>
 
-Three tiers from one controller is a lot of mileage from one option flag, but there are real limits:
+## The form for every mode
 
-- **Tier C requires `<form method="POST">` for every action.** Pure-button no-form interactions (e.g., `<button onclick="...">`) skip the browser's form-encoding step and have no Tier C path.
-- **`Change()` is JS-only.** Live debounced input updates on every keystroke can't happen without JS — Tier C readers won't see incremental feedback. The `submit`-on-blur fallback is what they get.
-- **Multi-user peer fan-out is WS-only by default.** `Publish` to a subscribed topic reaches other connections via the WebSocket transport; HTTP fetch is request-scoped. Tier B users see *their own* updates, not peers'.
-- **Streamed responses require WS.** Anything range-streamed (SSE-style) needs the persistent connection.
+```html include="/examples/progressive-enhancement/progressive-enhancement.tmpl" region="add-form"
+```
 
-These are the cliffs. For the 80% of CRUD forms that don't need any of them, the recipe shape — one controller, three transports, one option flag — covers all three tiers without conditionals.
+The form and its button both carry `name="add"`. With no JavaScript, the browser sends the clicked button's `name=value` pair, so the body starts `add=`, and the server reads the action from it. With the client, the button's name reaches the server as the action. The toggle and delete forms work the same way, with a hidden `id` input for the row.
 
-## What next?
+## What each mode can't do
 
-- [Counter, deeper](/recipes/counter/) — the peer-fan-out story Tier B doesn't get for free.
-- [Todos: a real LiveTemplate app](/recipes/todos/) — the same form-action shape with auth, persistence, and components on top.
-- [Reference — Server Actions](/reference/server-actions) — the action resolution rules in detail (form name, button name, action priority).
-- [Reference — POST-Redirect-GET](/reference/prg) — the framework's PRG implementation, including flash cookies and redirect target rules.
+- **No JavaScript needs a `<form method="POST">` for every action.** A button with no form, such as `<button onclick="...">`, has no fallback.
+- **Live input updates (`Change()`) need JavaScript.** With no JavaScript, input updates arrive only on submit.
+- **Updates from other tabs and users need the WebSocket.** An HTTP request ends with its response, so nothing reaches the page between actions. Over HTTP, users see their own updates; [Sync across tabs and users](/recipes/pubsub) is the part they lose.
+
+Most CRUD forms hit none of these.
+
+## Next steps
+
+- [Sessions](/guides/sessions) — which tabs and users share state, and the fields that survive a reload.
+
+## Recipes and patterns
+
+- [Todos](/recipes/todos/) — the same form actions with sign-in, a database and components.
+- [File Upload](/recipes/ui-patterns/forms/file-upload) — a plain multipart form, then chunks over the WebSocket.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — what happens when the WebSocket drops.
+
+## Reference
+
+- [Limitations](/reference/limitations#http-vs-websocket-feature-split) — which features need a WebSocket.
+- [Configuration](/reference/configuration) — the options that turn a transport on or off.
+
+## Appendix
+
+### Running it
+
+From the repository root:
+
+```bash
+go run ./examples/progressive-enhancement/cmd --dev
+```
+
+Open http://localhost:8080 for the WebSocket version and http://localhost:8080/no-ws/ for HTTP only. `--dev` (or `LVT_DEV_MODE=true`) accepts any origin, so another localhost port works too.

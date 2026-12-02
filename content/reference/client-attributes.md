@@ -1,1257 +1,394 @@
 ---
-title: "Client Attributes Reference"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/references/client-attributes.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
+title: "Client Attributes"
+description: "Every lvt-* attribute the LiveTemplate client reads, by family: its values, what triggers it and one example each."
 ---
 
-# Client Attributes Reference
+# Client Attributes
 
-Complete reference for LiveTemplate form handling and `lvt-*` HTML attributes.
+Every `lvt-*` attribute the client reads, grouped by family, with its values, its triggers and one example. [When HTML isn't enough](/guides/progressive-complexity) says when to use each. A button or a form needs none of them: [Forms and actions](/guides/standard-html-reactivity) covers those.
 
-**For server-side Go API:** See [pkg.go.dev/github.com/livetemplate/livetemplate](https://pkg.go.dev/github.com/livetemplate/livetemplate)
+## Attribute families
 
-**To add an attribute of your own:** see [Custom attributes](/guides/custom-attributes).
+| Family | Attributes | Does |
+|---|---|---|
+| [`lvt-on:`](#events-with-lvt-on) | `lvt-on:{event}`, `lvt-on:window:{event}`, `lvt-key` | sends an action when a DOM event fires |
+| [`lvt-mod:`](#rate-limits-with-lvt-mod) | `lvt-mod:debounce`, `lvt-mod:throttle`, `lvt-mod:skip-when-typing` | limits how often an `lvt-on:` binding sends |
+| [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) | `lvt-el:{method}:on:{trigger}` | changes a class or attribute in the browser |
+| [`lvt-fx:`](#scroll-highlight-and-animation-with-lvt-fx) | `lvt-fx:scroll`, `lvt-fx:highlight`, `lvt-fx:animate` | scrolls, flashes or animates an element |
+| [`lvt-form:`, `lvt-nav:`](#forms-and-links) | `lvt-form:action`, `lvt-form:preserve`, `lvt-form:disable-with`, `lvt-form:no-intercept`, `lvt-form:emit-submitter`, `lvt-nav:no-intercept` | changes what a form or a link does by default |
+| [Scroll position](#scroll-sentinel-and-scroll-away) | `lvt-scroll-sentinel`, `lvt-scroll-away` | infinite scroll, and a button that shows once the user scrolls away |
+| [Skipping updates](#skipping-updates-with-lvt-ignore) | `lvt-ignore`, `lvt-ignore-attrs` | keeps a server update off an element |
+| [Inputs and focus](#inputs-focus-and-hooks) | `lvt-debounce`, `lvt-autofocus`, `lvt-focus-trap` | tunes `Change()`, moves focus |
+| [Hooks](#inputs-focus-and-hooks) | `lvt-mounted`, `lvt-updated`, `lvt-destroyed` | runs JavaScript when the client adds, patches or removes an element |
+| [Uploads](#uploads) | `lvt-upload`, `lvt-upload-with` | ties a file input to an upload the server configured |
 
-## Table of Contents
+The client also reads a few [`data-*` attributes](#data-attributes-the-client-reads). To add an attribute of your own, see [Custom attributes](/guides/custom-attributes).
 
-- [Standard HTML Form Routing](#standard-html-form-routing)
-- [Event Bindings](#event-bindings)
-- [Data Passing](#data-passing)
-- [Form Lifecycle Events](#form-lifecycle-events)
-- [Reactive Attributes](#reactive-attributes)
-- [Validation](#validation)
-- [Rate Limiting](#rate-limiting)
-- [Directives](#directives)
-- [Modals](#modals)
-- [Automatic Client-Side State Preservation](#automatic-client-side-state-preservation)
-- [File Uploads](#file-uploads)
-- [Form Behavior](#form-behavior)
-- [Attribute Reference](#attribute-reference)
-- [Attribute Census (`meta.attributes`)](#attribute-census-metaattributes)
-
----
-
-## Standard HTML Form Routing
-
-LiveTemplate follows a **progressive complexity** model. Standard HTML forms work without any `lvt-*` attributes. Use `lvt-*` only for behaviors HTML cannot express (debounce, loading states, reactive DOM, etc.).
-
-### Auto-Submit (Zero Attributes)
-
-All `<form>` elements within a LiveTemplate-managed region are automatically intercepted. Forms without explicit action routing default to the `Submit()` method on the controller:
+## Events with `lvt-on:`
 
 ```html
-<!-- No lvt-* needed — auto-routes to Submit() -->
+<input name="query" lvt-on:input="search">
+<li draggable="true" data-key="{{.ID}}" lvt-on:dragstart="" lvt-on:drop="reorder">…</li>
+<div lvt-on:window:keydown="close" lvt-key="Escape">…</div>
+```
+
+| Attribute | Value | Fires on |
+|---|---|---|
+| `lvt-on:{event}` | action name | `click`, `submit`, `change`, `input`, `search`, `keydown`, `keyup`, `dragstart`, `dragover`, `drop`, `dragend`, `dragenter`, `dragleave` |
+| `lvt-on:window:{event}` | action name | `keydown`, `keyup`, `scroll`, `resize`, `focus`, `blur` on the window |
+| `lvt-key` | a key, or modifiers and a key joined by `+` | filters `keydown` and `keyup` bindings |
+
+The client listens on `document` and walks up from the event's target to the nearest element with the attribute. So a binding on a parent catches events from its children.
+
+`focus`, `blur`, `mouseenter` and `mouseleave` don't bubble, and that listener never sees them from a child element. For hover and focus, use an [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) trigger.
+
+**Data sent with the action.** The action carries each `data-*` attribute on the element, with the `data-` prefix dropped: `data-id="7"` arrives as `id`. `data-key` and `data-lvt-id` stay behind. On `change`, `input` and `search`, the element's value goes too, under its `name`, or under `value` when it has none. A form binding (`lvt-on:submit`) sends the form's fields. Read them all with [`ctx.GetString` and its siblings](/guides/standard-html-reactivity#reading-the-forms-fields).
+
+The client turns `"42"` into a number and `"true"` or `"false"` into a boolean before it sends. A password field always stays a string.
+
+**Key filters.** `lvt-key` takes a [`KeyboardEvent.key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key) value: `Enter`, `Escape`, `ArrowDown`, `j`.
+
+| `lvt-key` | Matches |
+|---|---|
+| `Enter` | Enter with no Ctrl, Meta or Alt held. Shift is fine. |
+| `Mod+Enter` | Enter with Cmd on macOS or Ctrl elsewhere |
+| `Shift+ArrowDown` | the named modifiers plus the key; other modifiers don't matter |
+
+The modifier names are `Mod`, `Meta` or `Cmd`, `Ctrl` or `Control`, `Shift`, and `Alt` or `Option`. A combination that matches also calls `preventDefault()`, so `Mod+Enter` doesn't add a newline to the field.
+
+**Drag events.** `dragstart` stores the nearest `data-key`. `drop` sends it as `dragSourceKey`, with the drop target's `data-key` as `dragTargetKey`. A drag binding with an empty value (`lvt-on:dragover=""`) lets the browser allow the drop and sends nothing. [Sortable list](/recipes/ui-patterns/lists/sortable) shows the three together.
+
+## Rate limits with `lvt-mod:`
+
+```html
+<input name="query" lvt-on:input="search" lvt-mod:debounce="300">
+<div lvt-on:window:scroll="track" lvt-mod:throttle="100">…</div>
+<div lvt-on:window:keydown="next" lvt-key="j" lvt-mod:skip-when-typing>…</div>
+```
+
+| Attribute | Value | Does |
+|---|---|---|
+| `lvt-mod:debounce` | milliseconds | waits until the event has stopped for that long, then sends once |
+| `lvt-mod:throttle` | milliseconds | sends at once, then ignores the event until the interval ends |
+| `lvt-mod:skip-when-typing` | none | drops a window `keydown` or `keyup` binding while focus is in a text field, a `<select>` or a `contenteditable` element |
+
+These apply only to `lvt-on:` bindings, on the same element. With both `debounce` and `throttle` set, `throttle` wins. The `search` event (the clear button on `<input type="search">`) skips both.
+
+`lvt-mod:debounce` does nothing for `Change()`. Its override is [`lvt-debounce`](#inputs-focus-and-hooks).
+
+## Class and attribute changes with `lvt-el:`
+
+```html
 <form method="POST">
-    <input type="text" name="title" placeholder="New todo...">
-    <button type="submit">Add</button>
-</form>
-```
-
-```go
-func (c *Controller) Submit(state State, ctx *livetemplate.Context) (State, error) {
-    title := ctx.GetString("title")
-    // ...
-    return state, nil
-}
-```
-
-### Action Routing via Button Name
-
-The button's `name` IS the action. Button `value` carries optional data:
-
-```html
-<form method="POST">
-    <input type="text" name="Title" value="{{.Title}}">
-    <button name="save">Save</button>
-    <button name="save-draft" formnovalidate>Save Draft</button>
-</form>
-```
-
-`<button name="save">` routes to `Save()`. `<button name="save-draft">` routes to `SaveDraft()`.
-
-### Action Routing via Form Name
-
-Use the `name` attribute on the form itself:
-
-```html
-<form name="search" method="POST">
-    <input name="query" value="{{.Query}}">
-    <button type="submit">Search</button>
-</form>
-```
-
-Routes to `Search()` on the controller **when using the JS client**, which reads `form.name`. A plain HTML POST does not include the form's `name` attribute, so for no-JS compatibility use `<button name="search">` instead.
-
-### Data Passing
-
-Data can be passed via hidden inputs, button `value`, or `data-*` attributes:
-
-```html
-{{range .Items}}
-<form method="POST">
-    <input type="hidden" name="id" value="{{.ID}}">
-    <button name="toggle">{{if .Done}}Undo{{else}}Done{{end}}</button>
-    <button name="delete" value="{{.ID}}">Delete</button>
-</form>
-{{end}}
-```
-
-- Hidden inputs: `ctx.GetString("id")`
-- Button value: `ctx.GetString("value")`
-- `data-*` on button: `ctx.GetString("key")`
-
-### Action Resolution Order
-
-The client resolves the action name in this order (first match wins):
-
-1. `lvt-form:action="X"` on the form → action is `X` (explicit routing, highest precedence)
-2. `lvt-submit="X"` on the form → action is `X` (**legacy** — see note below)
-3. Clicked button's `name` attribute → action is the button name
-4. `form name="X"` → action is `X`
-5. None of the above → defaults to `"submit"` → routes to `Submit()`
-
-> **Legacy attribute:** `lvt-submit` is kept for backward compatibility but should be avoided in new code. Prefer button `name` (e.g., `<button name="save">`) or form `name` (e.g., `<form name="search">`) — these work natively without JavaScript. See [Progressive Complexity Reference — Action Resolution Order](/reference/progressive-complexity#action-resolution-order-tier-1) for the Tier 1 (standard HTML) routing rules.
-
-> **Note:** The form field name `action` is **not** reserved. A form field `<input name="action" value="approve">` flows through to `ActionData` as normal data. Use `lvt-form:action` on the `<form>` element for routing.
-
-### Opt-Out
-
-Forms that should NOT be auto-intercepted (external URLs, downloads):
-
-```html
-<form action="/api/export" method="POST" lvt-form:no-intercept>
-    <button type="submit">Export CSV</button>
-</form>
-```
-
-Links that should NOT be auto-intercepted (external pages, legacy routes):
-
-```html
-<a href="/legacy-page" lvt-nav:no-intercept>Legacy Page</a>
-```
-
-> **Note:** Use `lvt-form:no-intercept` on `<form>` elements and `lvt-nav:no-intercept` on `<a>` elements. These are semantically distinct: form interception vs. link/navigation interception.
-
-### Transport Compatibility
-
-| Mechanism | No JS | JS + HTTP | JS + WebSocket |
-|-----------|-------|-----------|----------------|
-| `button name="action"` | Native POST | Client extracts | Client extracts |
-| `form name` | N/A (use button) | Client reads | Client reads |
-| Hidden inputs | Native POST | In FormData | In FormData |
-
----
-
-## Event Bindings
-
-LiveTemplate uses `lvt-*` attributes to bind DOM events to server-side actions. These are for interactions that standard HTML forms cannot express.
-
-### Basic Events
-
-```html
-<!-- Click events -->
-<button lvt-on:click="submit">Submit</button>
-<button lvt-on:click="delete" lvt-data-id="{{.ID}}">Delete</button>
-
-<!-- Form submission -->
-<form lvt-form:action="save">
-    <input type="text" name="title" required>
-    <button type="submit">Save</button>
+    <button name="save"
+        lvt-el:addClass:on:save:pending="busy"
+        lvt-el:removeClass:on:save:done="busy">Save</button>
 </form>
 
-<!-- Input events -->
-<input lvt-on:change="validate" name="email">
-<input lvt-on:input="search" name="query">
+<div class="menu"
+     lvt-el:toggleClass:on:click="open"
+     lvt-el:removeClass:on:click-away="open">…</div>
 ```
 
-### Mouse Events
+The name has three parts: `lvt-el:{method}:on:{trigger}`, or `lvt-el:{method}:on:{action}:{state}` for one action.
+
+| Method | Value | Does |
+|---|---|---|
+| `addClass` | classes, space-separated | adds them |
+| `removeClass` | classes, space-separated | removes them |
+| `toggleClass` | classes, space-separated | toggles each |
+| `setAttr` | `name:value` | sets the attribute, e.g. `aria-busy:true` |
+| `toggleAttr` | attribute name | toggles a boolean attribute, e.g. `disabled` |
+| `reset` | none | calls `reset()`, on a `<form>` only |
+
+| Trigger | Fires |
+|---|---|
+| `pending` | when a form sends its action |
+| `success` | when the response has no errors |
+| `error` | when the response has errors |
+| `done` | on every response, before `success` or `error` |
+| `{action}:{state}` | the same four, for one action name |
+| any DOM event name (`click`, `focusin`, `mouseenter`…) | on that event, with no round trip to the server |
+| `click-away` | on a click outside the element |
+
+**The four states follow form submits.** The client fires them when it sends a form and when that form's response arrives. An `lvt-on:click` binding or a `<button name>` outside a form sends its action without them.
+
+**Without an action name, a state fires on every action.** `lvt-el:addClass:on:pending` reacts to every form on the page. Name the action.
+
+**Use a lowercase action name in a scoped trigger.** The browser lowercases attribute names, and the client compares the action name exactly. So `lvt-el:addClass:on:saveDraft:pending` never matches an action named `saveDraft`. Name the action `save` or `save-draft`.
+
+A DOM event trigger takes no action name. When a parent and a child both carry the same bubbling trigger, only the one nearest the event runs.
+
+**Another element as the target.** `data-lvt-target` on the element with the attribute sends the change elsewhere: `#id` picks an element by id, and `closest:selector` picks the nearest ancestor that matches. Without it, or when nothing matches, the change lands on the element itself.
 
 ```html
-<!-- Hover events -->
-<div lvt-on:mouseenter="showTooltip" lvt-on:mouseleave="hideTooltip">
-    Hover for tooltip
+<button lvt-el:toggleClass:on:click="open" data-lvt-target="#menu">Menu</button>
+```
+
+A class or attribute set this way [survives the next server update](#what-survives-an-update). For several actions on one attribute, use the [bracket shorthand](#bracket-shorthand).
+
+## Scroll, highlight and animation with `lvt-fx:`
+
+```html
+<div class="chat" lvt-fx:scroll="bottom-sticky" style="--lvt-scroll-threshold: 80">
+    {{range .Messages}}<p data-key="{{.ID}}" lvt-fx:animate="fade">{{.Text}}</p>{{end}}
 </div>
-
-<!-- Click events -->
-<button lvt-on:click="handleClick">Click me</button>
+<span lvt-fx:highlight:on:save:success="flash">Saved</span>
 ```
 
-### Keyboard Events
+| Attribute | Values | CSS custom properties (default) |
+|---|---|---|
+| `lvt-fx:scroll` | `bottom`, `bottom-sticky`, `top`, `into-view`, `preserve`, `reset-on:{attribute}` | `--lvt-scroll-behavior` (`auto`; also `smooth`, `instant`), `--lvt-scroll-threshold` (`100`) |
+| `lvt-fx:highlight` | any value; `flash` by convention | `--lvt-highlight-color` (`#ffc107`), `--lvt-highlight-duration` (`500`) |
+| `lvt-fx:animate` | `fade`, `slide`, `scale` | `--lvt-animate-duration` (`500`) |
+
+Durations are milliseconds and the threshold is pixels. The client reads the leading integer, so `500` and `500ms` both work.
+
+| Scroll value | Does |
+|---|---|
+| `bottom` | scrolls the element to its bottom |
+| `bottom-sticky` | scrolls to the bottom on first sight, then follows new content only while the user stays within the threshold of the bottom |
+| `top` | scrolls the element to its top |
+| `into-view` | scrolls the element itself into view, centered, once |
+| `preserve` | leaves the position alone |
+| `reset-on:{attribute}` | scrolls back to the top left when that attribute's value changes between updates |
+
+| Trigger | Written as | Fires |
+|---|---|---|
+| none | `lvt-fx:scroll="bottom"` | after each update |
+| a state | `lvt-fx:highlight:on:success="flash"`, `lvt-fx:highlight:on:save:success="flash"` | on [that state](#class-and-attribute-changes-with-lvt-el), for every action or for one |
+| a DOM event | `lvt-fx:scroll:on:click="bottom"` | on that event, on the element itself |
+
+`lvt-fx:animate` plays once per element. A new row gets a new element, so it animates. A row the client patches in place doesn't animate again. For a flash on every change, use `lvt-fx:highlight`.
+
+`lvt-fx:highlight` skips a flash that starts while another is still running on the same element.
+
+A DOM event trigger honours `data-lvt-target`, so a button can scroll a different element:
 
 ```html
-<!-- Keydown events -->
-<input lvt-on:keydown="handleKey" name="search">
-
-<!-- With key filtering -->
-<input lvt-on:keydown="submit" lvt-key="Enter" name="query">
-<div lvt-on:window:keydown="closeModal" lvt-key="Escape">
-    Modal content
-</div>
+<button lvt-fx:scroll:on:click="bottom" data-lvt-target="#chat-log">↓</button>
 ```
 
-### Window Events
+The same lowercase rule applies to an action name in `lvt-fx:…:on:{action}:{state}`.
+
+## Forms and links
 
 ```html
-<!-- Global keyboard events -->
-<div lvt-on:window:keydown="handleShortcut" lvt-key="Escape">
-
-<!-- Scroll events -->
-<div lvt-on:window:scroll="loadMore" lvt-mod:throttle="100">
-```
-
----
-
-## Data Passing
-
-Pass data to Tier 2 event handlers using `lvt-data-*` attributes. For Tier 1 forms, use standard HTML instead: hidden inputs (`<input type="hidden" name="id" value="{{.ID}}">`), button `value`, or `data-*` attributes on buttons. See [Standard HTML — Data Passing](#data-passing-1) above.
-
-### Simple Data
-
-```html
-<button lvt-on:click="delete" lvt-data-id="{{.ID}}">
-    Delete
-</button>
-```
-
-### Multiple Data Attributes
-
-```html
-<button lvt-on:click="update"
-    lvt-data-id="{{.ID}}"
-    lvt-data-status="{{.Status}}"
-    lvt-data-priority="{{.Priority}}">
-    Update Item
-</button>
-```
-
-### Accessing Data in Go
-
-```go
-// Action "delete" with lvt-data-id
-func (c *Controller) Delete(state State, ctx *livetemplate.Context) (State, error) {
-    id := ctx.GetString("id")
-    // Delete item with id
-    return state, nil
-}
-
-// Action "update" with multiple lvt-data-* attributes
-func (c *Controller) Update(state State, ctx *livetemplate.Context) (State, error) {
-    id := ctx.GetString("id")
-    status := ctx.GetString("status")
-    priority := ctx.GetInt("priority")
-    // Update item
-    return state, nil
-}
-```
-
-**Available methods:**
-- `ctx.GetString(key string) string`
-- `ctx.GetInt(key string) int`
-- `ctx.GetFloat(key string) float64`
-- `ctx.GetBool(key string) bool`
-- `ctx.Has(key string) bool`
-
----
-
-## Form Lifecycle Events
-
-Forms emit JavaScript events during the action lifecycle that you can listen to.
-
-### Event Types
-
-```javascript
-const form = document.querySelector('form');
-
-// Fires when action starts
-form.addEventListener('lvt:pending', (e) => {
-    console.log('Submitting...');
-    // Show loading spinner
-});
-
-// Fires on validation errors
-form.addEventListener('lvt:error', (e) => {
-    console.log('Errors:', e.detail.errors);
-    // Display error messages
-});
-
-// Fires on successful action (no errors)
-form.addEventListener('lvt:success', (e) => {
-    console.log('Saved!');
-    // Show success message, redirect, etc.
-});
-
-// Always fires when action completes (success or error)
-form.addEventListener('lvt:done', (e) => {
-    console.log('Completed');
-    // Hide loading spinner
-});
-```
-
-### Document-Level Events
-
-Lifecycle events also bubble to the document level:
-
-```javascript
-// Listen for any action lifecycle events
-document.addEventListener('lvt:pending', (e) => {
-    console.log('Action starting:', e.detail.action);
-});
-
-document.addEventListener('lvt:success', (e) => {
-    console.log('Action succeeded:', e.detail.action);
-});
-```
-
-### Event Detail
-
-```javascript
-form.addEventListener('lvt:success', (e) => {
-    console.log(e.detail);
-    // {
-    //   action: "save",
-    //   data: {...},
-    //   meta: {
-    //     success: true,
-    //     errors: {}
-    //   }
-    // }
-});
-```
-
----
-
-## Reactive Attributes
-
-Reactive attributes allow declarative DOM manipulation in response to action lifecycle events or native DOM events, without writing JavaScript.
-
-### Pattern
-
-```
-lvt-el:{method}:on:{trigger}="param"
-lvt-el:{method}:on:{action}:{trigger}="param"
-```
-
-Where `{trigger}` is a lifecycle state **or** any native DOM event (see below).
-
-### Lifecycle Events
-
-| Event | Description |
-|-------|-------------|
-| `pending` | Action started, waiting for server response |
-| `success` | Action completed successfully (no validation errors) |
-| `error` | Action completed with validation errors |
-| `done` | Action completed (regardless of success/error) |
-
-### Interaction Triggers
-
-In addition to lifecycle states, `lvt-el:` supports native DOM events as triggers.
-These execute client-side with no server round-trip.
-
-| Trigger | DOM Event | Use case |
-|---------|-----------|----------|
-| `click` | `click` | Toggle visibility on click |
-| `focusin` | `focusin` | Open panel when focus enters (bubbles) |
-| `focusout` | `focusout` | Close panel when focus leaves (bubbles) |
-| `mouseenter` | `mouseenter` | Show on hover |
-| `mouseleave` | `mouseleave` | Hide on hover end |
-| `click-away` | (synthetic) | Close when clicking outside element |
-| Any other | Corresponding DOM event | Custom behavior |
-
-### Available Methods
-
-| Method | Description | Param |
-|--------|-------------|-------|
-| `reset` | Calls `form.reset()` | None |
-| `addClass` | Adds CSS class(es) | Space-separated classes |
-| `removeClass` | Removes CSS class(es) | Space-separated classes |
-| `toggleClass` | Toggles CSS class(es) | Space-separated classes |
-| `setAttr` | Sets an attribute | `name:value` format |
-| `toggleAttr` | Toggles a boolean attribute | Attribute name |
-
-### Event Scope
-
-**Global** - Reacts to any action:
-
-```html
-<!-- Reset form on any successful action -->
-<form name="save" method="POST" lvt-el:reset:on:success>
-    <input name="title">
-    <button type="submit">Save</button>
+<form method="POST" lvt-form:preserve>
+    <input name="note">
+    <button name="save" lvt-form:disable-with="Saving…">Save</button>
 </form>
+
+<a href="/export.csv" lvt-nav:no-intercept>Export</a>
 ```
 
-**Action-Specific** - Reacts only to a specific action:
+| Attribute | On | Does |
+|---|---|---|
+| `lvt-form:action="name"` | `<form>` | sends that action, whichever button the user clicks. It comes first in [the routing order](/guides/standard-html-reactivity#which-method-runs). |
+| `lvt-form:preserve` | `<form>` | keeps the inputs after a successful action |
+| `lvt-form:disable-with="text"` | the submit button | disables the button and shows the text until the response arrives |
+| `lvt-form:no-intercept` | `<form>` | hands the form back to the browser. `Change()` skips its fields too. |
+| `lvt-form:emit-submitter` | a `<form>` with `lvt-form:no-intercept` | adds a hidden `lvt-submitter` field with the clicked button's name, so the server can route a native POST |
+| `lvt-nav:no-intercept` | `<a>` | lets the browser follow the link with a full page load |
 
-```html
-<!-- Reset form only when 'create-todo' succeeds -->
-<form name="create-todo" method="POST" lvt-el:reset:on:create-todo:success>
-    <input name="title">
-    <button type="submit">Add Todo</button>
-</form>
-```
+A form resets after a successful action unless it has `lvt-form:preserve`. The reset happens only on success, so a form with errors keeps what the user typed. [Validation and errors](/reference/error-handling) covers the errors.
 
-### Examples
+While an action is in flight the client also sets `aria-busy="true"` on the form and disables its first `<fieldset>`. No attribute asks for that.
 
-**Loading States:**
+On a `GET` form, `lvt-form:emit-submitter` puts `lvt-submitter` in the URL. The client warns once per form.
 
-```html
-<button name="save"
-    lvt-el:toggleAttr:on:pending="disabled"
-    lvt-el:addClass:on:pending="opacity-50 cursor-wait"
-    lvt-el:toggleAttr:on:done="disabled"
-    lvt-el:removeClass:on:done="opacity-50 cursor-wait">
-    Save
-</button>
-```
+The client already leaves some links alone: another origin, a `target` other than `_self`, `download`, and any scheme but `http` and `https`. [Navigation](/reference/navigate) has the rest.
 
-> For choosing between client-owned pending (`lvt-el:*:on:pending`) and server-owned loading (`{{if .Loading}}`), see [Loading States](/guides/progressive-complexity#7-loading-states) in the Progressive Complexity Guide.
-
-**Form Reset on Success:**
-
-```html
-<form name="create-todo" method="POST" lvt-el:reset:on:success>
-    <input type="text" name="title" placeholder="New todo">
-    <button type="submit">Add</button>
-</form>
-```
-
-**Accessibility States:**
-
-```html
-<button name="submit"
-    lvt-el:setAttr:on:pending="aria-busy:true"
-    lvt-el:setAttr:on:done="aria-busy:false">
-    Submit
-</button>
-```
-
-**Error Indicators:**
-
-```html
-<!-- Visual feedback on form-level errors -->
-<!-- Note: For field-specific validation errors, use .lvt.HasError and .lvt.Error helpers -->
-<div
-    lvt-el:addClass:on:error="border-red-500"
-    lvt-el:removeClass:on:success="border-red-500">
-    <form name="save" method="POST">
-        <input name="email">
-        <button type="submit">Save</button>
-    </form>
-</div>
-```
-
-**Input Validation State:**
-
-```html
-<!-- For form inputs with validation errors -->
-<input
-    type="email"
-    name="email"
-    lvt-el:setAttr:on:error="aria-invalid:true"
-    lvt-el:setAttr:on:success="aria-invalid:false">
-```
-
-**Multiple Actions on Same Element:**
-
-```html
-<button name="save"
-    lvt-el:toggleAttr:on:pending="disabled"
-    lvt-el:toggleAttr:on:done="disabled"
-    lvt-el:addClass:on:pending="loading"
-    lvt-el:removeClass:on:done="loading"
-    lvt-el:addClass:on:success="success"
-    lvt-el:addClass:on:error="error">
-    Save
-</button>
-```
-
-**Note:** When multiple reactive attributes target the same lifecycle event, all matching methods execute in DOM order. For example, `lvt-el:addClass:on:pending="loading"` and `lvt-el:addClass:on:pending="disabled"` will both add their respective classes.
-
-### DOM Event Trigger Examples
-
-```html
-<!-- Toggle dropdown visibility on click -->
-<div lvt-el:toggleClass:on:click="open"
-     lvt-el:removeClass:on:click-away="open">
-  ...
-</div>
-
-<!-- Show tooltip on hover -->
-<div lvt-el:addClass:on:mouseenter="visible"
-     lvt-el:removeClass:on:mouseleave="visible">
-  ...
-</div>
-
-<!-- Open suggestions on focus, close on blur -->
-<div lvt-el:addClass:on:focusin="open"
-     lvt-el:removeClass:on:focusout="open"
-     lvt-el:removeClass:on:click-away="open">
-  <input type="text" ...>
-  <ul data-suggestions>...</ul>
-</div>
-```
-
-### Bracket Expansion (Multi-Action Shorthand)
-
-When the same reactive attribute applies to multiple actions, use bracket syntax to avoid repetition:
-
-```html
-<!-- Shorthand: bracket syntax -->
-<button
-    lvt-on:click="save"
-    lvt-el:addClass:on:[save,delete]:pending="opacity-50"
-    lvt-el:toggleAttr:on:[save,delete]:pending="disabled">
-    Save
-</button>
-
-<!-- Equivalent expanded form -->
-<button
-    lvt-on:click="save"
-    lvt-el:addClass:on:save:pending="opacity-50"
-    lvt-el:addClass:on:delete:pending="opacity-50"
-    lvt-el:toggleAttr:on:save:pending="disabled"
-    lvt-el:toggleAttr:on:delete:pending="disabled">
-    Save
-</button>
-```
-
-Bracket expansion works for **any** `lvt-<namespace>:` prefix — the built-in `lvt-el:*`, `lvt-fx:*` and `lvt-form:*`, and app-defined ones such as `lvt-x:tooltip:on:[save,delete]:pending` — including boolean attributes (no `="value"`). Bracket syntax works everywhere in templates, including inside `{{range}}` and `{{if}}` blocks.
-
-> **Note:** Attribute values must be quoted (`="..."` or `='...'`). Unquoted values like `lvt-el:addClass:on:[a,b]:pending=loading` will produce incorrect output. Bracket expansion operates on raw template source, so patterns inside `<script>` or `<style>` blocks would also be expanded if they match — though the full `lvt-<ns>:<method>:on:[…]:<state>` shape makes false matches unlikely in practice.
-
----
-
-## Validation
-
-LiveTemplate provides server-side validation with automatic error display.
-
-### Server-Side Validation
-
-```go
-import "github.com/go-playground/validator/v10"
-
-var validate = validator.New()
-
-type TodoInput struct {
-    Title string `json:"title" validate:"required,min=3,max=100"`
-    Tags  string `json:"tags" validate:"required"`
-}
-
-func (c *TodoController) Add(state TodoState, ctx *livetemplate.Context) (TodoState, error) {
-    var input TodoInput
-    if err := ctx.BindAndValidate(&input, validate); err != nil {
-        return state, err // Errors automatically sent to client
-    }
-    // Input is valid, proceed
-    state.Todos = append(state.Todos, Todo{Title: input.Title})
-    return state, nil
-}
-```
-
-### Template Error Display
-
-```html
-<form name="add" method="POST">
-    <div>
-        <label for="title">Title</label>
-        <input
-            type="text"
-            name="title"
-            id="title"
-            {{if .lvt.HasError "title"}}aria-invalid="true"{{end}}>
-
-        {{if .lvt.HasError "title"}}
-            <small class="error">{{.lvt.Error "title"}}</small>
-        {{end}}
-    </div>
-
-    <button type="submit">Add Todo</button>
-</form>
-```
-
-### Error Helpers
-
-**In templates:**
-- `{{.lvt.HasError "field"}}` - Check if field has error
-- `{{.lvt.Error "field"}}` - Get error message for field
-- `{{.lvt.Errors}}` - Get all errors map
-
----
-
-## Rate Limiting
-
-Control how often events are processed using debounce and throttle.
-
-### Debounce
-
-Wait for user to stop typing before triggering action.
-
-```html
-<!-- Wait 300ms after user stops typing -->
-<input
-    lvt-on:input="search"
-    lvt-mod:debounce="300"
-    name="query"
-    placeholder="Search...">
-```
-
-**Use for:** Search inputs, auto-save, validation
-
-### Throttle
-
-Limit event frequency to at most once per interval.
-
-```html
-<!-- Fire at most once every 100ms -->
-<div lvt-on:window:scroll="loadMore" lvt-mod:throttle="100">
-```
-
-**Use for:** Scroll events, resize events, mouse tracking
-
----
-
-## Directives
-
-Directives provide declarative behavior for common UI patterns.
-
-### Scroll Directives
-
-Control scroll behavior after DOM updates.
-
-```html
-<!-- Scroll to bottom -->
-<div lvt-fx:scroll="bottom" class="chat-messages">
-    {{range .Messages}}
-        <div>{{.Text}}</div>
-    {{end}}
-</div>
-
-<!-- Sticky scroll (only if user is near bottom) -->
-<div lvt-fx:scroll="bottom-sticky" style="--lvt-scroll-threshold: 100">
-    {{range .Logs}}
-        <div>{{.}}</div>
-    {{end}}
-</div>
-
-<!-- Scroll to top -->
-<div lvt-fx:scroll="top">...</div>
-
-<!-- Preserve scroll position -->
-<div lvt-fx:scroll="preserve">...</div>
-```
-
-| Attribute | Description |
-|-----------|-------------|
-| `lvt-fx:scroll` | Scroll mode: `bottom`, `bottom-sticky`, `top`, `preserve` |
-| `--lvt-scroll-behavior` | CSS custom property: `auto` (default), `smooth` |
-| `--lvt-scroll-threshold` | CSS custom property: pixel threshold for sticky scroll (default: `100`). Parsed as an integer; `px` suffix is accepted but optional |
-
-**`bottom-sticky` first-run behavior:** On the first encounter (fresh element), `bottom-sticky` scrolls to bottom unconditionally using `scrollTo()` with `behavior: "instant"` (a [valid Web API value](https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollTo) that jumps without animation). Subsequent updates only scroll if the user is within the threshold. Use `data-key` on the scrollable element to reset this when content changes (e.g., switching chat sessions).
-
-> `data-lvt-target` resolution for scroll effects triggered by DOM events is described in [Target Resolution](#target-resolution).
-
-### Highlight Directives
-
-Temporarily highlight elements after updates.
-
-```html
-<!-- Highlight updated item -->
-<div lvt-fx:highlight="flash" style="--lvt-highlight-color: #ffc107; --lvt-highlight-duration: 500ms">
-    {{.UpdatedContent}}
-</div>
-```
-
-| Attribute | Description |
-|-----------|-------------|
-| `lvt-fx:highlight` | Highlight mode: `flash` |
-| `--lvt-highlight-color` | CSS custom property: background color (default: `#ffc107`) |
-| `--lvt-highlight-duration` | CSS custom property: duration (default: 500ms) |
-
-### Animation Directives
-
-Apply entrance animations to elements.
-
-```html
-<!-- Fade in -->
-<div lvt-fx:animate="fade">New content</div>
-
-<!-- Slide in -->
-<div lvt-fx:animate="slide" style="--lvt-animate-duration: 300ms">Slide content</div>
-
-<!-- Scale in -->
-<div lvt-fx:animate="scale">Pop content</div>
-```
-
-| Attribute | Description |
-|-----------|-------------|
-| `lvt-fx:animate` | Animation type: `fade`, `slide`, `scale` |
-| `--lvt-animate-duration` | CSS custom property: duration (default: 300ms) |
-
-### Trigger Types
-
-`lvt-fx:` attributes support three trigger modes:
-
-**Implicit (no `:on:`)** -- fires on every DOM content update:
-
-```html
-<div lvt-fx:scroll="bottom-sticky">...</div>
-<div lvt-fx:highlight="flash">...</div>
-```
-
-**Lifecycle (`:on:{state}`)** -- fires on action lifecycle state:
-
-```html
-<div lvt-fx:highlight:on:success="flash">Saved!</div>
-<div lvt-fx:highlight:on:save:success="flash">Save confirmed</div>
-```
-
-**DOM Event (`:on:{event}`)** -- fires on any native DOM event:
-
-```html
-<div lvt-fx:highlight:on:click="flash">Click to highlight</div>
-<div lvt-fx:highlight:on:mouseenter="flash">Hover to highlight</div>
-<div lvt-fx:animate:on:click="fade">Click to animate</div>
-```
-
-#### Target Resolution
-
-DOM event triggers resolve `data-lvt-target` before applying the effect. This lets a button control a different element:
-
-```html
-<button lvt-fx:scroll:on:click="bottom"
-        data-lvt-target="#chat-log"
-        aria-label="Scroll to bottom">↓</button>
-```
-
-The button scrolls `#chat-log` to the bottom on click. Without `data-lvt-target`, the effect applies to the trigger element itself. `data-lvt-target` supports `#id` resolution and `closest:selector` (walks up the DOM from the trigger element, equivalent to `element.closest(selector)`).
-
-`data-lvt-target` is also used by [`lvt-scroll-away`](#scroll-away-visibility) to identify which scrollable container to observe.
-
-### Scroll Sentinel (Infinite Scroll)
-
-Triggers a `load_more` action when the element scrolls into view, enabling infinite scroll without custom JavaScript. Uses an IntersectionObserver internally.
+## Scroll sentinel and scroll-away
 
 ```html
 {{if .HasMore}}
-<div lvt-scroll-sentinel data-key="sentinel">
-  <small aria-busy="true">Loading older messages…</small>
-</div>
+<div lvt-scroll-sentinel data-key="sentinel">Loading…</div>
 {{end}}
+
+<button lvt-scroll-away="bottom" data-lvt-target="#chat-log"
+        lvt-fx:scroll:on:click="bottom">↓</button>
 ```
 
-| Attribute | Description |
-|-----------|-------------|
-| `lvt-scroll-sentinel` | Marks the element as an infinite-scroll trigger. When it enters the viewport, the client sends a `load_more` action to the server |
+| Attribute | Value | Does |
+|---|---|---|
+| `lvt-scroll-sentinel` | none | sends the `load_more` action when the element comes within 200px of the viewport |
+| `lvt-scroll-away` | `bottom` or `top` | adds the class `visible` while the target sits further than the threshold from that edge |
 
-The action name `load_more` is hardcoded and not configurable. It maps to a `LoadMore()` handler on the server via livetemplate's standard snake_case-to-PascalCase action routing. The handler increments a page counter and returns more items. Conditionally render the sentinel with `{{if .HasMore}}` so it disappears when all items are loaded. The observer automatically cascades — if the sentinel is still visible after new items load, it fires again.
+**Sentinel.** The action name never varies, and it runs `LoadMore()`. The client watches the first sentinel on the page and keeps one `load_more` in flight at a time. If the sentinel is still on screen after the new rows land, it fires again. Render it inside `{{if .HasMore}}` so it leaves when the list ends.
 
-The `data-key="sentinel"` ensures stable identity across re-renders so morphdom patches correctly when surrounding content changes. One sentinel per page is the expected use case — the action name is not configurable.
-
-### Scroll-Away Visibility
-
-Show or hide an element based on scroll position of a target container. When the user scrolls away from the specified edge beyond a threshold, the element gains a `visible` class; when they return, it's removed.
-
-```html
-<button class="scroll-bottom-btn"
-        lvt-scroll-away="bottom"
-        data-lvt-target="#chat-log"
-        style="--lvt-scroll-threshold: 200"
-        aria-label="Scroll to bottom">↓</button>
-```
-
-| Attribute | Description |
-|-----------|-------------|
-| `lvt-scroll-away` | Edge to watch: `bottom` |
-| `data-lvt-target` | Scrollable container to observe (required). See [Target Resolution](#target-resolution) |
-| `--lvt-scroll-threshold` | CSS custom property: pixel distance from edge to toggle visibility (default: `200`). The CSS property is read independently by each directive — `lvt-fx:scroll` defaults to `100` and `lvt-scroll-away` defaults to `200` when the property is absent. Parsed as an integer; `px` suffix is accepted but optional |
-
-The directive toggles a `visible` class on the element — your CSS controls the actual show/hide:
+**Scroll-away.** It needs `data-lvt-target` pointing at the scrolling container, as `#id` or `closest:selector`. The threshold comes from `--lvt-scroll-threshold` on the element and defaults to `200`. The class is all it sets. Your CSS does the showing:
 
 ```css
-.scroll-bottom-btn { display: none; }
-.scroll-bottom-btn.visible { display: flex; }
+.scroll-btn { display: none; }
+.scroll-btn.visible { display: flex; }
 ```
 
-Pairs naturally with `lvt-fx:scroll:on:click="bottom"` on the same element:
+## Skipping updates with `lvt-ignore`
 
 ```html
-<button lvt-fx:scroll:on:click="bottom"
-        lvt-scroll-away="bottom"
-        data-lvt-target="#chat-log">↓</button>
+<div id="map" lvt-ignore></div>
+<details lvt-ignore-attrs>…</details>
 ```
 
----
+| Attribute | Does |
+|---|---|
+| `lvt-ignore` | skips the element and everything inside it. For a map or an editor another script draws. |
+| `lvt-ignore-attrs` | keeps attributes the browser has and the server didn't send, and still updates the children. On `<details>`, the user's open or closed state wins both ways. |
 
-## Modals
+The client checks both on the live element, so a script can add or remove them. `data-lvt-force-update` on the server's copy of the element overrides either for that update.
 
-Use the native `<dialog>` element with `command`/`commandfor` for modal dialogs. No `lvt-*` attributes needed — this is a Tier 1 pattern.
+`lvt-ignore-attrs` isn't for `lvt-el:` state. The client keeps that [without it](#what-survives-an-update).
 
-The client polyfills the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/command) for browsers that don't support it natively (Firefox, Safari as of April 2026). The polyfill calls `.showModal()` / `.close()` on the target `<dialog>`, providing backdrop, focus trapping, and Escape key handling across all browsers. Feature detection via `commandForElement` makes the polyfill a no-op when native support lands.
+## Inputs, focus and hooks
 
-### Supported commands
+```html
+<input name="Title" value="{{.Title}}" lvt-debounce="500">
+<input name="query" lvt-autofocus>
+<div class="drawer" lvt-focus-trap>…</div>
+<canvas lvt-mounted="drawChart(element)"></canvas>
+```
 
-| Button Attribute | Target | Effect |
+| Attribute | Value | Does |
 |---|---|---|
-| `command="show-modal" commandfor="dialog-id"` | `<dialog id="dialog-id">` | Calls `.showModal()` |
-| `command="close" commandfor="dialog-id"` | `<dialog id="dialog-id">` | Calls `.close()` |
+| `lvt-debounce` | milliseconds | sets the delay before this input sends [`Change()`](/reference/controller-pattern#live-input-with-change). The default is 300. |
+| `lvt-autofocus` | none | focuses the element when it becomes visible. It doesn't take focus again until the element hides and shows once more. |
+| `lvt-focus-trap` | none | keeps <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> cycling inside the element |
+| `lvt-mounted` | JavaScript | runs when the client adds the element |
+| `lvt-updated` | JavaScript | runs when the client patches the element |
+| `lvt-destroyed` | JavaScript | runs when the client removes the element |
 
-### Auto-close on success
+A hook's code gets the element as `element` and as `this`. `lvt-updated` doesn't run for an element the client skipped: one that didn't change, or an input that has focus. A [custom attribute](/guides/custom-attributes) is usually the better home for that code.
 
-Any form inside a `<dialog>` that completes successfully will have its parent dialog closed automatically. This means the dialog stays open for validation errors but closes on success — no extra attributes needed.
+A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-trap` is for a panel that isn't one.
 
-A `<form method="dialog">` inside a `<dialog>` closes the dialog immediately on submit (before the server responds). Use this only when you don't need server-side validation feedback inside the dialog.
+## Uploads
 
-See [Progressive Complexity Guide — Dialogs](/guides/progressive-complexity#5-dialogs) for the full walkthrough.
+| Attribute | On | Does |
+|---|---|---|
+| `lvt-upload="name"` | `<input type="file">` | ties the input to the upload the server configured under that name |
+| `lvt-upload-with` | any field in the same form | sends that field along with the upload. An unmarked field doesn't travel. |
+| `data-lvt-upload-preview="name"` | `<img>` or another element with `src` | in Preview mode, gets the picked file's local URL as its `src` |
 
-### Server-managed modals
+[Uploads](/reference/uploads) has the modes, the server side and the progress events.
 
-For modals whose visibility is controlled by server state (e.g., confirmation dialogs triggered by a server action), use the `lvt/components/modal` package. See the [todos example](https://github.com/livetemplate/examples/tree/main/todos).
+## Data attributes the client reads
 
----
+| Attribute | On | Does |
+|---|---|---|
+| `data-key` | a `{{range}}` row, or any element | gives the element a stable identity across updates. See [Lists and keys](/getting-started/mental-model#lists-and-keys). |
+| `data-*` | an element with `lvt-on:`, or a button | travels with the action as data |
+| `data-lvt-target` | an element with `lvt-el:`, `lvt-fx:…:on:{event}` or `lvt-scroll-away` | names the element to act on: `#id` or `closest:selector` |
+| `data-lvt-force-update` | any element | makes the server's version win over [state the client would keep](#what-survives-an-update) |
+| `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder |
+| `data-lvt-loading-debounce-ms` | `<body>` | shows the loading bar when an action takes longer than that many milliseconds |
+| `data-lvt-heartbeat-ms` | `<body>` | sets the WebSocket ping interval. `0` turns it off, the minimum is `1000` and the default is `20000`. |
 
-## Automatic Client-Side State Preservation
+## Next steps
 
-The client automatically preserves certain client-side state across server-pushed DOM updates. These behaviors require no attributes — they are built into the morphdom diffing pass.
+- [When HTML isn't enough](/guides/progressive-complexity) — which attribute fits which job.
+- [Custom attributes](/guides/custom-attributes) — add an `lvt-*` attribute of your own.
+- [TypeScript Client](/client/) — the JavaScript API behind these attributes.
 
-### Checkbox and Radio Buttons
+## Appendix
 
-User-toggled `checked` state on `<input type="checkbox">` and `<input type="radio">` survives DOM updates. The client copies the live DOM's `.checked` property onto the incoming virtual element before morphdom compares them, so morphdom sees no diff and leaves the element alone.
+### Events the client dispatches
 
-```html
-<!-- User checks this box; a server-pushed update won't uncheck it -->
-<label><input type="checkbox" name="select" value="item-1"> Item 1</label>
+```javascript
+document.addEventListener("lvt:success", (e) => {
+    console.log(e.detail.action);
+}, true);
 ```
 
-**Exception — `lvt-on:click` controls are server-authoritative.** A checkbox or radio with an `lvt-on:click` handler routes its own toggle to the server, which echoes back the authoritative `checked` state in its re-render. There is no pending local-only selection to protect, so the server's rendered value wins automatically — without needing `data-lvt-force-update`. This is what makes a server-driven toggle (e.g. a todo checkbox) reflect correctly.
+| Event | Dispatched on | `detail` |
+|---|---|---|
+| `lvt:pending` | the form | `{action, data}`, the outgoing message |
+| `lvt:done` | the form | `{success, errors, action}` |
+| `lvt:success` | the form | the same, with `success: true` |
+| `lvt:error` | the form | the same, with `errors` by field name |
+| `lvt:error` | the wrapper | `{code, topic}`, for an error on a pubsub topic |
+| `lvt:updated` | the wrapper | `{messageCount, action, success}`, after every update |
+| `lvt:connected`, `lvt:disconnected`, `lvt:reconnected` | the wrapper | none |
+| `lvt:upload:progress`, `lvt:upload:complete`, `lvt:upload:error` | the wrapper | see [Uploads](/reference/uploads) |
 
-```html
-<!-- Server owns the checked state; clicking routes the toggle to the server -->
-<input type="checkbox" {{if .Done}}checked{{end}} lvt-on:click="Toggle" data-id="{{.ID}}">
-```
+None of them bubble. Listen on the form or the wrapper, or on `document` in the capture phase as above. The wrapper is the element with `data-lvt-id`.
 
-If instead you want the user's selection to win for a checkbox that *also* sends a click to the server (e.g. a click handler that only logs a side effect), use `lvt-on:change` — only `lvt-on:click` opts into server authority.
+Two different events share the name `lvt:error`. A capture listener on `document` sees both, so check `e.target`.
 
-**Radio group caveat:** Browser mutual exclusion fires synchronously during the morphdom pass. If you need to force-reset a radio group from the server, make the server send the authoritative state (via `lvt-on:click` or `data-lvt-force-update`) on *all* radios in the group, not just the one being checked.
+### What survives an update
 
-### Dialog Open State
+The client keeps some browser state when a server update arrives.
 
-When a `<dialog>` is opened via `showModal()`, the browser adds it to the top layer — a special rendering context above all other content. The `open` attribute alone doesn't preserve this state; morphdom's attribute sync and child reconciliation can disrupt the top-layer positioning even when `open` is retained. The client prevents this by skipping the entire dialog element and its subtree while `open` is present. The server continues sending updates while the dialog is open, but the client skips the dialog subtree during morphdom (the rest of the page still updates normally). After the dialog closes, the next server update reconciles the dialog's DOM with the current server state.
+| State | What the client does | To let the server win |
+|---|---|---|
+| Text in the focused input, the focused `<select>` | skips that element | `data-lvt-force-update` on it |
+| A checkbox or radio the user changed | keeps the user's choice | `data-lvt-force-update`, or `lvt-on:click` on the input |
+| An open `<dialog>` | keeps it open | `data-lvt-force-update` on the dialog |
+| An open popover | skips it | `data-lvt-force-update` on it |
+| An open `<datalist>` dropdown | holds the whole update until the input loses focus | `data-lvt-force-update` anywhere in the update |
+| Classes and attributes from `lvt-el:` | puts them back after the update | nothing to do: once the server renders the same value, the server owns it again |
 
-Adding `data-lvt-force-update` to the `<dialog>` overrides this skip: the client applies morphdom to the dialog's content while it remains open, allowing the server to update dialog contents in real time (e.g., live validation feedback inside a modal form).
+A checkbox with `lvt-on:click` sends its own toggle to the server, so the server's `checked` wins there. With `lvt-on:change` on the checkbox or an ancestor, the user's choice stays until the server renders a different `checked` than it did last time.
 
-```html
-<!-- Dialog stays open across server refreshes -->
-<dialog id="settings">
-  <form method="POST" name="SaveSettings">
-    <input name="theme">
-    <button type="submit">Save</button>
-  </form>
-</dialog>
-```
+A radio group needs the server's state on every radio in the group. Forcing one can uncheck a sibling the client already passed.
 
-### Datalist Dropdown
+The client removes `data-lvt-force-update` from the page after it applies the update. The template sends it again on the next render.
 
-Native `<datalist>` dropdowns are fragile — ANY DOM mutation on the page (not just to the datalist itself) dismisses the popup, and unlike checkbox state, dropdown-open has no DOM representation. The client defers the entire morphdom pass while `document.activeElement` is an `<input>` connected to a `<datalist>` via the `list` attribute.
+`lvt-el:` state lives with the element. When an update replaces the element, the state goes with it.
 
-```html
-<input type="text" list="suggestions" name="query">
-<datalist id="suggestions">
-  <option value="alpha">
-  <option value="beta">
-</datalist>
-```
+### Dialogs and popovers
 
-When the user blurs the input, the deferred morphdom pass runs, applying all pending changes (not just to the datalist, but to the entire page). Adding `data-lvt-force-update` to the connected `<input>` overrides this deferral, allowing the morphdom pass to proceed immediately even while the datalist dropdown is open.
+`<dialog>` needs no `lvt-*` attribute. The client fills in `command` and `commandfor` for browsers that lack them.
 
-### Focused Input Elements
+| On the button | Target | Calls |
+|---|---|---|
+| `command="show-modal" commandfor="id"` | `<dialog>` | `showModal()` |
+| `command="close" commandfor="id"` | `<dialog>` | `close()` |
+| `command="show-popover"`, `"hide-popover"`, `"toggle-popover"` | an element with `popover` | the matching popover method |
 
-Any form element that currently has focus is skipped during morphdom updates, preserving in-progress user input. Once the element loses focus, the next server update reconciles its value with the current server state.
+A form inside a `<dialog>` closes the dialog when its action succeeds, and leaves it open on errors. `<form method="dialog">` closes it at once, before the response. [Modal Dialog](/recipes/ui-patterns/navigation/modal-dialog) has a working one.
 
-```html
-<!-- User typing here won't be interrupted by server updates -->
-<input type="text" name="search" value="{{.Query}}">
-```
-
-To override this for a specific input — e.g., when a server-controlled value must always win — add `data-lvt-force-update` to the element.
-
-### Client-Applied Classes and Attributes (`lvt-el:`)
-
-Classes and attributes applied by the five state-mutating [`lvt-el:` actions](#reactive-attributes) — `addClass`, `removeClass`, `toggleClass`, `setAttr`, `toggleAttr` — are **client-owned**. The client records what it applied and re-applies that record onto the incoming element before morphdom compares them, so a server re-render does not wipe it.
-
-```html
-<!-- Stays open across an unrelated server re-render -->
-<div lvt-el:toggleClass:on:click="open" class="menu">…</div>
-```
-
-The rules:
-
-- **The client overlay wins on conflict.** A `removeClass` of a class the server still emits also survives — which is what makes click-away dismissal work.
-- **The server re-owns on agreement.** Once the server's own output matches what the client applied, the record self-cleans. Toggling back likewise retires the entry.
-- **It is not gated on the directive still being present.** This is persistent state, not a one-shot latch — a `data-lvt-target`-ed binding lands on an element carrying no `lvt-el:*` attribute at all, and its state is still preserved.
-- **Element identity is required.** The `replaceWith` / `replaceChildren` paths destroy the node, so client-owned state legitimately dies with it.
-
-You do **not** need `lvt-ignore-attrs` here — see the note under [Manual Preservation](#manual-preservation-with-lvt-ignore) for why it never worked for this case.
-
-**Requires `@livetemplate/client` v0.18.1 or newer.**
-
-### Overriding with `data-lvt-force-update`
-
-All automatic preservation behaviors can be overridden by adding `data-lvt-force-update` to the element in the server template. When present, the server's value wins over the client-side state. The client strips the attribute from the live DOM after applying the update; because it lives in the server template, the server re-sends it on every render, so it continuously forces the server value.
-
-```html
-<!-- Server always controls this checkbox -->
-<input type="checkbox" name="locked" data-lvt-force-update {{if .Locked}}checked{{end}}>
-```
-
-| Preserved State | Mechanism | Override |
-|-----------|-------------|---------|
-| Checkbox/radio `checked` | Property copied to virtual DOM | `data-lvt-force-update` on the input, or an `lvt-on:click` handler (auto server-authoritative) |
-| Dialog `open` | morphdom update skipped while dialog is open | `data-lvt-force-update` on the dialog |
-| Datalist dropdown | Entire morphdom pass deferred while datalist input focused | `data-lvt-force-update` on the connected `<input>` (overrides deferral for the entire pass) |
-| Focused input elements | morphdom update skipped | `data-lvt-force-update` on the input |
-| Client-applied `lvt-el:` classes/attrs | Overlay record re-applied to the incoming element before morphdom | Server re-owns automatically once its output agrees; the record self-cleans |
-
-### Manual Preservation with `lvt-ignore`
-
-For cases where automatic preservation doesn't cover your needs, two attributes provide explicit control:
-
-- **`lvt-ignore`** — Skips the element and its entire subtree during morphdom diff. Use this for third-party widgets (maps, rich-text editors) whose DOM is managed by external JavaScript. Checked on the live DOM element, so it can be set from templates or client JS. Equivalent to Phoenix LiveView's `phx-update="ignore"`.
-
-- **`lvt-ignore-attrs`** — Skips attribute diffing but still diffs children. Use this when client-set attributes (e.g., `open` on `<details>`) need to survive server updates while child content remains server-managed.
-
-  > **Not the tool for `lvt-el:` state.** `lvt-ignore-attrs` only copies attributes the incoming element *lacks*, and any element using `toggleClass` already carries a server-emitted base `class` — so `class` was always skipped and the client's token was lost anyway. Classes and attributes applied by `lvt-el:` are preserved automatically; see [Client-Applied Classes and Attributes](#client-applied-classes-and-attributes-lvt-el).
-
-Both can be overridden by `data-lvt-force-update` when the server needs to take control — adding it to an `lvt-ignore` element re-enables morphdom for that subtree for the current update.
-
----
-
-## File Uploads
-
-Handle file uploads with progress tracking.
-
-### Basic Upload
-
-```html
-<form method="POST">
-    <input type="file" lvt-upload="avatar" name="avatar">
-    <button name="save-profile" type="submit">Save</button>
-</form>
-```
-
-### Multiple Files
-
-```html
-<input type="file" lvt-upload="documents" name="docs" multiple>
-```
-
-### Upload Attributes
-
-| Attribute | Description |
-|-----------|-------------|
-| `lvt-upload` | Upload identifier for tracking |
-| `lvt-upload-with` | Send this field along with an upload fired from the same form. Opt-in — unmarked fields never reach the upload endpoint |
-
-Uploads fire on file selection, not on form submit, and progress events are
-emitted as the bytes move. Because there is no submit for the user to review,
-nothing else in the form travels with the upload unless it is marked
-`lvt-upload-with` — see [Sending form fields with an upload](/reference/uploads#sending-form-fields-with-an-upload).
-
----
-
-## Form Behavior
-
-### Preserve Form Data
-
-By default, forms reset after successful submission. Use `lvt-form:preserve` to keep form values:
-
-```html
-<form name="search" method="POST" lvt-form:preserve>
-    <input name="query">
-    <button type="submit">Search</button>
-</form>
-```
-
-### Disable Button During Submit
-
-Show loading state on submit buttons:
-
-```html
-<form method="POST">
-    <input name="title">
-    <button name="save" type="submit" lvt-form:disable-with="Saving...">Save</button>
-</form>
-```
-
-### Confirm Delete
-
-Use standard `onsubmit` for confirmation dialogs:
-
-```html
-<form method="POST" onsubmit="return confirm('Are you sure?')">
-    <button name="delete">Delete</button>
-</form>
-```
-
----
-
-## Attribute Reference
-
-Complete reference of all `lvt-*` and `data-*` template attributes.
-
-### Event Attributes (`lvt-on:`)
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-on:click` | Click event | `<button lvt-on:click="save">` |
-| `lvt-on:change` | Input change event | `<select lvt-on:change="sort">` |
-| `lvt-on:input` | Input event (every keystroke) | `<input lvt-on:input="search">` |
-| `lvt-on:keydown` | Keydown event | `<input lvt-on:keydown="submit">` |
-| `lvt-on:keyup` | Keyup event | `<input lvt-on:keyup="handle">` |
-| `lvt-on:focus` | Focus event | `<input lvt-on:focus="highlight">` |
-| `lvt-on:blur` | Blur event | `<input lvt-on:blur="validate">` |
-| `lvt-on:mouseenter` | Mouse enter event | `<div lvt-on:mouseenter="show">` |
-| `lvt-on:mouseleave` | Mouse leave event | `<div lvt-on:mouseleave="hide">` |
-| `lvt-on:click-away` | Click outside element | `<div lvt-on:click-away="close">` |
-| `lvt-on:window:keydown` | Global keydown | `<div lvt-on:window:keydown="close">` |
-| `lvt-on:window:keyup` | Global keyup | `<div lvt-on:window:keyup="handle">` |
-| `lvt-on:window:scroll` | Window scroll | `<div lvt-on:window:scroll="load">` |
-| `lvt-on:window:resize` | Window resize | `<div lvt-on:window:resize="adjust">` |
-| `lvt-on:window:focus` | Window focus | `<div lvt-on:window:focus="refresh">` |
-| `lvt-on:window:blur` | Window blur | `<div lvt-on:window:blur="pause">` |
-
-### Data Attributes
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-data-<key>` | Pass data to action | `lvt-data-id="{{.ID}}"` |
-| `lvt-value-<key>` | Pass value to action | `lvt-value-count="{{.Count}}"` |
-
-**Note:** Both `lvt-data-*` and `lvt-value-*` attributes are accessible via `ctx.GetString()`, `ctx.GetInt()`, etc.
-
-### Reactive Attributes (`lvt-el:`)
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-el:reset:on:{trigger}` | Reset form on trigger | `lvt-el:reset:on:success` |
-| `lvt-el:addClass:on:{trigger}` | Add class(es) on trigger | `lvt-el:addClass:on:pending="loading"` |
-| `lvt-el:removeClass:on:{trigger}` | Remove class(es) on trigger | `lvt-el:removeClass:on:done="loading"` |
-| `lvt-el:toggleClass:on:{trigger}` | Toggle class(es) on trigger | `lvt-el:toggleClass:on:click="active"` |
-| `lvt-el:setAttr:on:{trigger}` | Set attribute on trigger | `lvt-el:setAttr:on:pending="aria-busy:true"` |
-| `lvt-el:toggleAttr:on:{trigger}` | Toggle boolean attr on trigger | `lvt-el:toggleAttr:on:pending="disabled"` |
-
-**Note:** `{trigger}` can be a lifecycle state (`pending`, `success`, `error`, `done`), any native DOM event (`click`, `focusin`, `focusout`, `mouseenter`, `mouseleave`, etc.), or the synthetic `click-away`. For action-specific: `lvt-el:reset:on:create-todo:success`.
-
-### Modifier Attributes (`lvt-mod:`)
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-key` | Filter keyboard events by key | `lvt-key="Enter"` |
-| `lvt-mod:debounce` | Debounce delay in milliseconds | `lvt-mod:debounce="300"` |
-| `lvt-mod:throttle` | Throttle interval in milliseconds | `lvt-mod:throttle="100"` |
-
-### Form Attributes (`lvt-form:`, `lvt-nav:`)
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-form:action` | Explicit action routing on form | `<form lvt-form:action="checkout">` |
-| `lvt-form:preserve` | Keep form values after submit | `<form lvt-form:preserve>` |
-| `lvt-form:disable-with` | Button text during submit | `lvt-form:disable-with="Saving..."` |
-| `lvt-form:no-intercept` | Opt-out of form interception | `<form lvt-form:no-intercept>` |
-| `lvt-nav:no-intercept` | Opt-out of link interception | `<a lvt-nav:no-intercept>` |
-
-### Directive Attributes (`lvt-fx:`)
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-fx:scroll` | Scroll behavior | `lvt-fx:scroll="bottom"` |
-| `lvt-fx:highlight` | Highlight effect | `lvt-fx:highlight="flash"` |
-| `lvt-fx:animate` | Entrance animation | `lvt-fx:animate="fade"` |
-
-Directives use CSS custom properties for configuration: `--lvt-scroll-behavior`, `--lvt-scroll-threshold`, `--lvt-highlight-color`, `--lvt-highlight-duration`, `--lvt-animate-duration`. DOM event triggers resolve `data-lvt-target` to apply effects to a different element.
-
-### Standalone Directive Attributes
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-scroll-sentinel` | Infinite-scroll trigger (IntersectionObserver sends hardcoded `load_more` action) | `<div lvt-scroll-sentinel>` |
-| `lvt-scroll-away` | Show/hide based on scroll position | `lvt-scroll-away="bottom"` |
-
-### Upload Attributes
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-upload` | File upload identifier | `lvt-upload="avatar"` |
-| `lvt-upload-with` | Send this field along with an upload fired from the same form. Opt-in — unmarked fields never reach the upload endpoint. Multipart path only; see [Upload Reference](/reference/uploads) | `<input type="hidden" name="id" lvt-upload-with>` |
-
-### Preservation Attributes
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-ignore` | Skip this element and its entire subtree during morphdom diff. Checked on the live DOM (`fromEl`), usable from both templates and client JS. Equivalent to Phoenix LiveView's `phx-update="ignore"` | `<div lvt-ignore class="map-widget">` |
-| `lvt-ignore-attrs` | Skip attribute diffing but still diff children. Preserves client-set attributes (e.g. `open` on `<details>`) while keeping child content server-managed. Not needed for `lvt-el:`-applied classes/attrs, which are preserved automatically | `<details lvt-ignore-attrs>` |
-| `data-lvt-force-update` | Override all preservation (automatic, `lvt-ignore`, and `lvt-ignore-attrs`); server value wins. Client strips it after processing; server re-sends it each render | `<input type="checkbox" data-lvt-force-update>` |
-
-### Identity Attributes
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `data-key` | Stable element identity for the diff engine and morphdom matching. In `{{range}}` templates, controls which items are updated in-place vs. removed/inserted. On singleton elements, helps morphdom match nodes across updates. Hardcoded keys are valid for singletons; use template expressions (`{{.ID}}`) in lists | `<dialog data-key="settings-dialog">` |
-
-### Infinite Scroll
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `lvt-scroll-sentinel` | Marks an element as the infinite scroll sentinel. The client's `IntersectionObserver` watches this element; when it enters the viewport (default 200px rootMargin; see observer module in `livetemplate/client`), the client dispatches `load_more` automatically. Only the first matching element per wrapper is observed. Wrap in `{{if .HasMore}}...{{end}}` to prevent infinite empty-load loops | `<div lvt-scroll-sentinel>Loading more...</div>` |
-
-### Valid Key Values
-
-**For `lvt-key` attribute** (not `data-key`):
-
-- Letter keys: `"a"`, `"b"`, `"c"`, etc.
-- Special keys: `"Enter"`, `"Escape"`, `"Space"`, `"Tab"`, `"Backspace"`, `"Delete"`
-- Arrow keys: `"ArrowUp"`, `"ArrowDown"`, `"ArrowLeft"`, `"ArrowRight"`
-- Function keys: `"F1"`, `"F2"`, etc.
-- Modifiers: Check `e.ctrlKey`, `e.shiftKey`, `e.altKey`, `e.metaKey` in event listeners
-
----
-
-## Best Practices
-
-### 1. Use Reactive Attributes for Loading States
-
-Prefer declarative reactive attributes over JavaScript for common UI patterns:
-
-```html
-<!-- Good: Declarative loading state -->
-<button name="save"
-    lvt-el:toggleAttr:on:pending="disabled"
-    lvt-el:addClass:on:pending="opacity-50"
-    lvt-el:toggleAttr:on:done="disabled"
-    lvt-el:removeClass:on:done="opacity-50">
-    Save
-</button>
-
-<!-- Avoid: JavaScript for simple loading state -->
-```
-
-### 2. Use Debounce for Search
-
-```html
-<input
-    lvt-on:input="search"
-    lvt-mod:debounce="300"
-    name="query">
-```
-
-### 3. Use Throttle for Scroll
-
-```html
-<div lvt-on:window:scroll="loadMore" lvt-mod:throttle="100">
-```
-
-### 4. Show Validation Errors
-
-```html
-<input
-    type="email"
-    name="email"
-    {{if .lvt.HasError "email"}}aria-invalid="true"{{end}}>
-{{if .lvt.HasError "email"}}
-    <span class="error">{{.lvt.Error "email"}}</span>
-{{end}}
-```
-
-### 5. Reset Forms on Success
-
-Use reactive attributes for automatic form reset:
-
-```html
-<form name="create-todo" method="POST" lvt-el:reset:on:success>
-    <input name="title" placeholder="New todo">
-    <button type="submit">Add</button>
-</form>
-```
-
-### 6. Accessibility with Reactive Attributes
+### Bracket shorthand
 
 ```html
 <button name="save"
-    lvt-el:setAttr:on:pending="aria-busy:true"
-    lvt-el:setAttr:on:done="aria-busy:false"
-    lvt-el:setAttr:on:error="aria-invalid:true">
-    Save
-</button>
+    lvt-el:addClass:on:[save,delete]:pending="busy">Save</button>
 ```
 
----
+The server expands this to one attribute per action before it renders: `…:on:save:pending` and `…:on:delete:pending`. It works for any `lvt-{namespace}:` attribute, your own included, and inside `{{range}}` and `{{if}}`.
 
-## Attribute Census (`meta.attributes`)
+Quote the value. The expansion reads the template source, and an unquoted value comes out wrong.
 
-On the **initial render only** — over both the WebSocket and the HTTP-JSON transport — the server includes the sorted list of `lvt-*` attribute names it found in your template:
+### Attribute census
+
+On the first render the server sends the name of every `lvt-*` attribute in the template, as `meta.attributes`. After the page loads, the client warns once in the console for each name nothing handles. That catches a typo, a [removed attribute](#removed-attributes) or a handler script that didn't load.
 
 ```json
-{
-  "tree": { "...": "..." },
-  "meta": {
-    "success": true,
-    "capabilities": ["change"],
-    "attributes": ["lvt-fx:scroll", "lvt-mod:debounce", "lvt-on:click"]
-  }
-}
+{"meta": {"attributes": ["lvt-fx:scroll", "lvt-mod:debounce", "lvt-on:click"]}}
 ```
 
-The client diffs this against the attributes it actually has handlers for and warns for any it does not, so an attribute that would otherwise sit silently inert — a typo, or a handler bundle the page forgot to load — is loud on the first render instead of never.
+The server only collects names. Each name stops before `:on:`, so `lvt-fx:animate:on:save:pending` reports as `lvt-fx:animate`. A `{{define}}` block counts where a `{{template}}` call uses it.
 
-**This is a diagnostic, not behavior.** The server does not interpret `lvt-*` attributes: it collects names, and nothing downstream branches on the result. Your template renders byte-identically whether or not a client reads the field. `meta.attributes` is `omitempty`, so a template using no `lvt-*` attributes omits it entirely, and a client that ignores the key is unaffected.
+No warning doesn't prove the template is right. The census misses:
 
-**Why the server rather than a DOM scan.** A client-side scan only sees attributes that have already rendered, so an `lvt-fx:*` attribute inside an untaken `{{if}}` branch would stay invisible until a user reached it. The server sees the whole template — including unrendered branches — so the warning fires immediately.
+| Not reported | Because |
+|---|---|
+| a name built at render time, `lvt-fx:{{.Kind}}` | the name doesn't exist in the source |
+| an attribute a script adds | the census reads the template, not the page |
+| `data-lvt-*` | those aren't in the `lvt-` namespace |
+| `class="lvt-fade-in"` | that's a value, not an attribute name |
 
-**Associated templates are covered.** An attribute inside a `{{define}}` block is censused at its `{{template "x" .}}` call site, whether the block lives in the same template string or in a separate file loaded via `ParseFiles`/`ParseFS`.
+### Removed attributes
 
-**What is reported.** Attribute names in attribute position, reduced to the part before `:on:` — `lvt-fx:animate:on:save:pending` and `lvt-fx:animate:on:delete:pending` both report as `lvt-fx:animate`, so the census names handlers rather than growing with your action list. Case is preserved (`lvt-el:addClass`, not `lvt-el:addclass`).
+The client no longer reads these. Each one does nothing, and the census warns about it.
 
-**What is not reported, so an absent warning is never proof of correctness:**
+| Removed | Use |
+|---|---|
+| `lvt-click`, `lvt-input`, `lvt-change`, `lvt-keydown`, `lvt-submit` and the other one-per-event names | `lvt-on:{event}`, or a `<button name>` |
+| `lvt-on:click-away` | `lvt-el:{method}:on:click-away` |
+| `lvt-data-*`, `lvt-value-*` | `data-*` |
+| `lvt-disable-with` | `lvt-form:disable-with` |
 
-| Not censused | Why |
-| --- | --- |
-| Dynamic names — `lvt-fx:{{.Kind}}` | The name does not exist until render; it collapses to a bare namespace and is discarded |
-| Attributes added only by client-side JavaScript | The census reads template source, not the live DOM |
-| `data-lvt-*` markers | Framework-internal output (`data-lvt-id`, `data-lvt-loading`, …), not authored extension points |
-| `lvt-*` used as a CSS class or an ID value | Not in attribute position — `class="lvt-fade-in"` is a class, not an attribute |
+`lvt-no-intercept` still works on a form or a link and logs a deprecation warning. Write `lvt-form:no-intercept` or `lvt-nav:no-intercept`.
 
----
-
-## Advanced Usage
-
-### Custom Event Handling
-
-```javascript
-document.addEventListener('lvt:connected', () => {
-    console.log('WebSocket connected');
-});
-
-document.addEventListener('lvt:disconnected', () => {
-    console.log('WebSocket disconnected');
-});
-```
-
-### Accessing Form Data
-
-```javascript
-form.addEventListener('lvt:pending', (e) => {
-    const formData = new FormData(e.target);
-    console.log('Submitting:', Object.fromEntries(formData));
-});
-```
-
----
-
-## Related Documentation
-
-- **[Go API Reference](https://pkg.go.dev/github.com/livetemplate/livetemplate)** - Server-side API
-- **[Error Handling Reference](/reference/error-handling)** - Validation, error display, client-side handling
-- **[Template Support Matrix](/reference/template-support-matrix)** - Supported Go template features
-- **[Architecture](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/design/ARCHITECTURE.md)** - System architecture
-- **[Contributing Guide](/contributing/livetemplate)** - How to contribute
+A form with `lvt-persist="name"` still sends the action `persist:name` on submit. The Go library has no handler for it.

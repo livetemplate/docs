@@ -1,430 +1,164 @@
 ---
-title: "LiveTemplate Configuration Guide"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/references/CONFIGURATION.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
+title: "Configuration"
 ---
 
-# LiveTemplate Configuration Guide
+# Configuration
 
-LiveTemplate supports configuration via **environment variables** following the [12-factor app](https://12factor.net/config) methodology. All configuration variables use the `LVT_` prefix.
+Every option that `livetemplate.New` and `Handle` accept, and every `LVT_` environment variable.
 
-## Quick Start
-
-### Basic Configuration
-
-```bash
-# Set connection limits
-export LVT_MAX_CONNECTIONS=10000
-export LVT_MAX_CONNECTIONS_PER_GROUP=100
-
-# Configure allowed origins for WebSocket connections
-export LVT_ALLOWED_ORIGINS="https://example.com,https://app.example.com"
-
-# Set shutdown timeout
-export LVT_SHUTDOWN_TIMEOUT=30s
-
-# Configure logging
-export LVT_LOG_LEVEL=info
-```
-
-### Using in Code
-
-```go
-package main
-
-import (
-    "log"
-    "github.com/livetemplate/livetemplate"
-)
-
-func main() {
-    // Load configuration from environment variables
-    envConfig, err := livetemplate.LoadEnvConfig()
-    if err != nil {
-        log.Fatal("Failed to load config:", err)
-    }
-
-    // Validate configuration
-    if err := envConfig.Validate(); err != nil {
-        log.Fatal("Invalid config:", err)
-    }
-
-    // Create template with environment-based configuration
-    tmpl := livetemplate.New("app", envConfig.ToOptions()...)
-
-    // ... rest of your application
-}
-```
-
-## Environment Variables
-
-### Connection Limits
-
-#### `LVT_MAX_CONNECTIONS`
-
-Maximum number of concurrent WebSocket connections across all users.
-
-- **Type**: Integer
-- **Default**: `0` (unlimited)
-- **Example**: `LVT_MAX_CONNECTIONS=10000`
-- **Validation**: Must be >= 0
-
-**Use case**: Prevent resource exhaustion and OOM kills by limiting total connections.
-
-#### `LVT_MAX_CONNECTIONS_PER_GROUP`
-
-Maximum number of connections per session group (user/session).
-
-- **Type**: Integer
-- **Default**: `0` (unlimited)
-- **Example**: `LVT_MAX_CONNECTIONS_PER_GROUP=100`
-- **Validation**: Must be >= 0
-
-**Use case**: Prevent a single user from exhausting all connection slots (DoS protection).
-
-### WebSocket Configuration
-
-#### `LVT_ALLOWED_ORIGINS`
-
-Comma-separated list of allowed WebSocket origins for CORS.
-
-- **Type**: String (comma-separated URLs)
-- **Default**: Empty (allow all in dev mode, restrict in production)
-- **Example**: `LVT_ALLOWED_ORIGINS="https://example.com,https://app.example.com"`
-- **Validation**: None
-
-**Use case**: Security - prevent unauthorized domains from connecting to your WebSocket endpoint.
-
-**Note**: Whitespace around commas is automatically trimmed.
-
-#### `LVT_WEBSOCKET_DISABLED`
-
-Disable WebSocket connections (HTTP-only mode).
-
-- **Type**: Boolean
-- **Default**: `false`
-- **Example**: `LVT_WEBSOCKET_DISABLED=true`
-- **Accepted values**: `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off` (case-insensitive)
-
-**Use case**: Testing or deployments where WebSocket is not available.
-
-#### `LVT_WS_BUFFER_SIZE`
-
-WebSocket send buffer size per connection (async message queuing).
-
-- **Type**: Integer
-- **Default**: `50`
-- **Example**: `LVT_WS_BUFFER_SIZE=100`
-- **Validation**: Must be > 0 (invalid values log a warning and fall back to the default — no error is returned)
-
-**Use case**: Tune WebSocket backpressure behavior. Larger buffers handle burst traffic; smaller buffers reduce memory per connection.
-
-**Recommended values**:
-- Low traffic / memory constrained: `10`-`25`
-- Normal traffic: `50` (default)
-- High traffic / burst heavy: `100`-`1000`
-
-**Note**: This variable is loaded directly in `New()`, not via `LoadEnvConfig()`.
-
-### Application Mode
-
-#### `LVT_DEV_MODE`
-
-Enable development mode.
-
-- **Type**: Boolean
-- **Default**: `false`
-- **Example**: `LVT_DEV_MODE=true`
-- **Accepted values**: `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off` (case-insensitive)
-
-**Features when enabled**:
-- Allows **all** WebSocket origins — disables the same-origin/CSRF check, so `WithPermissiveOriginCheck()` is redundant in dev (**never enable in production**)
-- More verbose logging
-- Exposes `{{.lvt.DevMode}}` to templates
-
-**Use case**: Local development and debugging.
-
-### UI Behavior
-
-#### `LVT_LOADING_DISABLED`
-
-Disable the automatic loading indicator on page load.
-
-- **Type**: Boolean
-- **Default**: `false`
-- **Example**: `LVT_LOADING_DISABLED=true`
-- **Accepted values**: `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off` (case-insensitive)
-
-**Use case**: Custom loading indicators or SSR scenarios.
-
-#### `LVT_PROGRESSIVE_ENHANCEMENT`
-
-Enable non-JS form submission support via POST-Redirect-GET pattern.
-
-- **Type**: Boolean
-- **Default**: `true`
-- **Example**: `LVT_PROGRESSIVE_ENHANCEMENT=false`
-- **Accepted values**: `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off` (case-insensitive)
-- **Validation**: Invalid values cause a startup error via `LoadEnvConfig()`
-
-**Use case**: When enabled, HTTP form submissions from non-JavaScript clients receive full HTML page responses. Disable if you only support WebSocket-capable clients.
-
-#### `LVT_TEMPLATE_BASE_DIR`
-
-Base directory for template auto-discovery.
-
-- **Type**: String (file path)
-- **Default**: Empty (uses `runtime.Caller` detection)
-- **Example**: `LVT_TEMPLATE_BASE_DIR=./templates`
-
-**Use case**: Override automatic template directory detection. Useful in containerized deployments where `runtime.Caller` may resolve to an unexpected path.
-
-#### `LVT_MAX_TEMPLATE_DEPTH`
-
-Maximum nesting depth for recursive `{{template}}` invocations while building the reactive tree.
-
-- **Type**: Integer
-- **Default**: `128`
-- **Example**: `LVT_MAX_TEMPLATE_DEPTH=256`
-- **Validation**: Must be a positive integer; an invalid value is a hard startup error
-- **Option**: `WithMaxTemplateDepth(n)`
-
-**Use case**: Recursive templates (file trees, comment threads, nested navigation) render self-referential data. This cap stops a *cycle in the data* — a node whose children contain itself — from overflowing the stack, surfacing an error instead. Raise it only when your data is legitimately deeper than the default; the cap is a safety net, not a tuning knob. See [Template Support Matrix — Recursion depth](/reference/template-support-matrix#recursion-depth) for the first-render versus update behavior.
-
-### Graceful Shutdown
-
-#### `LVT_SHUTDOWN_TIMEOUT`
-
-Maximum duration to wait for graceful shutdown before forcing close.
-
-- **Type**: Duration
-- **Default**: `30s`
-- **Example**: `LVT_SHUTDOWN_TIMEOUT=45s`
-- **Format**: Go duration format (`30s`, `1m`, `500ms`, `1h30m`)
-- **Validation**: Must be positive
-
-**Use case**: Control how long to wait for active connections to close during deployment.
-
-**Recommended values**:
-- Development: `10s`
-- Production: `30s` - `60s`
-- Long-running operations: `2m` - `5m`
-
-### Logging
-
-#### `LVT_LOG_LEVEL`
-
-Logging verbosity level.
-
-- **Type**: String
-- **Default**: `info`
-- **Example**: `LVT_LOG_LEVEL=debug`
-- **Accepted values**: `debug`, `info`, `warn`, `error` (case-insensitive)
-- **Validation**: Must be one of the accepted values
-
-**Levels**:
-- `debug`: Verbose logging for development
-- `info`: Standard operational logging (default)
-- `warn`: Warnings and errors
-- `error`: Errors only
-
-### Observability
-
-#### `LVT_METRICS_ENABLED`
-
-Enable Prometheus metrics export.
-
-- **Type**: Boolean
-- **Default**: `true`
-- **Example**: `LVT_METRICS_ENABLED=false`
-- **Accepted values**: `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off` (case-insensitive)
-
-**Use case**: Disable metrics in development or testing environments.
-
-**Note**: When disabled, the `/metrics` endpoint will still exist but return empty results.
-
-## Configuration Examples
-
-### Development Environment
-
-```bash
-export LVT_DEV_MODE=true
-export LVT_LOG_LEVEL=debug
-export LVT_SHUTDOWN_TIMEOUT=10s
-```
-
-### Production Environment
-
-```bash
-export LVT_MAX_CONNECTIONS=10000
-export LVT_MAX_CONNECTIONS_PER_GROUP=100
-export LVT_ALLOWED_ORIGINS="https://example.com,https://app.example.com"
-export LVT_SHUTDOWN_TIMEOUT=30s
-export LVT_LOG_LEVEL=info
-export LVT_METRICS_ENABLED=true
-export LVT_WS_BUFFER_SIZE=100
-```
-
-### High-Security Environment
-
-```bash
-export LVT_MAX_CONNECTIONS=5000
-export LVT_MAX_CONNECTIONS_PER_GROUP=50
-export LVT_ALLOWED_ORIGINS="https://secure.example.com"
-export LVT_SHUTDOWN_TIMEOUT=45s
-export LVT_LOG_LEVEL=warn
-```
-
-### Testing/CI Environment
-
-```bash
-export LVT_WEBSOCKET_DISABLED=true
-export LVT_LOADING_DISABLED=true
-export LVT_METRICS_ENABLED=false
-export LVT_LOG_LEVEL=error
-```
-
-## Docker Compose Example
-
-```yaml
-version: '3.8'
-services:
-  app:
-    image: myapp:latest
-    environment:
-      LVT_MAX_CONNECTIONS: "10000"
-      LVT_MAX_CONNECTIONS_PER_GROUP: "100"
-      LVT_ALLOWED_ORIGINS: "https://example.com"
-      LVT_SHUTDOWN_TIMEOUT: "30s"
-      LVT_LOG_LEVEL: "info"
-      LVT_METRICS_ENABLED: "true"
-      LVT_WS_BUFFER_SIZE: "100"
-    ports:
-      - "8080:8080"
-```
-
-## Kubernetes ConfigMap Example
-
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: livetemplate-config
-data:
-  LVT_MAX_CONNECTIONS: "10000"
-  LVT_MAX_CONNECTIONS_PER_GROUP: "100"
-  LVT_ALLOWED_ORIGINS: "https://example.com,https://app.example.com"
-  LVT_SHUTDOWN_TIMEOUT: "30s"
-  LVT_LOG_LEVEL: "info"
-  LVT_METRICS_ENABLED: "true"
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: myapp
-spec:
-  template:
-    spec:
-      containers:
-      - name: app
-        image: myapp:latest
-        envFrom:
-        - configMapRef:
-            name: livetemplate-config
-```
-
-## Programmatic Configuration
-
-You can also configure LiveTemplate programmatically using options:
-
-```go
-tmpl := livetemplate.New("app",
-    livetemplate.WithMaxConnections(10000),
-    livetemplate.WithMaxConnectionsPerGroup(100),
-    livetemplate.WithAllowedOrigins([]string{"https://example.com"}),
-    livetemplate.WithDevMode(false),
-)
-```
-
-### Additional Option Functions
-
-| Option | Description |
-|--------|-------------|
-| `WithUpgrader(upgrader)` | Custom `*websocket.Upgrader` for WebSocket connections |
-| `WithUpload(name, config)` | Configure file upload fields (see [Upload Reference](/reference/uploads)) |
-| `WithPubSubBroadcaster(broadcaster)` | Redis pub/sub for distributed deployments |
-| `WithComponentTemplates(sets...)` | Register component template sets |
-| `WithIgnoreTemplateDirs(dirs...)` | Skip directories during template discovery |
-| `WithPermissiveOriginCheck()` | Bypass origin check without dev mode (`WithDevMode` already relaxes origins) |
-| `WithProgressiveEnhancement(enabled)` | Non-JS form submission support (default: true) |
-| `WithCookieMaxAge(duration)` | Session cookie max age (default: 365 days) |
-
-**Note**: Programmatic configuration takes precedence over environment variables.
-
-## Validation
-
-Configuration is automatically validated when loaded:
+## Loading from the environment
 
 ```go
 envConfig, err := livetemplate.LoadEnvConfig()
 if err != nil {
-    // Handle invalid environment variable format
     log.Fatal(err)
 }
-
-// Explicit validation
-if err := envConfig.Validate(); err != nil {
-    // Handle invalid configuration values
-    log.Fatal(err)
-}
+tmpl, err := livetemplate.New("app", envConfig.ToOptions()...)
 ```
 
-**Common validation errors**:
-- Negative connection limits
-- Invalid duration format
-- Invalid log level
-- Negative shutdown timeout
+`New` doesn't read the environment itself. A variable takes effect only when the app calls `LoadEnvConfig` and passes `ToOptions()` to `New`.
 
-## Best Practices
+`New` applies options in the order it receives them, so a later option replaces an earlier one. To let code win over the environment, append your options after `envConfig.ToOptions()`.
 
-1. **Use environment variables in production**: Never hardcode configuration in source code
-2. **Set connection limits**: Always set `LVT_MAX_CONNECTIONS` to prevent OOM
-3. **Configure allowed origins**: Set `LVT_ALLOWED_ORIGINS` in production for security
-4. **Use appropriate shutdown timeout**: Balance between graceful shutdown and deployment speed
-5. **Enable metrics in production**: Keep `LVT_METRICS_ENABLED=true` for observability
-6. **Use ConfigMaps in Kubernetes**: Centralize configuration management
-7. **Validate on startup**: Always call `Validate()` before running your application
+## Environment variables
 
-## Troubleshooting
+| Variable | Type | Default | Same as |
+|---|---|---|---|
+| `LVT_MAX_CONNECTIONS` | integer, 0 or more | `0`, no limit | `WithMaxConnections` |
+| `LVT_MAX_CONNECTIONS_PER_GROUP` | integer, 0 or more | `0`, no limit | `WithMaxConnectionsPerGroup` |
+| `LVT_WS_BUFFER_SIZE` | integer, 1 or more | `50` | `WithWebSocketBufferSize` |
+| `LVT_WEBSOCKET_DISABLED` | boolean | `false` | `WithWebSocketDisabled` |
+| `LVT_ALLOWED_ORIGINS` | comma-separated origins | empty | `WithAllowedOrigins` |
+| `LVT_TRUST_FORWARDED_HEADERS` | boolean | `true` | `WithTrustForwardedHeaders` |
+| `LVT_DEV_MODE` | boolean | `false` | `WithDevMode` |
+| `LVT_PROGRESSIVE_ENHANCEMENT` | boolean | `true` | `WithProgressiveEnhancement` |
+| `LVT_LOADING_DISABLED` | boolean | `false` | `WithLoadingDisabled` |
+| `LVT_TEMPLATE_BASE_DIR` | path | empty | `WithTemplateBaseDir` |
+| `LVT_MAX_TEMPLATE_DEPTH` | integer, 1 or more | `128` | `WithMaxTemplateDepth` |
+| `LVT_SHUTDOWN_TIMEOUT` | Go duration, such as `30s` or `1m30s` | `30s` | Nothing. See below. |
+| `LVT_LOG_LEVEL` | `debug`, `info`, `warn` or `error`, in any case | `info` | Nothing. See below. |
+| `LVT_METRICS_ENABLED` | boolean | `true` | Nothing. See below. |
 
-### "Invalid LVT_MAX_CONNECTIONS" error
+The options tables below say what each one does.
 
-**Cause**: Value is not a valid integer or is negative.
+A boolean is `true`, `1`, `yes` or `on`, or `false`, `0`, `no` or `off`, in any case. An unset or empty variable keeps its default. `LoadEnvConfig` returns an error for any value it can't parse, such as `invalid LVT_MAX_CONNECTIONS: ...`.
 
-**Solution**: Use a non-negative integer: `LVT_MAX_CONNECTIONS=10000`
+`LVT_ALLOWED_ORIGINS` trims the spaces around each comma.
 
-### "Invalid LVT_SHUTDOWN_TIMEOUT" error
+### Variables the library doesn't apply
 
-**Cause**: Value is not in Go duration format.
+`LoadEnvConfig` parses `LVT_SHUTDOWN_TIMEOUT`, `LVT_LOG_LEVEL` and `LVT_METRICS_ENABLED` into `EnvConfig`, but `ToOptions` produces no option for them. Read the fields and apply them yourself:
 
-**Solution**: Use Go duration format: `LVT_SHUTDOWN_TIMEOUT=30s`
+```go
+ctx, cancel := context.WithTimeout(context.Background(), envConfig.ShutdownTimeout)
+defer cancel()
+handler.Shutdown(ctx)
+```
 
-### WebSocket connections failing
+| Field | Apply it to |
+|---|---|
+| `envConfig.ShutdownTimeout` | The context you pass to `handler.Shutdown` |
+| `envConfig.LogLevel` | The `slog` handler you install. See [Observability](/guides/observability). |
+| `envConfig.MetricsEnabled` | Whether you mount `handler.MetricsHandler()` |
 
-**Cause**: Origin not in `LVT_ALLOWED_ORIGINS`.
+`envConfig.Validate()` checks the same ranges again. Call it if your code changes the fields after loading.
 
-**Solution**: Add your domain to allowed origins or set `LVT_DEV_MODE=true` for development.
+### Example
 
-### Metrics endpoint returns empty
+```bash
+export LVT_ALLOWED_ORIGINS="https://example.com,https://app.example.com"
+export LVT_MAX_CONNECTIONS=10000
+export LVT_MAX_CONNECTIONS_PER_GROUP=100
+export LVT_WS_BUFFER_SIZE=100
+```
 
-**Cause**: `LVT_METRICS_ENABLED=false`
+## Template options
 
-**Solution**: Set `LVT_METRICS_ENABLED=true` (default)
+| Option | Default | Effect |
+|---|---|---|
+| `WithParseFiles(files...)` | Auto-discovery | Parses these files and skips discovery |
+| `WithParseFS(fsys, patterns...)` | Auto-discovery | Parses the files in an `fs.FS`, such as an `embed.FS`, that match the patterns. It wins over `WithParseFiles`, and the next two options then have no effect. |
+| `WithTemplateBaseDir(dir)` | Found from the calling source file | Where discovery starts. Set it when a container runs the binary away from its source. |
+| `WithIgnoreTemplateDirs(dirs...)` | None | Directories that discovery skips |
+| `WithComponentTemplates(sets...)` | None | Registers component template sets |
+| `WithMaxTemplateDepth(n)` | `128` | How deep `{{template}}` calls may nest before the render fails with an error. It stops data that contains itself from overflowing the stack. See [recursion depth](/reference/template-support-matrix#recursion-depth). |
+| `WithLoadingDisabled()` | Indicator on | Turns off the loading indicator shown while the page starts |
+| `WithProgressiveEnhancement(enabled)` | `true` | Whether a form `POST` from a browser with no JavaScript gets a redirect and a full page. See [Transports and no JavaScript](/recipes/progressive-enhancement/). |
+| `WithActionAttributes(names...)` | None | Declares [custom attributes](/guides/custom-attributes) whose value is an action name |
+| `WithDevMode(enabled)` | `false` | Lets every origin through the [origin check](/reference/authentication#cross-site-requests), sets `{{.lvt.DevMode}}` and logs more at debug level. Never use it in production. |
 
-## See Also
+## Session options
 
-- [ROADMAP.md](https://github.com/livetemplate/livetemplate/blob/v0.27.1/ROADMAP.md) - Project roadmap
-- [OBSERVABILITY.md](/guides/observability) - Logging and metrics guide
-- [SCALING.md](/guides/scaling) - Scaling recommendations
+| Option | Default | Effect |
+|---|---|---|
+| `WithAuthenticator(auth)` | `AnonymousAuthenticator` | Picks the user ID and the group ID for each request. See [Authentication](/reference/authentication). |
+| `WithCookieMaxAge(d)` | 365 days | Lifetime of the `livetemplate-id` cookie |
+| `WithSessionStore(store)` | `MemorySessionStore` | Where `lvt:"persist"` fields live. See [Session](/reference/session). |
+| `WithEphemeralSweepTTL(d)` | 30 minutes | An option for `Handle`, not `New`. How long an idle group's cached HTTP template lives when the state has no `lvt:"persist"` fields. |
+
+## Origin options
+
+| Option | Default | Effect |
+|---|---|---|
+| `WithAllowedOrigins(origins)` | Same origin only | The `Origin` values that may open a WebSocket or post an action |
+| `WithTrustForwardedHeaders(trust)` | `true` | Whether the same-origin comparison reads the scheme from `X-Forwarded-Proto` and `Forwarded`. Set `false` when no proxy sits in front. |
+| `WithPermissiveOriginCheck()` | Off | Lets every origin through, with none of dev mode's other effects |
+
+[Cross-site requests](/reference/authentication#cross-site-requests) lists the order the rules apply in.
+
+## WebSocket options
+
+| Option | Default | Effect |
+|---|---|---|
+| `WithWebSocketDisabled()` | WebSocket on | Every action goes over HTTP |
+| `WithMaxConnections(n)` | `0`, no limit | Open WebSocket connections on the handler |
+| `WithMaxConnectionsPerGroup(n)` | `0`, no limit | Open connections in one session group |
+| `WithMessageRateLimit(perSecond, burst)` | `10`, `20` | Messages a connection may send per second, and how many it may send at once. `0` per second turns the limit off. |
+| `WithWebSocketBufferSize(n)` | `50` | Outgoing messages the server queues per connection. A value below 1 logs a warning and keeps `50`. |
+| `WithDispatchBufferSize(n)` | `16` | Pubsub deliveries the server queues per connection |
+| `WithWebSocketCompression()` | Off | Turns on permessage-deflate. It works only with the default Gorilla upgrader. |
+| `WithUpgrader(upgrader)` | `NewGorillaUpgrader()` | Replaces the WebSocket upgrader |
+
+[Connection limits](/reference/session#connection-limits) lists what a client sees at each limit.
+
+### Choosing a buffer size
+
+When a connection's queue is full, the server closes that connection. So the buffer decides how far a slow client can fall behind.
+
+| Traffic | Buffer size | Memory per connection at 1 KB a message |
+|---|---|---|
+| Low, or little memory | 10 to 25 | 10 to 25 KB |
+| Normal | 50 | 50 KB |
+| Bursts | 100 to 1000 | 100 KB to 1 MB |
+
+The memory figure is the worst case, a full queue. 1,000 connections with full queues of 50 hold about 50 MB.
+
+<details class="more">
+<summary>Options for the Gorilla upgrader</summary>
+
+Pass these to `livetemplate.NewGorillaUpgrader`, then pass the upgrader to `WithUpgrader`.
+
+| Option | Default | Effect |
+|---|---|---|
+| `WithGorillaReadBufferSize(bytes)` | `1024` | Read buffer per connection |
+| `WithGorillaWriteBufferSize(bytes)` | `1024` | Write buffer per connection |
+| `WithGorillaWriteBufferPool(pool)` | A `sync.Pool` per upgrader | Pool for write buffers. `nil` gives each connection its own buffer. |
+| `WithGorillaCompression()` | Off | Turns on permessage-deflate |
+| `WithGorillaCheckOrigin(fn)` | The library's origin check | Replaces the origin check for the WebSocket and for HTTP actions |
+
+</details>
+
+## Pubsub and upload options
+
+| Option | Default | Effect |
+|---|---|---|
+| `WithTopicACL(fn)` | Named topics denied | Decides who may subscribe to a named topic. See [Sync across tabs and users](/recipes/pubsub#allowing-a-named-topic). |
+| `WithOpenTopics()` | Named topics denied | Lets anyone subscribe to any topic. `New` returns an error if you also set `WithTopicACL`. |
+| `WithPubSubBroadcaster(b)` | In-process | Carries pubsub messages between instances. See [Scaling](/guides/scaling). |
+| `WithUpload(name, config)` | None | Accepts files on an upload field. See [Uploads](/reference/uploads). |
+
+## Next steps
+
+- [Authentication reference](/reference/authentication) — the origin check, the session cookie and authenticators.
+- [Session reference](/reference/session) — store options and connection limits.
+- [Scaling](/guides/scaling) — Redis and several instances.

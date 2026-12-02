@@ -1,28 +1,29 @@
 ---
 title: "Concepts"
-description: "The one LiveTemplate model, explained — standard-HTML reactivity, progressive complexity, the controller & state pattern, error handling, transports, and how an update flows."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/guides/index.md
+description: "How LiveTemplate works, one concept per page: forms and actions, controller and state, validation, transports, sessions, sync, server push and lvt-* attributes."
 ---
 
 # Concepts
 
-One model, explained from a few angles — plus the how-it-works deep dives. Start with the first two if you've just finished [Learn](/getting-started/); reach for the rest when you need the detail.
+One concept per page, in the order to read them. Each page uses only what the pages above it explain. They follow on from [Learn](/getting-started/).
 
-## The model
+## Forms and state
 
-- [Standard HTML Reactivity](/guides/standard-html-reactivity) — why plain HTML is the baseline and reactivity layers on top.
-- [Progressive Complexity](/guides/progressive-complexity) — start simple, add capability only when an interaction needs it.
-- [The lvt-* Decision Tree](/recipes/progressive-complexity-tree) — choose plain HTML first and add `lvt-*` attributes only when required.
+- [Forms and actions](/guides/standard-html-reactivity) — a button or form calls a Go method.
+- [Controller and state](/reference/controller-pattern) — where dependencies and per-session data live.
+- [Validation and errors](/reference/error-handling) — field errors, action errors and flash messages.
 
-## Writing apps
+## Connections and sessions
 
-- [Controller & State Pattern](/reference/controller-pattern) — how controllers and per-session state fit together.
-- [Error Handling](/reference/error-handling) — server errors, validation failures, form lifecycle, template error state, and flash messages.
-- [Transports & Progressive Enhancement](/recipes/progressive-enhancement/) — staying functional across full-live, HTTP-fetch, and raw form-POST from one controller and one template.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/) — one controller over WebSocket, HTTP and plain form posts.
+- [Sessions](/guides/sessions) — which tabs share state, and what survives a reload.
 
-## How it works
+## Updates the user didn't click for
 
-- [The Update Flow](/recipes/architecture-flow) — a single action, step by step: browser event → controller method → render → tree diff → DOM patch.
-- [Pubsub](/recipes/pubsub) — `Subscribe`/`Publish` peer fan-out across a session's connections.
-- [Server push](/recipes/server-push) — server-initiated `TriggerAction` from goroutines, timers, and background jobs.
+- [Sync across tabs and users](/recipes/pubsub) — `Subscribe` and `Publish`.
+- [Server push and slow work](/recipes/server-push) — `Async`, and `TriggerAction` from a goroutine.
+
+## Beyond plain HTML
+
+- [When HTML isn't enough](/guides/progressive-complexity) — when to add an `lvt-*` attribute, and which one.
+- [Custom attributes](/guides/custom-attributes) — your own `lvt-x:*` behaviour.

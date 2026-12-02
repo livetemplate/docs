@@ -1,32 +1,25 @@
 ---
 title: "Animations"
 description: "Play a one-shot entry animation on freshly added elements with lvt-fx:animate — fade, slide, or scale, no JavaScript."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/feedback/animations.tmpl"
 ---
 
 # Animations
 
-Add `lvt-fx:animate="fade|slide|scale"` to an element and it plays its entry effect
-exactly once, when it first appears in a render. A `data-key` identity plus an
-internal WeakSet guard keep existing rows still on later renders, so only the actually
-new element animates in. Tune the timing with the `--lvt-animate-duration` CSS variable
-(default 500ms).
+Add `lvt-fx:animate="fade"`, `"slide"` or `"scale"` to an element and it plays that effect once, when it first appears.
 
 ```embed-lvt path="/apps/ui-patterns/feedback/animations" upstream="http://localhost:9091" height="340px"
 ```
 
 ## Template
 
-A `<select>` chooses the effect and each list item carries `lvt-fx:animate="{{.Mode}}"`
-with a stable `data-key` so the framework can tell new rows from existing ones.
-
 ```html include="/examples/patterns/templates/feedback/animations.tmpl"
 ```
 
-## Handler & state
+Each row carries a stable [`data-key`](/getting-started/mental-model#lists-and-keys), so later renders keep the old rows. An element animates once, so only the new row moves.
 
-`Add` records the chosen mode and appends one item; the new element is what animates.
+Set `--lvt-animate-duration` (default 500ms) in CSS to change the timing.
+
+## Handler & state
 
 ```go include="/examples/patterns/handlers_feedback.go" region="animations"
 ```
@@ -34,11 +27,13 @@ with a stable `data-key` so the framework can tell new rows from existing ones.
 ```go include="/examples/patterns/state_feedback.go" region="animations-state"
 ```
 
+`Add` records the chosen mode and appends one item.
+
 ## When to use
 
-- Drawing the eye to a newly inserted row, card, or notification without writing any
-  animation JavaScript.
-- One-shot entry effects where re-animating unchanged elements would be distracting.
+- A new row, card or notification the eye should catch.
 
-For a transient flash on elements that *change* rather than *appear*, reach for
-[Highlight on Change](/recipes/ui-patterns/feedback/highlight) instead.
+## Next steps
+
+- [Highlight on Change](/recipes/ui-patterns/feedback/highlight) — a flash for elements that change, not appear.
+- [Scrolling and motion](/guides/progressive-complexity#scrolling-and-motion) — the other `lvt-fx:` effects.

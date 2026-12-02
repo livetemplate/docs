@@ -21,21 +21,14 @@ type LazyLoadController struct{}
 const lazyLoadDelay = 2 * time.Second
 
 func (c *LazyLoadController) Mount(state LazyLoadState, ctx *livetemplate.Context) (LazyLoadState, error) {
-	// Guard: Mount also fires on POST actions (e.g., Reload). Without this,
-	// the POST would reset Data/Loading and stomp on the action's own return.
-	if ctx.Action() == "" {
-		state.Loading = true
-		state.Data = ""
-	}
+	// Every Mount starts in the loading state. An action such as Reload runs
+	// after Mount and returns its own state.
+	state.Loading = true
+	state.Data = ""
 	return state, nil
 }
 
 func (c *LazyLoadController) OnConnect(state LazyLoadState, ctx *livetemplate.Context) (LazyLoadState, error) {
-	// Skip if the data has already arrived (e.g., reconnect after a network
-	// hiccup) — re-spawning the goroutine would emit a duplicate update.
-	if !state.Loading {
-		return state, nil
-	}
 	// Session is guaranteed non-nil by livetemplate v0.8.18+ (every connect
 	// path wires WithSession). The defensive check stays so a future
 	// framework regression surfaces as "no push happens" rather than a

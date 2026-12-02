@@ -22,8 +22,8 @@ type AuthController struct {
 // AuthState is pure data, cloned per session.
 // Contains only serializable fields for the auth UI.
 type AuthState struct {
-	Username      string    `lvt:"persist"`
-	IsLoggedIn    bool      `lvt:"persist"`
+	Username      string `lvt:"persist"`
+	IsLoggedIn    bool   `lvt:"persist"`
 	ServerMessage string
 	LoginTime     time.Time `lvt:"persist"`
 }

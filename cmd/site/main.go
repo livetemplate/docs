@@ -67,6 +67,13 @@ func main() {
 		"http://100.123.67.113:9091",
 		"http://100.123.67.113:9191",
 	}
+	// A preview behind another host or port (a review proxy, a tunnel) adds
+	// its origins here, comma-separated, instead of editing the list.
+	for _, o := range strings.Split(os.Getenv("EXTRA_ALLOWED_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			allowedOrigins = append(allowedOrigins, o)
+		}
+	}
 
 	mux := http.NewServeMux()
 	// Recipes are mounted under /apps/<slug>/ to match the embed-lvt
@@ -89,7 +96,7 @@ func main() {
 	)))
 
 	// counter-basic is the no-pubsub counter — the homepage "Try it" demo
-	// and Steps 2-5 of Your First App. Same template/handler as counter, but
+	// and the first half of the Introduction. Same template/handler as counter, but
 	// its controller omits Subscribe/Publish, so the docs can introduce
 	// single-session reactivity first and layer cross-tab sync on top via
 	// /apps/counter/ as the "next level."
@@ -260,8 +267,9 @@ func main() {
 	// the embed here uses AnonymousAuthenticator because tinkerdown's
 	// embed-lvt server-side prefetch can't forward Authorization headers.
 	// Same-browser tabs share the cookie, so the Publish-to-SelfTopic
-	// multi-tab refresh story still works in the embed; cross-browser
-	// users get different identities for the isolation demo.
+	// multi-tab refresh story still works in the embed. With nobody signed
+	// in, the controller keys notes by session group, so each browser gets
+	// its own.
 	mux.Handle("/apps/shared-notepad/", http.StripPrefix("/apps/shared-notepad", notepad.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 		livetemplate.WithAuthenticator(&livetemplate.AnonymousAuthenticator{}),

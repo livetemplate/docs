@@ -112,10 +112,11 @@ func TestSpineValidation(t *testing.T) {
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(baseURL()+"/apps/greet-validate/"),
 		chromedp.WaitVisible(`input[name="name"]`, chromedp.ByQuery),
-		chromedp.Sleep(800*time.Millisecond),
+		waitClientReady(),
 		chromedp.SendKeys(`input[name="name"]`, "admin", chromedp.ByQuery),
 		chromedp.Click(`button[name="greet"]`, chromedp.ByQuery),
-		chromedp.Sleep(900*time.Millisecond),
+		// The server answered once the field error shows or the greeting changes.
+		waitFor(`!!((document.querySelector('form small')||{}).innerText||'').trim() || !document.querySelector('h1').innerText.includes('there')`),
 		chromedp.Text(`h1`, &headline, chromedp.ByQuery),
 		chromedp.Evaluate(`(document.querySelector('form small')||{}).innerText||''`, &errText),
 		chromedp.Evaluate(`(document.querySelector('input[name="name"]')||{}).getAttribute?.('aria-invalid')||''`, &ariaInvalid),
@@ -252,7 +253,7 @@ func TestSpineNoJSIframe(t *testing.T) {
 		chromedp.AttributeValue(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, "src", &src, nil),
 		chromedp.AttributeValue(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, "sandbox", &sandbox, nil),
 		chromedp.ScrollIntoView(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, chromedp.ByQuery),
-		chromedp.Sleep(2*time.Second),                                 // frame loads + renders
+		chromedp.Sleep(2*time.Second), // frame loads + renders
 	); err != nil {
 		t.Fatalf("iframe attrs: %v", err)
 	}

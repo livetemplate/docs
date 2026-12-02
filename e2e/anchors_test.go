@@ -1,7 +1,6 @@
 // Verifies that every in-site link with a #fragment lands on an element that
 // exists. tinkerdown validate doesn't check anchors, so renaming a heading
-// (which changes its generated id) used to break links silently, including
-// links from mirrored pages this repo can't edit.
+// (which changes its generated id) used to break links silently.
 //
 // Links are read from content/**/*.md on disk; ids are read from the rendered
 // page, because tinkerdown generates them.
@@ -31,14 +30,6 @@ type anchorLink struct {
 	src  string // content-relative file:line, for the failure message
 	page string // site path of the target page, e.g. "/reference/api"
 	frag string // the fragment, without '#'
-}
-
-// knownBroken lists fragment links that are broken in a mirrored page, which
-// this repo can't edit. Each value names the upstream file to fix. They are
-// logged, not failed; an entry whose anchor starts resolving fails the test so
-// the list can't go stale.
-var knownBroken = map[string]string{
-	"/reference/session#connection-registry": "livetemplate docs/references/session.md: the heading ### ConnectionRegistry renders as #connectionregistry",
 }
 
 // linkREs match a Markdown link target and an HTML href.
@@ -143,17 +134,12 @@ func TestAnchors(t *testing.T) {
 		}
 		for _, l := range byPage[page] {
 			key := page + "#" + l.frag
-			upstream, known := knownBroken[key]
 			hidden, exists := ids[l.frag]
 			switch {
 			case exists && hidden:
 				t.Errorf("%s links to %s, which is inside a closed <details>; move it out, or to the page's appendix", l.src, key)
-			case !exists && known:
-				t.Logf("known broken, fix upstream: %s links to %s (%s)", l.src, key, upstream)
 			case !exists:
 				t.Errorf("%s links to %s, but the page has no element with that id", l.src, key)
-			case known:
-				t.Errorf("%s now resolves; remove it from knownBroken", key)
 			}
 		}
 	}

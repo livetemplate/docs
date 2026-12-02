@@ -1,7 +1,7 @@
 {{define "content"}}
 <article>
     <h3>Server Push</h3>
-    <p><small><code>session.TriggerAction(name, data)</code> fires an action on the originating connection from a background goroutine. The handler updates state and the rendered tree is pushed to the browser. The call returns a non-nil error when the session group has no live connections — checking it on every iteration is the documented goroutine-cancellation pattern (no done channel needed).</small></p>
+    <p><small><code>session.TriggerAction(name, data)</code> fires an action on every connection in the session from a background goroutine. The handler updates state and the rendered tree is pushed to the browser. The call returns a non-nil error when the session group has no live connections — checking it on every iteration is the documented goroutine-cancellation pattern (no done channel needed).</small></p>
 
     {{if .Running}}
     <p aria-busy="true">Timer running: <strong>{{.Elapsed}}</strong> / {{.Total}}s</p>

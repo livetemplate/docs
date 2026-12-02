@@ -10,7 +10,7 @@ import (
 	"github.com/livetemplate/livetemplate"
 )
 
-// --- Pattern #26: Multi-User Refresh ---
+// --- Pattern #26: Multi-User Sync ---
 
 // >>> region:multi-user-sync
 type MultiUserSyncController struct {
@@ -18,13 +18,16 @@ type MultiUserSyncController struct {
 	counter int
 }
 
-// Mount runs on every initial render. Subscribing the self-topic wires this
-// connection to receive RefreshCounter from peer Publishes. Without the
-// initial-render counter read, a tab that opens AFTER other tabs have
-// incremented would render Counter:0 and only converge on the next peer
-// publish. Same fix as PresenceController.
+// multiUserSyncTopic is shared by every visitor, so an increment in one
+// browser updates every other browser. SelfTopic() would reach only the
+// clicking browser's own tabs.
+const multiUserSyncTopic = "patterns/multi-user-sync"
+
+// Mount subscribes this connection to the shared topic and reads the
+// current count, so a tab opened late doesn't render Counter:0 until the
+// next publish.
 func (c *MultiUserSyncController) Mount(state MultiUserSyncState, ctx *livetemplate.Context) (MultiUserSyncState, error) {
-	if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
+	if err := ctx.Subscribe(multiUserSyncTopic); err != nil {
 		return state, err
 	}
 	c.mu.RLock()
@@ -33,8 +36,8 @@ func (c *MultiUserSyncController) Mount(state MultiUserSyncState, ctx *livetempl
 	return state, nil
 }
 
-// RefreshCounter is the action peer connections run when Increment publishes
-// to SelfTopic(). The state arg is the peer's local state; we replace its
+// RefreshCounter is the action other connections run when Increment
+// publishes to the shared topic. The state arg is the peer's local state; we replace its
 // Counter from the shared controller value so all tabs converge.
 func (c *MultiUserSyncController) RefreshCounter(state MultiUserSyncState, ctx *livetemplate.Context) (MultiUserSyncState, error) {
 	c.mu.RLock()
@@ -48,14 +51,15 @@ func (c *MultiUserSyncController) Increment(state MultiUserSyncState, ctx *livet
 	c.counter++
 	state.Counter = c.counter
 	c.mu.Unlock()
-	if err := ctx.Publish(ctx.SelfTopic(), "RefreshCounter", nil); err != nil {
+	if err := ctx.Publish(multiUserSyncTopic, "RefreshCounter", nil); err != nil {
 		return state, err
 	}
 	return state, nil
 }
 
 func multiUserSyncHandler() http.Handler {
-	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/realtime/multi-user-sync.tmpl")
+	tmpl := newLayoutTmplWithOpts([]string{"templates/layout.tmpl", "templates/realtime/multi-user-sync.tmpl"},
+		allowTopic(multiUserSyncTopic))
 	return tmpl.Handle(&MultiUserSyncController{}, livetemplate.AsState(&MultiUserSyncState{
 		Title:    "Multi-User Sync",
 		Category: "Real-Time & Multi-User",
@@ -67,6 +71,10 @@ func multiUserSyncHandler() http.Handler {
 // --- Pattern #27: Pubsub ---
 
 // >>> region:pubsub-controller
+// pubsubTopic is shared by every visitor, so a message sent in one
+// browser appears in every other browser.
+const pubsubTopic = "patterns/pubsub"
+
 type PubSubController struct {
 	mu       sync.RWMutex
 	nextID   int
@@ -81,7 +89,7 @@ func (c *PubSubController) snapshotLocked() []PubSubMessage {
 }
 
 func (c *PubSubController) Mount(state PubSubState, ctx *livetemplate.Context) (PubSubState, error) {
-	if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
+	if err := ctx.Subscribe(pubsubTopic); err != nil {
 		return state, err
 	}
 	c.mu.RLock()
@@ -113,7 +121,7 @@ func (c *PubSubController) Send(state PubSubState, ctx *livetemplate.Context) (P
 	c.mu.Lock()
 	c.nextID++
 	// No cap on c.messages: deliberately omitted to keep the demo focused
-	// on the Publish-to-SelfTopic mechanism. Production apps would
+	// on Publish. Production apps would
 	// ring-buffer, paginate, or persist to a store with TTL.
 	c.messages = append(c.messages, PubSubMessage{ID: c.nextID, User: state.Username, Text: text})
 	state.Messages = c.snapshotLocked()
@@ -122,7 +130,7 @@ func (c *PubSubController) Send(state PubSubState, ctx *livetemplate.Context) (P
 	// registry mutex while queuing peer dispatches can deadlock with peer
 	// dispatches that take the same mutex from the other side. Peers
 	// receive "NewMessage" and refresh their local copy.
-	if err := ctx.Publish(ctx.SelfTopic(), "NewMessage", nil); err != nil {
+	if err := ctx.Publish(pubsubTopic, "NewMessage", nil); err != nil {
 		return state, err
 	}
 	return state, nil
@@ -141,7 +149,8 @@ func (c *PubSubController) NewMessage(state PubSubState, ctx *livetemplate.Conte
 // <<< region:pubsub-newmessage
 
 func pubsubHandler() http.Handler {
-	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/realtime/pubsub.tmpl")
+	tmpl := newLayoutTmplWithOpts([]string{"templates/layout.tmpl", "templates/realtime/pubsub.tmpl"},
+		allowTopic(pubsubTopic))
 	return tmpl.Handle(&PubSubController{}, livetemplate.AsState(&PubSubState{
 		Title:    "Pubsub",
 		Category: "Real-Time & Multi-User",
@@ -160,13 +169,16 @@ func newPresenceController() *PresenceController {
 	return &PresenceController{onlineUsers: make(map[string]bool)}
 }
 
-// Mount runs on every initial render. Subscribing the self-topic wires this
-// connection to receive PresenceChanged from peer Publishes. Without the
+// presenceTopic is shared by every visitor, so a join in one browser
+// updates the count in every other browser.
+const presenceTopic = "patterns/presence"
+
+// Mount subscribes this connection to the shared topic. Without the
 // initial-render OnlineCount read, a new visitor's state.OnlineCount would
 // default to 0 even when other users are already in the shared map — they'd
 // see "0 user(s) online" until the next Join/Leave publish updates them.
 func (c *PresenceController) Mount(state PresenceState, ctx *livetemplate.Context) (PresenceState, error) {
-	if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
+	if err := ctx.Subscribe(presenceTopic); err != nil {
 		return state, err
 	}
 	c.mu.RLock()
@@ -186,7 +198,7 @@ func (c *PresenceController) Join(state PresenceState, ctx *livetemplate.Context
 	state.Joined = true
 	state.OnlineCount = len(c.onlineUsers)
 	c.mu.Unlock()
-	if err := ctx.Publish(ctx.SelfTopic(), "PresenceChanged", nil); err != nil {
+	if err := ctx.Publish(presenceTopic, "PresenceChanged", nil); err != nil {
 		return state, err
 	}
 	return state, nil
@@ -202,7 +214,7 @@ func (c *PresenceController) Leave(state PresenceState, ctx *livetemplate.Contex
 	state.Joined = false
 	state.OnlineCount = len(c.onlineUsers)
 	c.mu.Unlock()
-	if err := ctx.Publish(ctx.SelfTopic(), "PresenceChanged", nil); err != nil {
+	if err := ctx.Publish(presenceTopic, "PresenceChanged", nil); err != nil {
 		return state, err
 	}
 	return state, nil
@@ -220,7 +232,8 @@ func (c *PresenceController) PresenceChanged(state PresenceState, ctx *livetempl
 }
 
 func presenceHandler() http.Handler {
-	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/realtime/presence.tmpl")
+	tmpl := newLayoutTmplWithOpts([]string{"templates/layout.tmpl", "templates/realtime/presence.tmpl"},
+		allowTopic(presenceTopic))
 	return tmpl.Handle(newPresenceController(), livetemplate.AsState(&PresenceState{
 		Title:    "Presence Tracking",
 		Category: "Real-Time & Multi-User",

@@ -1,35 +1,23 @@
 ---
 title: "Large Table"
-description: "10k-row table with filter, sort, append, update, delete, reset (streaming range)."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/lists/large-table.tmpl"
+description: "A 10,000-row table with filter, sort, append, update, delete and reset."
 ---
 
 # Large Table
 
-A 10,000-row table that stays interactive through filter, sort, append, per-row
-update, delete, and reset — every range op the streaming-range diff can emit, in one
-demo. The row dataset lives process-wide on the controller; filter and sort are
-per-session view state, so each connection sorts and filters its own view without
-touching the shared rows. Stable `data-key`s let the diff engine move, update, or
-drop individual rows instead of redrawing the table.
+A 10,000-row table you can filter, sort, append to, edit and delete from while it stays responsive.
 
 ```embed-lvt path="/apps/ui-patterns/lists/large-table" upstream="http://localhost:9091" height="480px"
 ```
 
 ## Template
 
-A debounced `filter` input, sortable column-header buttons (each carrying its key in
-`value`), and Append/Update/Reset controls. Every `<tr>` is keyed by `.ID`.
-
 ```html include="/examples/patterns/templates/lists/large-table.tmpl"
 ```
 
-## Handler & state
+Each `<tr>` carries a [`data-key`](/getting-started/mental-model#lists-and-keys), so a change patches that one row instead of redrawing the table. The sort buttons carry their column in `value`. The filter has no button: typing runs [`Change`](/reference/controller-pattern#live-input-with-change).
 
-`applyView` filters then sorts a snapshot purely; `refreshView` recomputes the
-displayed slice plus the total. `Change`, `Sort`, `AppendN`, `UpdateRandomRow`,
-`Delete`, and `Reset` each mutate state or the shared rows and re-run the view.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_lists.go" region="large-table"
 ```
@@ -37,13 +25,17 @@ displayed slice plus the total. `Change`, `Sort`, `AppendN`, `UpdateRandomRow`,
 ```go include="/examples/patterns/state_lists.go" region="large-table-state"
 ```
 
+The rows live on the [controller](/reference/controller-pattern#controller-and-state-types), and `Filter`, `SortKey` and `SortDir` in each session's state. So one visitor's filter never changes what another sees, but a deleted row is gone for everyone.
+
+Every action changes the shared rows or the session's filter and sort, then calls `refreshView`, which filters and sorts a fresh snapshot.
+
 ## When to use
 
-- Data-grid screens with thousands of rows that need live filter, sort, and edits
-  without paging out to a separate route.
-- When you want per-session view state (filter/sort) over a shared dataset, so users
-  don't fight over each other's view.
+- Data grids with thousands of rows that need live filter, sort and edits on one route.
+- A shared dataset where each user keeps their own filter and sort.
 
-For simpler single-row deletion, see
-[Delete Row](/recipes/ui-patterns/lists/delete-row); for growing a list on demand,
-see [Click To Load](/recipes/ui-patterns/lists/click-to-load).
+## Next steps
+
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): removing one row at a time.
+- [Loading more rows](/recipes/ui-patterns/lists/pagination): send a page at a time instead of every row.
+- [Active Search](/recipes/ui-patterns/search/active-search): the filter by itself.

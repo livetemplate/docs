@@ -1,63 +1,129 @@
 ---
 title: "Introduction"
-description: "What LiveTemplate is and when to use it: interactive web apps written in Go's html/template, with the state kept on the server."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/getting-started/introduction.md
+description: "What LiveTemplate is, shown by building a counter: a plain HTML form, a Go controller, live updates, then sync across tabs."
 ---
 
 # Introduction
 
-You write an `html/template` and a small Go controller. A button in the template:
+You write an `html/template` and a small Go controller. A button in the template calls the controller method with the same name, and the page shows the new state, which stays on the server.
 
-```html
-<button name="increment">+1</button>
+This page builds a counter that way, then syncs it across your tabs. You need Go 1.26 or later.
+
+## Create the project
+
+```bash
+mkdir counter && cd counter
+go mod init counter
+go get github.com/livetemplate/livetemplate
 ```
 
-calls the controller method with the same name:
+## Write the state and actions
 
-```go
-func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Context) (CounterState, error) {
-    state.Count++
-    return state, nil
-}
+In `counter.go`, add the state and a controller with two actions:
+
+```go include="/examples/counter-basic/counter.go" region="state"
 ```
 
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
-flowchart TD
-    press["Click #lt;button name=increment#gt;"] e1@--> method["Increment() returns the new state"]
-    method e2@--> render["Server renders the template again"]
-    render e3@--> patch["Browser patches only what changed"]
-    e1@{ animate: true }
-    e2@{ animate: true }
-    e3@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    class press you
-    class patch seen
+```go include="/examples/counter-basic/counter.go" region="actions"
 ```
-
-You add an `lvt-*` attribute only for behavior HTML can't express, such as a debounce or a keyboard shortcut.
-
-## When to use it
-
-Use it for apps in Go with live behavior: forms with inline validation, sync across tabs, live dashboards and views shared between users. The same app keeps [working with JavaScript turned off](/recipes/progressive-enhancement/).
-
-It suits canvas editors, offline-first apps and animation-heavy UIs less well, because their logic belongs in the browser.
 
 <details class="more">
-<summary>Why keep the state on the server</summary>
+<summary>Why the state is a value, not a pointer</summary>
 
-A client framework such as React can do the same job, and for a canvas editor it's the better choice. For a settings page, though, it means keeping two copies of the same data in sync: one in the browser and one on the server. LiveTemplate keeps one copy, on the server.
+Each action receives a copy of the state and returns the updated copy, and the library swaps it in. Returning an error leaves the old state in place.
 
 </details>
 
-## How it compares
+Start the server in `main.go`:
 
-It renders HTML on the server and sends updates over a WebSocket, like Phoenix LiveView, with ordinary form markup, like htmx. The [comparison on the home page](/#compare) says where htmx, templ, Alpine.js, LiveView and React are each the better choice.
+```go
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/livetemplate/livetemplate"
+)
+
+func main() {
+	tmpl := livetemplate.Must(livetemplate.New("counter",
+		livetemplate.WithParseFiles("counter.tmpl"),
+	))
+	handler := tmpl.Handle(&CounterController{}, livetemplate.AsState(&CounterState{}))
+
+	mux := http.NewServeMux()
+	mux.Handle("/", handler)
+	log.Fatal(http.ListenAndServe(":9090", mux))
+}
+```
+
+`Handle` pairs the controller with the starting state.
+
+## Write the template
+
+Create `counter.tmpl`:
+
+```html include="/examples/counter/counter.tmpl"
+```
+
+`<button name="increment">` calls `Increment`.
+
+## Run it
+
+```bash
+go run .
+```
+
+Open `http://localhost:9090`, or click this copy:
+
+```embed-lvt path="/apps/counter-basic/" upstream="http://localhost:9091"
+```
+
+## Turn JavaScript off
+
+Remove the two client tags:
+
+```html
+<link rel="stylesheet" href="{{lvtClientStyleURL}}">
+<script defer src="{{lvtClientScriptURL}}"></script>
+```
+
+The counter still works, with a page reload per click. With the tags, only the [changed text](/getting-started/mental-model) comes back.
+
+## Sync across tabs
+
+Add `Mount`, which runs when the page loads, and one `Publish` per action (highlighted):
+
+```go include="/examples/counter/counter.go" region="actions" highlight="19,28,37"
+```
+
+<div class="firstapp-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+
+```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="counter-tour" height="200px"
+```
+
+```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="counter-tour" height="200px"
+```
+
+</div>
+
+Click `+1` in one, and the other follows. `Subscribe` joins your [session's](/guides/sessions) topic, and `Publish` runs the action in your other tabs ([pubsub](/recipes/pubsub)).
+
+## When to use it
+
+Use it for Go apps with live forms, dashboards and views shared between users. Canvas editors and offline-first apps keep their logic in the browser, so a client framework suits them better ([comparison](/#compare)).
 
 ## Next steps
 
-- **[Install](/getting-started/install)** — add LiveTemplate to a Go module.
-- **[Your First App](/getting-started/your-first-app)** — build a counter in about ten minutes.
-- **[Mental Model](/getting-started/mental-model)** — how a click becomes a patch to the page.
+- **[How a page updates](/getting-started/mental-model)** — what happened between the click and the new number.
+- [Install](/getting-started/install) — the client tags, and the `lvt` CLI.
+
+## Recipes and patterns
+
+- [UI patterns](/recipes/ui-patterns/) — one idiom per page, each with a live demo.
+- [App recipes](/recipes/apps/) — complete apps to run.
+
+## Reference
+
+- [Server API (Go)](/reference/api) — `New`, `Handle`, `Context` and the rest of the Go API.

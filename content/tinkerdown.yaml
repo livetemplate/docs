@@ -19,42 +19,37 @@ navigation:
         path: "getting-started/index.md"
       - title: "Introduction"
         path: "getting-started/introduction.md"
+      - title: "How a page updates"
+        path: "getting-started/mental-model.md"
       - title: "Install"
         path: "getting-started/install.md"
-      - title: "Your First App"
-        path: "getting-started/your-first-app.md"
-      - title: "Mental Model"
-        path: "getting-started/mental-model.md"
 
-  # Concepts — the one model, explained, plus the how-it-works deep dives.
+  # Concepts — one concept per page, in teaching order: a page uses only
+  # what the pages above it explain.
   - title: "Concepts"
     path: "guides"
     collapsed: false
     pages:
       - title: "Overview"
         path: "guides/index.md"
-      - title: "Standard HTML Reactivity"
+      - title: "Forms and actions"
         path: "guides/standard-html-reactivity.md"
-      - title: "Progressive Complexity"
-        path: "guides/progressive-complexity.md"
-      - title: "The lvt-* Decision Tree"
-        path: "recipes/progressive-complexity-tree.md"
-      - title: "Custom Attributes"
-        path: "guides/custom-attributes.md"
-      - title: "Ephemeral Components"
-        path: "guides/ephemeral-components.md"
-      - title: "Controller & State Pattern"
+      - title: "Controller and state"
         path: "reference/controller-pattern.md"
-      - title: "Error Handling"
+      - title: "Validation and errors"
         path: "reference/error-handling.md"
-      - title: "Transports & Progressive Enhancement"
+      - title: "Transports and no JavaScript"
         path: "recipes/progressive-enhancement/index.md"
-      - title: "The Update Flow"
-        path: "recipes/architecture-flow.md"
-      - title: "Pubsub"
+      - title: "Sessions"
+        path: "guides/sessions.md"
+      - title: "Sync across tabs and users"
         path: "recipes/pubsub.md"
-      - title: "Server push"
+      - title: "Server push and slow work"
         path: "recipes/server-push.md"
+      - title: "When HTML isn't enough"
+        path: "guides/progressive-complexity.md"
+      - title: "Custom attributes"
+        path: "guides/custom-attributes.md"
 
   # Recipes — short, copyable idioms.
   - title: "Recipes"
@@ -63,18 +58,8 @@ navigation:
     pages:
       - title: "Recipes Overview"
         path: "recipes/index.md"
-      - title: "Counter"
-        path: "recipes/apps/counter.md"
       - title: "Skip Validation (formnovalidate)"
         path: "recipes/formnovalidate.md"
-      - title: "Counter (Deep Dive)"
-        path: "recipes/counter/index.md"
-      - title: "Progressive Enhancement"
-        path: "recipes/apps/progressive-enhancement.md"
-      - title: "HTTP Only"
-        path: "recipes/apps/ws-disabled.md"
-      - title: "Flash Messages"
-        path: "recipes/apps/flash-messages.md"
       - title: "Uploads"
         path: "reference/uploads.md"
       - title: "PocketBase"
@@ -82,9 +67,9 @@ navigation:
 
   # UI Patterns — one page per pattern (live embed + code + when-to-use).
   # tinkerdown only serves pages registered in nav, so every pattern page is
-  # listed here. The section is collapsed by default; its 33 patterns nest
+  # listed here. The section is collapsed by default; its 28 pattern pages nest
   # under collapsible category groups (also collapsed) so the sidebar stays
-  # scannable instead of one flat 33-item list. The Overview page is the hub.
+  # scannable instead of one flat 28-item list. The Overview page is the hub.
   - title: "UI Patterns"
     path: "recipes/ui-patterns"
     collapsed: true
@@ -102,21 +87,17 @@ navigation:
             path: "recipes/ui-patterns/forms/inline-validation.md"
           - title: "Bulk Update"
             path: "recipes/ui-patterns/forms/bulk-update.md"
-          - title: "Reset User Input"
-            path: "recipes/ui-patterns/forms/reset-input.md"
+          - title: "Resetting and keeping form input"
+            path: "recipes/ui-patterns/forms/form-reset.md"
           - title: "File Upload"
             path: "recipes/ui-patterns/forms/file-upload.md"
-          - title: "Preserving File Inputs"
-            path: "recipes/ui-patterns/forms/preserve-inputs.md"
       - title: "Lists & Data"
         collapsed: true
         pages:
           - title: "Delete Row"
             path: "recipes/ui-patterns/lists/delete-row.md"
-          - title: "Click to Load"
-            path: "recipes/ui-patterns/lists/click-to-load.md"
-          - title: "Infinite Scroll"
-            path: "recipes/ui-patterns/lists/infinite-scroll.md"
+          - title: "Loading more rows"
+            path: "recipes/ui-patterns/lists/pagination.md"
           - title: "Value Select"
             path: "recipes/ui-patterns/lists/value-select.md"
           - title: "Sortable List"
@@ -166,18 +147,12 @@ navigation:
       - title: "Real-Time & Multi-User"
         collapsed: true
         pages:
-          - title: "Multi-User Refresh"
-            path: "recipes/ui-patterns/realtime/multi-user-sync.md"
-          - title: "Pubsub"
-            path: "recipes/ui-patterns/realtime/pubsub.md"
-          - title: "Presence Tracking"
+          - title: "Presence and Sync"
             path: "recipes/ui-patterns/realtime/presence.md"
           - title: "Reconnection Recovery"
             path: "recipes/ui-patterns/realtime/reconnection.md"
           - title: "Live Preview"
             path: "recipes/ui-patterns/realtime/live-preview.md"
-          - title: "Server Push"
-            path: "recipes/ui-patterns/realtime/server-push.md"
 
   # Apps — full runnable examples.
   - title: "Apps"
@@ -196,8 +171,6 @@ navigation:
         path: "recipes/apps/seat-picker.md"
       - title: "File Tree"
         path: "recipes/apps/file-tree.md"
-      - title: "Custom Attributes"
-        path: "recipes/custom-attributes.md"
       - title: "Avatar Upload"
         path: "recipes/apps/avatar-upload.md"
       - title: "Upload Modes"
@@ -222,8 +195,6 @@ navigation:
         path: "reference/navigate.md"
       - title: "Template Support"
         path: "reference/template-support-matrix.md"
-      - title: "Progressive Complexity (Reference)"
-        path: "reference/progressive-complexity.md"
       - title: "Limitations"
         path: "reference/limitations.md"
 
@@ -238,40 +209,26 @@ navigation:
         path: "reference/authentication.md"
       - title: "Session"
         path: "reference/session.md"
-      - title: "Pub/Sub"
-        path: "reference/pubsub.md"
       - title: "Observability"
         path: "guides/observability.md"
       - title: "Scaling"
         path: "guides/scaling.md"
 
-  # Ecosystem — CLI, client, contributing, and the meta/dogfood pages.
+  # Ecosystem — the CLI, the client, contributing, the site page and changelogs.
   - title: "Ecosystem"
     path: "ecosystem"
     collapsed: true
     pages:
-      - title: "CLI: Overview"
+      - title: "lvt CLI"
         path: "cli/index.md"
-      - title: "CLI: Auth Customization"
-        path: "cli/auth-customization.md"
-      - title: "CLI: AI Assistants"
-        path: "cli/ai-assistants.md"
-      - title: "CLI: Components"
+      - title: "lvt components"
         path: "cli/components.md"
-      - title: "CLI: Testing"
+      - title: "lvt testing helpers"
         path: "cli/testing.md"
       - title: "TypeScript Client"
         path: "client/index.md"
-      - title: "Contributing: livetemplate"
-        path: "contributing/livetemplate.md"
-      - title: "Contributing: client"
-        path: "contributing/client.md"
-      - title: "Contributing: lvt (CLI)"
-        path: "contributing/cli.md"
-      - title: "Contributing: examples"
-        path: "contributing/examples.md"
-      - title: "Live Releases"
-        path: "recipes/live-releases.md"
+      - title: "Contributing"
+        path: "contributing/index.md"
       - title: "How This Site Works"
         path: "recipes/how-this-site-works.md"
       - title: "Changelog"
@@ -282,6 +239,36 @@ navigation:
         path: "changelog/client.md"
       - title: "Changelog: CLI"
         path: "changelog/cli.md"
+
+# Old paths of pages that moved or merged. Each answers 301 to its new home
+# (tinkerdown >= v0.12.0). Add a line whenever a page is renamed or removed.
+redirects:
+  /cli/ai-assistants: /cli/#install-an-ai-agent
+  /cli/auth-customization: /cli/#restyle-the-sign-in-page
+  /contributing/livetemplate: /contributing/#the-go-library
+  /contributing/client: /contributing/#the-browser-client
+  /contributing/cli: /contributing/#the-lvt-cli
+  /contributing/examples: /contributing/#add-an-example-to-this-site
+  /recipes/live-releases: /recipes/how-this-site-works#live-releases
+  /reference/pubsub: /guides/scaling#pubsub-across-instances
+  /recipes/apps/counter: /getting-started/introduction
+  /recipes/ui-patterns/forms/reset-input: /recipes/ui-patterns/forms/form-reset
+  /recipes/ui-patterns/forms/preserve-inputs: /recipes/ui-patterns/forms/form-reset
+  /recipes/ui-patterns/lists/click-to-load: /recipes/ui-patterns/lists/pagination
+  /recipes/ui-patterns/lists/infinite-scroll: /recipes/ui-patterns/lists/pagination
+  /recipes/ui-patterns/realtime/multi-user-sync: /recipes/ui-patterns/realtime/presence
+  /getting-started/your-first-app: /getting-started/introduction
+  /recipes/architecture-flow: /getting-started/mental-model#watching-it-happen
+  /recipes/counter: /guides/sessions
+  /recipes/apps/progressive-enhancement: /recipes/progressive-enhancement#with-no-javascript
+  /recipes/apps/ws-disabled: /recipes/progressive-enhancement#over-http
+  /recipes/apps/flash-messages: /recipes/ui-patterns/feedback/flash-messages
+  /recipes/ui-patterns/realtime/pubsub: /recipes/pubsub#a-shared-message-log
+  /recipes/ui-patterns/realtime/server-push: /recipes/server-push#pushing-from-a-goroutine
+  /recipes/progressive-complexity-tree: /guides/progressive-complexity#plain-html-or-an-attribute
+  /recipes/custom-attributes: /guides/custom-attributes#try-it
+  /reference/progressive-complexity: /guides/progressive-complexity
+  /guides/ephemeral-components: /cli/components
 
 sources:
   # UI pattern recipe catalog index: served by the docs-site recipes binary
@@ -295,8 +282,8 @@ sources:
     result_path: categories
     cache:
       ttl: 5m
-  # Phase 5 recipe 6: live LiveTemplate releases from GitHub API.
-  # /recipes/live-releases.md binds to this. 1h cache keeps us under
+  # Live LiveTemplate releases from the GitHub API.
+  # /recipes/how-this-site-works.md binds to this. 1h cache keeps us under
   # GitHub's 60-req/h unauthenticated rate limit.
   releases:
     type: rest

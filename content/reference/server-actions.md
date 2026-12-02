@@ -1,564 +1,33 @@
 ---
-title: "Server Actions Reference"
-source_repo: "https://github.com/livetemplate/livetemplate"
-source_path: "docs/references/server-actions.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
+title: "Server Actions"
 ---
 
-# Server Actions Reference
+# Server Actions
 
-Server actions let you push updates from server-side code to connected clients. Use them for timers, webhooks, background job notifications, real-time data feeds, and any scenario where the server initiates a UI update.
+`Session.TriggerAction` runs a controller action from server code, on every connection in one session. This page is its contract: where a `Session` comes from, which connections it reaches, what the triggered action can do, what the call returns, and what a disconnect loses. [Server push and slow work](/recipes/server-push) teaches it with a running timer.
 
-## Overview
-
-LiveTemplate supports three types of updates:
-
-| Type | Trigger | Scope | Use Case |
-|------|---------|-------|----------|
-| **Client Action** | User interaction (click, submit) | Same session group | Form submissions, button clicks |
-| **Server Action** | Server-side code | Same session group | Timers, webhooks, background jobs |
-| **Topic Fan-out** | Server-side code | Many sessions across groups | Refreshing every viewer of a shared dashboard |
-
-Server actions use the `Session` interface to trigger updates for **one session
-group**:
-
-```go
-// From any goroutine - timer, webhook handler, background job
-session.TriggerAction("notification", map[string]interface{}{
-    "message": "Your export is ready!",
-})
-```
-
-To reach **many sessions at once** from a background goroutine — every tab of a
-user, or every viewer of a shared dashboard — without stashing a registry of
-`Session` handles, use out-of-band topic fan-out instead. See
-[Fanning out to many sessions](#fanning-out-to-many-sessions-without-a-handle-registry).
-
-## Session Interface
+## The Session interface
 
 ```go
 type Session interface {
-    // TriggerAction dispatches the action to the controller,
-    // then sends the updated template to ALL connections for this user.
     TriggerAction(action string, data map[string]interface{}) error
 }
 ```
 
-**Key Points:**
-- `TriggerAction()` calls your action method just like client-initiated actions
-- Updates are sent to ALL connections in the current session group
-  (typically all tabs of the browser session; for authenticated flows
-  the group mapping depends on the `Authenticator` — see [API Reference](/reference/api#session))
-- Scoped to a session group only — cannot target other groups or other users
-- Thread-safe - can be called from any goroutine
-
-## Getting the Session Reference
-
-Access the Session through the `OnConnect` lifecycle method on your controller:
+`ctx.Session()` returns one. It is never nil in `Mount`, `OnConnect` or an action.
 
 ```go
-type TimerController struct {
-    session livetemplate.Session
-    mu      sync.Mutex
-}
-
-func (c *TimerController) OnConnect(state TimerState, ctx *livetemplate.Context) (TimerState, error) {
-    c.mu.Lock()
-    c.session = ctx.Session()
-    c.mu.Unlock()
-
-    // Start background timer
-    go c.runTimer(ctx)
-    return state, nil
-}
-
-func (c *TimerController) OnDisconnect() {
-    c.mu.Lock()
-    c.session = nil
-    c.mu.Unlock()
-}
-```
-
-**Lifecycle:**
-
-```
-1. WebSocket connection established
-   └─► OnConnect(state, ctx) called
-       └─► Store ctx.Session() for later use
-
-2. Connection active
-   └─► Use session.TriggerAction() from background goroutines
-
-3. WebSocket connection closed
-   └─► OnDisconnect() called
-       └─► Clean up session reference
-```
-
-**Context (`ctx`):**
-- Contains cancellation signal - cancelled when WebSocket disconnects
-- Use for background goroutines to know when to stop
-- Pass to database calls for timeout/cancellation support
-
-### Complete Timer Example
-
-```go
-type TimerState struct {
-    Seconds int
-}
-
-type TimerController struct {
-    session livetemplate.Session
-    mu      sync.Mutex
-}
-
-func (c *TimerController) OnConnect(state TimerState, ctx *livetemplate.Context) (TimerState, error) {
-    c.mu.Lock()
-    c.session = ctx.Session()
-    c.mu.Unlock()
-
-    // Start background timer
-    go c.runTimer(ctx)
-    return state, nil
-}
-
-func (c *TimerController) OnDisconnect() {
-    c.mu.Lock()
-    c.session = nil
-    c.mu.Unlock()
-}
-
-func (c *TimerController) runTimer(ctx context.Context) {
-    ticker := time.NewTicker(time.Second)
-    defer ticker.Stop()
-
-    for {
-        select {
-        case <-ctx.Done():
-            return // Connection closed
-        case <-ticker.C:
-            c.mu.Lock()
-            session := c.session
-            c.mu.Unlock()
-
-            if session != nil {
-                session.TriggerAction("tick", nil)
-            }
-        }
-    }
-}
-
-func (c *TimerController) Tick(state TimerState, ctx *livetemplate.Context) (TimerState, error) {
-    state.Seconds++
-    return state, nil
-}
-
-func (c *TimerController) Reset(state TimerState, ctx *livetemplate.Context) (TimerState, error) {
-    state.Seconds = 0
-    return state, nil
-}
-```
-
-## Common Patterns
-
-### Timer/Tick Updates
-
-Periodic updates (dashboards, live data, countdowns):
-
-```go
-func (c *Controller) OnConnect(state State, ctx *livetemplate.Context) (State, error) {
-    c.session = ctx.Session()
-    go c.runTicker(ctx)
-    return state, nil
-}
-
-func (c *Controller) runTicker(ctx context.Context) {
-    ticker := time.NewTicker(5 * time.Second)
-    defer ticker.Stop()
-
-    for {
-        select {
-        case <-ctx.Done():
-            return
-        case <-ticker.C:
-            if c.session != nil {
-                c.session.TriggerAction("refresh", nil)
-            }
-        }
-    }
-}
-
-func (c *Controller) Refresh(state State, ctx *livetemplate.Context) (State, error) {
-    state.Data = c.fetchLatestData()
-    return state, nil
-}
-```
-
-### Webhook-Triggered Updates
-
-External events pushing updates to users:
-
-```go
-// HTTP handler receives webhook from external service
-func handleWebhook(w http.ResponseWriter, r *http.Request) {
-    var payload WebhookPayload
-    json.NewDecoder(r.Body).Decode(&payload)
-
-    // Get session for target user (stored during OnConnect)
-    if session := getUserSession(payload.UserID); session != nil {
-        session.TriggerAction("notification", map[string]interface{}{
-            "message": payload.Message,
-            "type":    "webhook",
-        })
-    }
-
-    w.WriteHeader(http.StatusOK)
-}
-```
-
-### Welcome Message After Connect
-
-Greet users after page loads:
-
-```go
-func (c *AuthController) OnConnect(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
-    c.session = ctx.Session()
-
-    if state.IsLoggedIn {
-        // Send welcome after short delay (let page render first)
-        go func() {
-            time.Sleep(500 * time.Millisecond)
-            if c.session != nil {
-                c.session.TriggerAction("serverWelcome", map[string]interface{}{
-                    "message": fmt.Sprintf("Welcome back, %s!", state.Username),
-                })
-            }
-        }()
-    }
-
-    return state, nil
-}
-
-func (c *AuthController) ServerWelcome(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
-    state.WelcomeMessage = ctx.GetString("message")
-    return state, nil
-}
-```
-
-### Background Job Completion
-
-A job kicked off by a user action — an export, a report, a slow upstream call — should use [`Async`](/reference/api#async) rather than a hand-rolled goroutine. `Async` runs the work off the event loop and re-enters the loop to apply the result:
-
-```go
-type ExportState struct {
-    ExportStatus string
-    DownloadURL  string
-}
-
-type ExportController struct{}
-
-func (c *ExportController) StartExport(state ExportState, ctx *livetemplate.Context) (ExportState, error) {
-    livetemplate.Async(ctx,
-        func(jobCtx context.Context) (ExportResult, error) {
-            return performLongRunningExport(jobCtx) // jobCtx is cancelled on disconnect
-        },
-        func(s ExportState, result ExportResult, err error) (ExportState, error) {
-            if err != nil {
-                s.ExportStatus = "Failed: " + err.Error()
-                return s, nil
-            }
-            s.ExportStatus = "Complete"
-            s.DownloadURL = result.URL
-            return s, nil
-        },
-    )
-
-    state.ExportStatus = "Processing..."
-    return state, nil // render #1; the completion render follows automatically
-}
-```
-
-That is the whole controller. `Async` supplies what the manual version had to build by hand:
-
-| Hand-rolled | Supplied by `Async` |
-|---|---|
-| `context.WithCancel` + a `cancelExport` field + `OnDisconnect` cleanup | `work` receives a context already bound to the connection's lifetime |
-| A `select` on `jobCtx.Done()` before notifying | If the connection closed, `apply` never runs |
-| A `session` field, an `OnConnect` to capture it, and a `sync.Mutex` guarding both | `apply` runs on the event loop against the current state |
-| `exportComplete` / `exportFailed` actions and their two handler methods | The `err` parameter of `apply` |
-
-**When you still need the manual pattern.** `Async` is scoped to action handlers and is one-shot — one `work`, one `apply`. Keep a goroutine plus `TriggerAction` when the job:
-
-- **reports progress repeatedly** (a percentage, a streaming log) rather than completing once;
-- **must outlive the connection** — `Async` cancels its work on disconnect, so a job that has to finish server-side regardless needs its own lifetime and should notify through a topic;
-- **starts outside an action handler**, e.g. re-spawned from `OnConnect` after a reconnect. See [Recovery contract](#recovery-contract-idempotent-handlers--onconnect-re-spawn).
-
-In those cases capture the session in `OnConnect` under a mutex, cancel from `OnDisconnect`, and check `jobCtx.Done()` before notifying — the shape the table above replaces.
-
-### Real-time Notifications (legacy `sync.Map` pattern)
-
-Push notifications from any part of your application.
-
-> **Prefer topic fan-out for this.** The hand-rolled `sync.Map` of `Session`
-> handles below predates the topic API and is kept only for the case where you
-> genuinely need a specific per-session handle (e.g. to cancel a per-session
-> goroutine). To notify a user's connections by ID, subscribe to the user's
-> topic in `Mount` and call `handler.Publish(livetemplate.UserTopic(userID), …)`
-> — no registry, no `OnConnect`/`OnDisconnect` bookkeeping, no pruning of dead
-> handles. See [Fanning out to many sessions](#fanning-out-to-many-sessions-without-a-handle-registry).
-
-```go
-// Global session registry (thread-safe)
-var userSessions = sync.Map{}
-
-func (c *Controller) OnConnect(state State, ctx *livetemplate.Context) (State, error) {
-    c.session = ctx.Session()
-    userSessions.Store(ctx.UserID(), c.session)
-    return state, nil
-}
-
-func (c *Controller) OnDisconnect() {
-    userSessions.Delete(c.userID)
-    c.session = nil
-}
-
-// Call from anywhere in your application
-func NotifyUser(userID string, message string) {
-    if session, ok := userSessions.Load(userID); ok {
-        session.(livetemplate.Session).TriggerAction("notification", map[string]interface{}{
-            "message": message,
-        })
-    }
-}
-```
-
-### Fanning out to many sessions (without a handle registry)
-
-`Session.TriggerAction` targets **one** session group, so refreshing many
-connections at once tempts you to keep a registry of `Session` handles and
-iterate it (the pattern above) — which then needs `OnConnect`/`OnDisconnect`
-bookkeeping and dead-handle pruning. You don't need any of that. Two calls
-compose into a registry-free fan-out:
-
-1. **Join in `Mount`** with `ctx.Subscribe(topic)`. Because it runs in `Mount`,
-   the subscription is re-established automatically on reconnect.
-2. **Fan out from anywhere** with the `LiveHandler.Publish(topic, action, data)`
-   returned by `Handle()` — out-of-band (no `Context`), safe from any goroutine.
-   Every subscriber re-runs `action` against its own state, exactly like
-   `TriggerAction`, and re-renders.
-
-The `action` you publish is a normal controller method — typically a `Refresh`
-that reloads shared data into state:
-
-```go
-func (c *DashboardController) Refresh(s State, ctx *livetemplate.Context) (State, error) {
-    s.Stats = c.store.Snapshot() // re-read the shared source
-    return s, nil
-}
-```
-
-**Per-user (all of one user's tabs) — no configuration:**
-
-```go
-func (c *DashboardController) Mount(s State, ctx *livetemplate.Context) (State, error) {
-    // ctx.SelfTopic() is the ACL-exempt self-identity topic. For an
-    // authenticated user it is livetemplate.UserTopic(ctx.UserID()).
-    if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
-        return s, err
-    }
-    s.Stats = c.store.Snapshot()
-    return s, nil
-}
-
-// Background goroutine — refresh every tab of one user:
-handler.Publish(livetemplate.UserTopic("alice"), "Refresh", nil)
-```
-
-**Shared across all viewers (a developer topic) — requires an ACL.** Developer
-topics are **deny-all by default**: a connection may only subscribe if you
-configure [`WithTopicACL`](/reference/pubsub#topic-subscribe--publish-api) (or
-`WithOpenTopics` in trusted single-tenant tools). This is deliberate — a
-developer topic is cross-user, so its ACL is the only boundary.
-
-```go
-tmpl := livetemplate.New("dash",
-    livetemplate.WithTopicACL(func(topic, userID string, r *http.Request) (bool, error) {
-        return topic == "dashboard", nil // authorize the shared topic
-    }),
-)
-
-func (c *DashboardController) Mount(s State, ctx *livetemplate.Context) (State, error) {
-    if err := ctx.Subscribe("dashboard"); err != nil {
-        return s, err // surfaces an lvt:error envelope to the client if denied
-    }
-    s.Stats = c.store.Snapshot()
-    return s, nil
-}
-
-// Background goroutine — refresh every viewer, in every group:
-handler.Publish("dashboard", "Refresh", nil)
-```
-
-**Notes:**
-
-- The out-of-band dispatch response is a pure state update: the client receives
-  the re-rendered tree with no `meta.action` echo (unlike a client-initiated
-  action).
-- `Publish` is scoped to one `LiveHandler`'s subscribers. If a shared group
-  spans two separate handlers (e.g. a `/home` and a `/board` page backed by
-  different controllers), publish on each handler.
-- For horizontally scaled (multi-instance) deployments, configure
-  [`WithPubSubBroadcaster`](/reference/pubsub#setup) so topic fan-out crosses instances.
-
-## Thread Safety
-
-Session methods are thread-safe and can be called from any goroutine:
-
-```go
-// Safe: Multiple goroutines using session concurrently
-go func() { session.TriggerAction("update1", nil) }()
-go func() { session.TriggerAction("update2", nil) }()
-```
-
-However, you must protect access to the session field itself:
-
-```go
-type Controller struct {
-    session livetemplate.Session
-    mu      sync.Mutex
-}
-
-func (c *Controller) OnConnect(state State, ctx *livetemplate.Context) (State, error) {
-    c.mu.Lock()
-    c.session = ctx.Session()
-    c.mu.Unlock()
-    return state, nil
-}
-
-func (c *Controller) OnDisconnect() {
-    c.mu.Lock()
-    c.session = nil
-    c.mu.Unlock()
-}
-
-func (c *Controller) triggerFromBackground() {
-    c.mu.Lock()
-    session := c.session
-    c.mu.Unlock()
-
-    if session != nil {
-        session.TriggerAction("update", nil)
-    }
-}
-```
-
-## Security Model
-
-**Session is scoped to the current user only:**
-
-- `TriggerAction()` affects ALL connections for THIS user
-- There is no way to target other users
-- Prevents unauthorized cross-user actions
-- Safe to expose to controller logic
-
-**Why this design?**
-
-- Simpler mental model - "push to myself"
-- No accidental cross-user data leaks
-- No authorization checks needed in controller code
-
-For cross-user broadcasts (admin announcements, a shared dashboard), use a
-developer topic with [`WithTopicACL`](#fanning-out-to-many-sessions-without-a-handle-registry)
-— the ACL is the explicit authorization boundary `TriggerAction` deliberately
-lacks.
-
-## Multi-Tab/Multi-Device Behavior
-
-When a user has multiple tabs or devices connected:
-
-**Client Action (from Tab 1):**
-```
-User clicks button in Tab 1
-    └─► Tab 1's action method called
-        └─► action may call ctx.Publish(ctx.SelfTopic(), "RefreshTodos", nil)
-        └─► Tab 1 receives update
-        └─► Tab 2, Tab 3 receive the explicit peer action — but only if they Subscribed to ctx.SelfTopic() in Mount
-```
-
-> Cross-tab updates are explicit and two-step: subscribe to `ctx.SelfTopic()` in `Mount` (the ACL-exempt self-identity topic), then call `ctx.Publish(ctx.SelfTopic(), "ActionName", nil)` from the action that changed shared state. A connection that did not subscribe receives nothing — peer fan-out is opt-in.
-
-**Server Action (TriggerAction):**
-```
-Background job completes
-    └─► session.TriggerAction("jobComplete", data)
-        └─► ALL tabs receive the action via action method
-        └─► ALL tabs are updated simultaneously
-```
-
-## Disconnect & Reconnect Contract
-
-`TriggerAction` is **best-effort, not durable.** When a background goroutine
-calls `TriggerAction` during a brief WebSocket disconnect (network blip, tab
-throttling, cellular handoff), the payload is lost — the framework does not
-buffer or replay it. The cookie-bound `groupID` is stable across reconnects,
-so the *next* `TriggerAction` after the WebSocket comes back will reach the
-user, but the dispatch that fired during the gap is gone.
-
-This is a deliberate design — see the [TriggerAction reconnect-buffering proposal](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/proposals/triggeraction-reconnect-buffering.md).
-
-### Detecting the gap
-
-In **single-instance** mode, `TriggerAction` returns the typed sentinel
-`ErrSessionDisconnected` when the session has no local connections *and*
-the configured broadcaster (if any) does not implement
-`pubsub.GroupActionBroadcaster`. A plain `pubsub.Broadcaster` that lacks
-the `GroupActionBroadcaster` capability still triggers this sentinel —
-the type-assertion gate, not the presence of a broadcaster, is what
-matters:
-
-```go
-go func() {
-    for {
-        time.Sleep(tickRate)
-        if err := session.TriggerAction("tick", payload); err != nil {
-            if errors.Is(err, livetemplate.ErrSessionDisconnected) {
-                return // Clean shutdown — session is gone.
-            }
-            slog.Warn("TriggerAction transient failure", "err", err)
-            // continue or return depending on caller policy
-        }
-    }
-}()
-```
-
-In **multi-instance** mode (with a broadcaster that implements
-`pubsub.GroupActionBroadcaster`), `TriggerAction` returns `nil` even
-with zero local connections — the broadcaster may deliver the dispatch
-to another instance. A persistent PubSub outage logs publish-failure
-warnings but `TriggerAction` keeps returning `nil`, so the error return
-is **not** a reliable stop signal under multi-instance deployments.
-Goroutines must therefore impose their own lifetime bound.
-
-The simplest pattern is a **self-bounded** goroutine — finite
-iterations, no controller state, no `OnDisconnect` coordination
-required. The sketch below uses stand-in names (`tickRate`, `payload`);
-substitute your concrete tick interval and action data:
-
-```go
-func (c *Ctrl) OnConnect(state State, ctx *livetemplate.Context) (State, error) {
-    session := ctx.Session() // always non-nil in lifecycle methods; see handleWebSocket in mount.go
+func (c *JobController) OnConnect(state JobState, ctx *livetemplate.Context) (JobState, error) {
+    session := ctx.Session()
     go func() {
-        const maxTicks = 60 // pick a horizon appropriate to the job
-        for i := 0; i < maxTicks; i++ {
-            time.Sleep(tickRate)
-            // In multi-instance mode the error return is not a stop signal
-            // (TriggerAction returns nil with zero local connections), but
-            // it IS an observability hook for transient pubsub failures.
-            // Log at warn level rather than discarding. Single-instance
-            // callers MUST check for ErrSessionDisconnected and exit on
-            // it — see the example earlier in this section.
-            if err := session.TriggerAction("tick", payload); err != nil {
-                slog.Warn("TriggerAction failed", "err", err)
+        for i := 1; i <= 60; i++ {
+            select {
+            case <-ctx.Done(): // this WebSocket closed
+                return
+            case <-time.After(time.Second):
+            }
+            if err := session.TriggerAction("tick", map[string]interface{}{"n": i}); err != nil {
+                return
             }
         }
     }()
@@ -566,122 +35,116 @@ func (c *Ctrl) OnConnect(state State, ctx *livetemplate.Context) (State, error) 
 }
 ```
 
-For unbounded or externally-cancellable work, the goroutine needs a
-`context.CancelFunc` — but **do not** store that cancel on the
-controller as a single field. Controllers are singletons (one
-`*Controller` serves every session — see
-[controller-pattern.md](/reference/controller-pattern)), so a single `stopWork`
-slot is overwritten by the next user's `OnConnect`, and `OnDisconnect()`
-has no parameter to identify which session is disconnecting. Cancel
-funcs must be keyed by `groupID` (or similar per-session identifier) in
-a `sync.Map`, mirroring the `NotificationController` pattern in
-[controller-pattern.md](/reference/controller-pattern). Do **not** pass
-`*livetemplate.Context` to the goroutine — that context lives only for
-the duration of one action call.
+| Where you call `ctx.Session()` | What `TriggerAction` reaches |
+|---|---|
+| `Mount`, `OnConnect`, or an action over a WebSocket | Every connection in this connection's session |
+| An action over an HTTP POST | The open WebSockets of the request's session. The POST's own response isn't one of them |
+| An action that `TriggerAction` or a `Publish` started | The same session. The call works, and a method that triggers itself loops until the session disconnects |
 
-### Recovery contract: idempotent handlers + `OnConnect` re-spawn
+## Which connections it reaches
 
-Two rules cover the gap:
+A `Session` reaches one session group and no other. With the default authenticator that is every tab of one browser ([Sessions](/guides/sessions)). A custom authenticator decides the grouping ([Authentication](/reference/authentication)).
 
-1. **Push handlers must be idempotent.** A handler that runs once must
-   produce the same final state as one that runs twice. The
-   [reconnect-during-loading double-fire race documented under Implementation Notes in `patterns.md`](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/proposals/patterns.md#implementation-notes-accumulated-from-completed-sessions)
-   makes this concrete: if the client disconnects and reconnects while a
-   goroutine is still sleeping, two goroutines may race to dispatch — both
-   land successfully on the new connection. Idempotent handlers absorb
-   this; non-idempotent ones (counter increments, list appends, side
-   effects) corrupt state.
+Because a `Session` can't name another group, an action can't push to another user through it. Reaching other sessions takes a topic, and the topic's ACL is the check on who may listen ([Sync across tabs and users](/recipes/pubsub)).
 
-2. **Reconnect recovery lives in `OnConnect`.** Persisted state (any field
-   tagged `lvt:"persist"`) is restored before `OnConnect` runs on the new
-   connection. Use that state to detect "work was in flight when the prior
-   connection dropped" and re-spawn.
+| To reach | Use |
+|---|---|
+| The tabs of this session, from a goroutine | `session.TriggerAction` |
+| A signed-in user by ID, from anywhere | `ctx.Subscribe(ctx.SelfTopic())` in `Mount`, then `handler.Publish(livetemplate.UserTopic(id), action, data)` |
+| Every viewer of a page | A named topic and [`handler.Publish`](/recipes/server-push#updating-many-sessions) |
 
-   **Load-bearing requirement:** the field backing the predicate below
-   (`state.InProgress()` in the sketch) **must** carry the `lvt:"persist"`
-   tag. Unpersisted fields reset to their zero value on reconnect, so the
-   re-spawn guard would never fire — a silent footgun that makes the
-   recovery pattern look like it's working in single-render tests but
-   silently fail in production.
+Don't keep a map of `Session` values keyed by user to do the second row's job. The topic needs no `OnConnect` and `OnDisconnect` bookkeeping, and it signs up again by itself on reconnect because `Mount` runs again.
 
-   ```go
-   // Sketch with stand-in names — substitute your concrete state type
-   // and predicate (InProgress, runWork, JobID).
+With several instances, a broadcaster that implements `pubsub.GroupActionBroadcaster` also sends the call to the other instances, which run it on their own connections for that session ([Scaling](/guides/scaling)).
 
-   type State struct {
-       JobID   string `lvt:"persist"` // identifies the in-flight job
-       Loading bool   `lvt:"persist"` // backing field for the predicate below
-       // ... other fields ...
-   }
+## What the triggered action can do
 
-   // Both fields above MUST carry lvt:"persist" or this method returns
-   // false on every reconnect (Loading would reset to its zero value)
-   // and the re-spawn guard never fires.
-   func (s State) InProgress() bool { return s.Loading }
+The action is an ordinary controller method. It runs once on each connection in the session, against that connection's state, and each connection gets its own update.
 
-   func (c *Ctrl) OnConnect(state State, ctx *livetemplate.Context) (State, error) {
-       // Re-spawn whenever state shows in-flight work. On a fresh new-connect,
-       // InProgress() is the zero value (false), so this is a no-op. On
-       // reconnect, restored persisted state reflects whatever the prior
-       // connection committed.
-       if !state.InProgress() {
-           return state, nil
-       }
-       // Local capture — the goroutine holds this reference for the duration
-       // of the work. No need to store on the controller like the timer
-       // examples above; this re-spawn is one-shot per OnConnect call.
-       session := ctx.Session()
-       // runWork must (a) be idempotent across multiple OnConnect re-spawns
-       // (the same JobID may be respawned if the client reconnects mid-flight)
-       // and (b) terminate cleanly — either by exiting on
-       // ErrSessionDisconnected (single-instance) or by bounding its
-       // iteration count (multi-instance). See the canonical goroutine
-       // patterns earlier in this section.
-       go runWork(session, state.JobID)
-       return state, nil
-   }
-   ```
+| In the triggered action | Behaviour |
+|---|---|
+| `ctx.GetString` and the other getters | Read the `data` map. The library copies the map's top level when you call `TriggerAction`, so reusing the map afterwards is safe |
+| Returned state | Saved like any action's, then rendered |
+| Returned error | Logged as a warning. The state stays as it was, nothing renders, and the user sees no error |
+| `ctx.Publish` | Dropped, and logged as an error. This stops one publish from setting off another on every peer |
+| `livetemplate.Async` | Ignored, with a warning in the log |
+| `ctx.Session().TriggerAction` | Allowed |
+| `ctx.Done()` | Not tied to the connection. Don't wait on it to stop work |
+| `ctx.Redirect`, `ctx.SetCookie` | Return `ErrNoHTTPContext` |
+| Message rate limit | Not applied |
 
-**Prefer the `state.InProgress()` check in the recipe above over
-`ctx.IsReconnect()`.** The state-predicate check covers both fresh
-connects and reconnects without needing to disambiguate them, and
-sidesteps the subtle helper semantics described below.
+## Thread safety
 
-`ctx.IsReconnect()` has non-obvious semantics worth knowing if you do
-reach for it directly: it returns `true` whenever any persisted state
-was restored, **including the normal initial-HTTP-GET → WS flow** — not
-only post-blip reconnects. (The framework persists state at the end of
-the HTTP-path `Mount` and restores it when the WS opens, so the first
-WS `OnConnect` after a fresh page load also sees `IsReconnect() == true`.)
-This behavior requires at least one `lvt:"persist"` field on the state
-struct; states with no persist fields always produce
-`IsReconnect()==false` because there is nothing to restore. Pairing with
-`ctx.IsNewConnect()` only distinguishes "brand-new WS session with no
-persisted history at all" from "any persisted state was restored" — it
-does **not** separate "first WS after page load" from "WS resumed after
-a blip," since both have persisted state and so both produce
-`IsReconnect()==true, IsNewConnect()==false`. See the [Controller
-Pattern reference](/reference/controller-pattern) for the full semantics.
+`TriggerAction` is safe to call from any goroutine, and a `Session` value is safe to share between goroutines. The call only queues the action. Each connection then runs its queue one item at a time, so a triggered action never runs alongside a click on the same connection.
 
-### When the contract is not enough
+The controller is the part to be careful with. One controller value serves every session, so a `session` field on it holds whichever session connected last. `OnDisconnect()` takes no arguments and can't say which session left.
 
-If you have a push that genuinely *cannot* be made idempotent (strict
-once-only audit log, paid-API result stream, etc.) the implicit contract
-is not enough. Open a new issue referencing
-[#342](https://github.com/livetemplate/livetemplate/issues/342) and
-describing the exact non-idempotency. The
-[buffering proposal](https://github.com/livetemplate/livetemplate/blob/v0.27.1/docs/proposals/triggeraction-reconnect-buffering.md)
-captures the design sketch for the durable variant that would solve it,
-gated on a real use case.
+- Keep the `Session` in the goroutine's closure, as the example above does.
+- If code outside the goroutine has to stop it, keep the cancel functions in a `sync.Map` keyed by `ctx.GroupID()`.
+- In `OnConnect` and in an action over a WebSocket, `ctx.Done()` fires when that WebSocket closes. In an action over an HTTP POST it fires when the request ends.
 
-## Distributed Deployments
+## What the call returns
 
-In multi-instance deployments, `TriggerAction()` automatically publishes to Redis so all instances can update their local connections. See the [PubSub Reference](/reference/pubsub) for setup, channel schema, and subscription lifecycle.
+| Situation | Returns |
+|---|---|
+| `action` is `""` | An error |
+| One instance, and the session has no open connection | An error wrapping `livetemplate.ErrSessionDisconnected` |
+| The session has an open connection on this instance | `nil`. The action waits in each connection's queue |
+| The broadcaster is a `GroupActionBroadcaster` | `nil`, always. A connection may be open on another instance |
+| The broadcaster is a `GroupActionBroadcaster` and its publish fails | `nil`, with a warning in the log |
 
-## See Also
+So the error stops a goroutine on one instance and tells it nothing on several. Give every loop its own bound as well: a count, or a context you cancel.
 
-- [Controller+State Pattern](/reference/controller-pattern) - Core architecture pattern
-- [Session Reference](/reference/session) - Session stores and connection management
-- [Authentication Reference](/reference/authentication) - User identification and custom authenticators
-- [PubSub Reference](/reference/pubsub#topic-subscribe--publish-api) - Topic grammar, ACL, and out-of-band `handler.Publish`
-- [Scaling Guide](/guides/scaling) - Horizontal scaling with Redis
+```go
+if err := session.TriggerAction("tick", data); err != nil {
+    if errors.Is(err, livetemplate.ErrSessionDisconnected) {
+        return // no tab left
+    }
+    slog.Warn("TriggerAction failed", "err", err)
+}
+```
+
+A broadcaster that lacks `GroupActionBroadcaster` counts as one instance here.
+
+## Disconnects and reconnects
+
+`TriggerAction` doesn't buffer or replay. A call made while a tab's WebSocket is down never reaches that tab. The session's group ID lives in a cookie and survives the reconnect, so the next call does.
+
+Two rules cover the gap.
+
+**Make pushed actions safe to run twice.** A tab can reconnect while the first goroutine is still running. If `OnConnect` starts a second one, both push to the new connection. An action that sets a value absorbs that. One that increments a counter or appends to a list doesn't.
+
+**Restart work in `OnConnect`, from saved state.** The library restores fields tagged `lvt:"persist"` before `Mount` and `OnConnect` run on the new connection ([Sessions](/guides/sessions#fields-that-survive-a-reload)).
+
+```go
+type JobState struct {
+    JobID   string `lvt:"persist"`
+    Running bool   `lvt:"persist"`
+}
+
+func (c *JobController) OnConnect(state JobState, ctx *livetemplate.Context) (JobState, error) {
+    if !state.Running {
+        return state, nil
+    }
+    go c.watchJob(ctx.Session(), state.JobID)
+    return state, nil
+}
+```
+
+Both fields need the tag. Without it `Running` is false on every reconnect and the goroutine never restarts.
+
+There is no once-only delivery. For a push that can't run twice, such as an audit entry, keep the result in your own store and read it in `Mount`.
+
+<details class="more">
+<summary>Why not check ctx.IsReconnect()</summary>
+
+Check the saved state, as above. `ctx.IsReconnect()` is also true on the first WebSocket after an ordinary page load, so it can't tell that from a connection that came back after a dropped network. [Controller and state](/reference/controller-pattern#onconnect) explains why.
+
+</details>
+
+## Next steps
+
+- [Server push and slow work](/recipes/server-push) — `Async`, a timer and a dashboard, running.
+- [Sync across tabs and users](/recipes/pubsub) — topics, for reaching other sessions.
+- [Controller and state](/reference/controller-pattern) — `OnConnect`, `OnDisconnect` and when each runs.
+- [Scaling](/guides/scaling) — the broadcaster, for several instances.

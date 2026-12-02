@@ -25,16 +25,19 @@ import (
 // snippet stops containing its symbol and this fails.
 func TestUIPatternDocPageRenders(t *testing.T) {
 	cases := []struct {
-		page    string // path under /recipes/ui-patterns/ (also the /apps/ui-patterns/ embed path)
+		page    string // path under /recipes/ui-patterns/
+		embed   string // path under /apps/ui-patterns/ of a demo the page embeds
 		wantSym string // a symbol the region= handler include must surface
 	}{
-		{"forms/click-to-edit", "func clickToEditHandler"},
-		{"lists/delete-row", "func deleteRowHandler"},
-		{"search/active-search", "func activeSearchHandler"},
-		{"loading/lazy-loading", "func lazyLoadingHandler"},
-		{"navigation/modal-dialog", "func modalDialogHandler"},
-		{"feedback/animations", "func animationsHandler"},
-		{"realtime/multi-user-sync", "func multiUserSyncHandler"},
+		{"forms/click-to-edit", "forms/click-to-edit", "func clickToEditHandler"},
+		{"forms/form-reset", "forms/preserve-inputs", "func preserveInputsHandler"},
+		{"lists/pagination", "lists/infinite-scroll", "func clickToLoadHandler"},
+		{"lists/delete-row", "lists/delete-row", "func deleteRowHandler"},
+		{"search/active-search", "search/active-search", "func activeSearchHandler"},
+		{"loading/lazy-loading", "loading/lazy-loading", "func lazyLoadingHandler"},
+		{"navigation/modal-dialog", "navigation/modal-dialog", "func modalDialogHandler"},
+		{"feedback/animations", "feedback/animations", "func animationsHandler"},
+		{"realtime/presence", "realtime/multi-user-sync", "func multiUserSyncHandler"},
 	}
 
 	for _, tc := range cases {
@@ -43,7 +46,7 @@ func TestUIPatternDocPageRenders(t *testing.T) {
 			defer cancel()
 			consoleErrs := captureConsoleErrors(ctx)
 
-			embed := `.tinkerdown-embed-lvt[data-embed-path="/apps/ui-patterns/` + tc.page + `"]`
+			embed := `.tinkerdown-embed-lvt[data-embed-path="/apps/ui-patterns/` + tc.embed + `"]`
 			var embedText, bodyText string
 			if err := chromedp.Run(ctx,
 				chromedp.Navigate(baseURL()+"/recipes/ui-patterns/"+tc.page),

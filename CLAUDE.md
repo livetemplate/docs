@@ -11,21 +11,17 @@ reversals**. It applies to PR descriptions too.
 `scripts/voice-check.sh` catches the countable tells. It will not catch a page
 that is merely flat — that part is on you.
 
-## Never hand-edit a mirrored page
+## Never hand-edit a changelog page
 
-A page with an upstream `source_repo` in its front matter is overwritten
-wholesale by `cmd/sync` on the next release (`cmd/sync/sync.go`, `os.WriteFile`).
-Editing it here is work that gets thrown away. Fix it in the source repo.
+`content/changelog/{livetemplate,client,cli}.md` are copied from each repo's
+`CHANGELOG.md` by `cmd/sync` on every release (`content/_meta/source-of-truth.yaml`),
+and the copy overwrites the file. Fix a changelog in its source repo.
 
-- Mirrored: `content/reference/*`, `content/changelog/*`, `content/guides/*`
-  (except `index.md`), `content/cli/*`, `content/client/*`, `content/contributing/*`
-  **except `contributing/examples.md`** — livetemplate/examples is archived, so
-  that page is docs-native
-- Docs-native: `content/index.md`, `content/getting-started/*`,
-  `content/recipes/**` (including `recipes/apps/*`), the section `index.md` files
-
-`content/_meta/source-of-truth.yaml` is the machine-readable mapping and the
-authority when it and `source-of-truth.md` disagree.
+Every other page is written here. The guides, reference, CLI, client and
+contributing pages were mirrored until 2026-11-29; they were copied one last
+time and are now ordinary docs pages (`docs/plans/2026-11-29-content-design.md`).
+Pages listed in `scripts/voice-pending.txt` are waiting for their rewrite, and
+`voice-check.sh` skips them until then.
 
 ## Builds and tests
 

@@ -11,7 +11,7 @@ import (
 
 // FlashController demonstrates flash messages for page-level notifications.
 //
-// Flash messages are per-connection and show once (cleared after render).
+// Flash messages are per-connection and stay until cleared or expired (WebSocket).
 // They don't affect ResponseMetadata.Success (unlike field validation errors).
 //
 // Common flash keys: "success", "error", "info", "warning"
@@ -147,14 +147,6 @@ func main() {
 	}
 
 	log.Printf("Server starting on http://localhost:%s", port)
-	log.Println("")
-	log.Println("Flash Message Types:")
-	log.Println("  - success: Green notification (e.g., 'Item added')")
-	log.Println("  - error:   Red notification (e.g., 'Something went wrong')")
-	log.Println("  - warning: Yellow notification (e.g., 'Item exists')")
-	log.Println("  - info:    Blue notification (e.g., 'Item removed')")
-	log.Println("")
-	log.Println("Note: Flash messages show once and are cleared after each action.")
 	log.Println("")
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {

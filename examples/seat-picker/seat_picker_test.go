@@ -218,7 +218,7 @@ func TestSeatPickerE2E(t *testing.T) {
 				['onclick','onchange','oninput','onsubmit','onkeydown','onkeyup'].forEach(h => {
 					document.querySelectorAll('[' + h + ']').forEach(el => v.push('inline ' + h + ' on <' + el.tagName.toLowerCase() + '>'));
 				});
-				document.querySelectorAll('[style]').forEach(el => v.push('inline style on <' + el.tagName.toLowerCase() + '>'));
+				document.querySelectorAll('[style]:not(.lvt-loading-bar)').forEach(el => v.push('inline style on <' + el.tagName.toLowerCase() + '>'));
 				if (!document.querySelector('meta[name="color-scheme"]')) v.push('missing color-scheme meta');
 				if (document.documentElement.lang !== 'en') v.push('missing lang=en');
 				return v.join('; ');

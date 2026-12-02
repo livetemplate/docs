@@ -50,16 +50,13 @@ var (
 )
 
 func (c *URLFiltersController) Mount(state URLFiltersState, ctx *livetemplate.Context) (URLFiltersState, error) {
-	// ctx.Action() == "" means this is a GET navigation (initial load or SPA
-	// link click), not a POST action. Only read URL query params on GET to
-	// avoid clobbering state from an in-flight action.
-	if ctx.Action() == "" {
-		if s := ctx.GetString("status"); s != "" && validStatuses[s] {
-			state.Status = s
-		}
-		if s := ctx.GetString("sort"); s != "" && validSorts[s] {
-			state.Sort = s
-		}
+	// Mount's ctx carries the URL query on every path: page load, link
+	// click, WebSocket connect and the Mount that precedes a form POST.
+	if s := ctx.GetString("status"); s != "" && validStatuses[s] {
+		state.Status = s
+	}
+	if s := ctx.GetString("sort"); s != "" && validSorts[s] {
+		state.Sort = s
 	}
 	// Always recompute the item list so the initial render (with defaults)
 	// and any subsequent action both see fresh data.

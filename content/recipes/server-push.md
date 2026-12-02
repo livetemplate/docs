@@ -1,109 +1,129 @@
 ---
-title: "Server push"
-description: "Push updates from server-owned work — goroutines, timers, subscriptions, background jobs — to one session with session.TriggerAction, or to many sessions at once with a shared topic + out-of-band handler.Publish."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/server-push.md
+title: "Server push and slow work"
+description: "Keep the page responsive while slow work runs with Async and .lvt.Pending, push updates from background goroutines with session.TriggerAction, and reach many sessions at once with handler.Publish."
 ---
 
-# Server push
+# Server push and slow work
 
-Most updates start with a client: a user clicks, the action runs, the framework
-diffs and patches. **Server push is for the other case** — when *server-owned*
-work finishes and needs to reach a session's live connections without any client
-request: a background job completes, a subscription delivers an event, a timer
-ticks.
+Keep a page responsive while a slow call runs, and update live pages from work the server starts on its own: a timer, a background job, a webhook.
 
-`session.TriggerAction(action, data)` dispatches a named action into all of a
-session's live connections, exactly as if the client had invoked it — the same
-diff-and-patch pipeline, just enqueued from the server side.
+## Slow work from a click
 
-> **Slow work started by a click does not belong here.** If a user action kicks off
-> the work and its result goes back to the same connection, use
-> [`livetemplate.Async`](/reference/api#async) instead: it runs the work off the
-> event loop, re-enters the loop to apply the result, and cancels itself if the
-> connection drops — one method, no goroutine and no second action to name. Server
-> push is for work the client did not ask for.
->
-> Everything on this page remains the right tool when the work **starts** outside an
-> action handler (`Mount`, `OnConnect`, a webhook, a timer), **reports progress
-> repeatedly** rather than completing once, or must reach **connections other than
-> the one that started it**. `Async` covers none of those — it is action-handler-only,
-> one-shot, and scoped to the originating connection.
-
-## Triggering an action from server-owned work
-
-Grab the session with `ctx.Session()` while you're still on a connection, then
-hand it to whatever runs later — a goroutine, a timer callback, a job-result
-handler:
-
-```go
-func (c *Controller) OnConnect(state State, ctx *livetemplate.Context) (State, error) {
-    session := ctx.Session()
-    go func() {
-        result := fetchSlowData()                 // background work, no client involved
-        _ = session.TriggerAction("DataLoaded", map[string]any{"value": result})
-    }()
-    return state, nil
-}
-
-func (c *Controller) DataLoaded(state State, ctx *livetemplate.Context) (State, error) {
-    state.Value = ctx.GetString("value")          // ordinary action — re-render from new state
-    return state, nil
-}
+```embed-lvt path="/apps/greet-async/" upstream="http://localhost:9091" height="130px"
 ```
 
-`DataLoaded` is a normal action method; the only difference is *who* enqueued it.
-Typical sources of a server push: a completed background job, an incoming
-subscription or webhook event, a periodic timer.
+Type a name and press the button. It reads "Loading..." for most of a second.
 
-## Routed by session, not by topic
+```go include="/examples/greet-async/greet.go"
+```
 
-`TriggerAction` reaches a session's connections by **group ID** — it does not use
-topics, and the receiver does **not** need to have called `Subscribe`. That makes
-it independent of [Pubsub](/recipes/pubsub): pubsub is "an action fans out to
-*peers who opted in* via a topic"; server push is "server-owned work pushes to
-*one session's* connections."
+```html
+<button {{if .lvt.Pending}}type="button" aria-busy="true" disabled{{else}}name="greet"{{end}}>
+    {{if .lvt.Pending}}Loading...{{else}}Say hi{{end}}
+</button>
+```
 
-## Fanning out to many sessions at once
+`livetemplate.Async` takes two functions. `work` runs in a goroutine and returns a result. `apply` runs once `work` is done and writes the result into state, and the page re-renders.
 
-`TriggerAction` targets **one** session group. When a single background event
-must refresh **many** sessions — every viewer of a shared dashboard, every tab of
-every user — don't keep a registry of `Session` handles and loop over it. Two
-calls give you a fan-out with no registry at all:
+`.lvt.Pending` is true on the render that follows the action and false once `apply` has run, so the template needs no `Loading` field.
 
-1. Every connection **joins a shared topic in `Mount`** with `ctx.Subscribe(topic)`
-   (reconnect-durable, because `Mount` re-runs on reconnect).
-2. A background goroutine calls the handler's out-of-band
-   **`handler.Publish(topic, action, data)`** — no `Context`, safe from anywhere.
-   Every subscriber, across every session group, re-runs `action` and re-renders.
+<details class="more">
+<summary>What Async does for you, and its limits</summary>
 
-The demo below runs **one** `time.Ticker`. On each tick it updates shared state
-and calls `handler.Publish("dashboard", "Refresh", nil)`. Open it in two tabs —
-both advance in lockstep, driven by that single goroutine, with no per-tab timer.
+- **The connection closing cancels it.** `work` gets a `context.Context` that ends when the connection closes, and `apply` then never runs.
+- **`apply` sees the latest state**, including edits from actions that ran while `work` did. Change only the fields it owns.
+- **Only the connection that clicked re-renders.** For the session's other tabs, take `session := ctx.Session()` in the action and call `session.TriggerAction` from `apply` ([below](#pushing-from-a-goroutine)).
+- **Only action handlers can use it.** The library ignores and logs `Async` in `Mount`, in `OnConnect`, and in an action that a `Publish` or `TriggerAction` started.
+- **It needs a WebSocket.** Over plain HTTP the work is dropped, and the page shows only what the action itself changed ([Transports and no JavaScript](/recipes/progressive-enhancement/)).
+- **`apply` has no `*Context`**, so it can't set a flash, a cookie or a redirect. Use two actions and `TriggerAction` for that, as [Async operations](/recipes/ui-patterns/loading/async-operations) does.
+
+</details>
+
+## Pushing from a goroutine
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    press["Click Start Timer"] e1@--> start["StartTimer starts a goroutine"]
+    start e2@--> trig["Each second: TriggerAction(tick)"]
+    trig e3@--> tick["Tick runs on each tab of the session"]
+    tick e4@--> seen["Every tab shows the new count"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
+    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    class press browser
+    class start,trig,tick server
+    class seen result
+```
+
+```embed-lvt path="/apps/ui-patterns/realtime/server-push" upstream="http://localhost:9091" height="400px"
+```
+
+Click Start, and the count rises once a second.
+
+```go include="/examples/patterns/handlers_realtime.go" region="server-push"
+```
+
+```go include="/examples/patterns/state_realtime.go" region="server-push-state"
+```
+
+Take the session with `ctx.Session()` while still in the action, and hand it to the goroutine. `session.TriggerAction("tick", data)` runs `Tick` as if the client had sent it, on every connection in the session, so a second tab of the same browser counts along ([Sessions](/guides/sessions) says which tabs share one).
+
+<details class="more">
+<summary>Starting outside an action</summary>
+
+The goroutine can start outside an action too. [Lazy loading](/recipes/ui-patterns/loading/lazy-loading) starts one in `OnConnect` to send the page at once and push the slow part in later.
+
+</details>
+
+<details class="more">
+<summary>When the goroutine stops</summary>
+
+On one instance, `TriggerAction` returns an error once the session has no open tab, and the loop returns on it.
+
+With [several instances](/guides/scaling#pubsub-across-instances) and a shared broadcaster, it returns nil, because a tab may be open on another instance. It also returns nil while the broadcaster is down. So the demo's loop stops after ten ticks as well. Give a long-running goroutine its own bound, or a context you cancel.
+
+</details>
+
+## Updating many sessions
 
 ```embed-lvt path="/apps/live-dashboard/" upstream="http://localhost:9091" height="420px"
 ```
 
-Because a shared topic is cross-user, subscribing to a developer topic is
-**deny-all by default** — the handler authorizes it with `WithTopicACL`, the one
-security boundary such a topic has. (Joining your *own* `ctx.SelfTopic()` to reach
-just your own tabs needs no ACL.) See the
-[server actions reference](https://github.com/livetemplate/livetemplate/blob/main/docs/references/server-actions.md)
-for the full pattern and the per-user vs shared-group distinction.
+Open the dashboard in two tabs, and both advance together. Every connection subscribes to the `"dashboard"` topic in `Mount`, and one ticker publishes to it:
 
-| Need | Use |
+```go include="/examples/live-dashboard/handler.go" region="ticker"
+```
+
+`handler` is the value `tmpl.Handle` returns. Its `Publish` needs no `Context`, is safe to call from any goroutine, and reaches every subscriber, since there is no sender to skip. The topic needs an [ACL entry](/recipes/pubsub#allowing-a-named-topic) like any named topic.
+
+## Which call to use
+
+| Who starts the work | Use |
 |---|---|
-| A background goroutine / timer / job should push to **one session's** connections | `session.TriggerAction("...", data)` (this page) |
-| A background goroutine should refresh **many** sessions at once | `ctx.Subscribe(topic)` in `Mount` + out-of-band `handler.Publish(topic, ...)` (above) |
-| A user action should also update peer tabs after it succeeds | [Pubsub](/recipes/pubsub) — `Subscribe` / `Publish` |
-| The current connection should update from its own action | Return the new state from the action |
+| A click, with one result for the same tab | `Async`, with `{{.lvt.Pending}}` in the template |
+| A click, and the result needs a flash, a cookie or a redirect | Two actions: start a goroutine, finish with `TriggerAction` |
+| `Mount`, `OnConnect`, a timer or a webhook, for one session | `session.TriggerAction` from a goroutine |
+| A click, with progress reported more than once | `session.TriggerAction` from a goroutine, once per step |
+| Background work for many sessions | `Subscribe` to a topic in `Mount`, `handler.Publish` from the goroutine |
+| An action, for the user's other tabs or other users | `ctx.Publish` ([Sync across tabs and users](/recipes/pubsub)) |
 
-## What next?
+## Next steps
 
-- [Server Push pattern](/recipes/ui-patterns/realtime/server-push) — a live demo:
-  a background goroutine calling `TriggerAction` once per second.
-- [Live dashboard](https://github.com/livetemplate/docs/tree/main/examples/live-dashboard)
-  — the source for the many-sessions demo above: one goroutine, `handler.Publish`,
-  every viewer refreshed.
-- [Pubsub](/recipes/pubsub) — the peer fan-out side: `Subscribe` + `Publish`.
-- [Login](/recipes/login/) — pushes a completed background result to the browser.
+- [When HTML isn't enough](/guides/progressive-complexity) — when to add an `lvt-*` attribute, and which one.
+
+## Recipes and patterns
+
+- [Async Operations](/recipes/ui-patterns/loading/async-operations) — a loading, success and error state for a slow call.
+- [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — a server-driven bar, one `TriggerAction` per step.
+- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — load slow data after the page shows.
+- [Login](/recipes/login/) — `OnConnect` pushes a welcome message with `TriggerAction`.
+
+## Reference
+
+- [Async](/reference/api#async) — the `Async` signature and its rules.
+- [Server Actions](/reference/server-actions) — `Session`, `TriggerAction`, and what happens on disconnect.

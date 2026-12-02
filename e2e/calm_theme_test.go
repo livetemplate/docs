@@ -118,6 +118,9 @@ func TestCalmThemeAcceptance(t *testing.T) {
 					emulation.SetDeviceMetricsOverride(width, 900, 1.0, false),
 					chromedp.Navigate(baseURL()+path),
 					chromedp.WaitReady("body", chromedp.ByQuery),
+					// The probe reads fonts, so wait for the site stylesheet and
+					// its web fonts before measuring.
+					waitFor(`getComputedStyle(document.body).fontFamily.includes('IBM Plex') && document.fonts.status === 'loaded'`),
 					// The landing's live embeds mount and grow after load; measuring
 					// before they settle reads a page that never existed.
 					chromedp.Sleep(2500*time.Millisecond),

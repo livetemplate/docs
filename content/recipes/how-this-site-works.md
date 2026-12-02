@@ -1,42 +1,38 @@
 ---
-title: "How This Docs Site Works (Meta)"
-description: "How the LiveTemplate docs site dogfoods tinkerdown, embedded recipe apps, mirrored source docs, and live data sources."
+title: "How This Site Works"
+description: "How a docs page with a live demo is put together, and where the changelog pages come from."
 ---
 
-# How This Docs Site Works (Meta)
+# How This Site Works
 
-A docs site for a framework should answer the implicit question every visitor brings: *"OK, but is this thing real? Could I actually build something with it?"*. The most honest answer is to be one yourself.
+Every demo on this site is a real app running on the server that sent the page. This page shows how a page and its demo reach the browser, the two blocks that read live data, and where the changelog pages come from.
 
-This site is a [tinkerdown](https://github.com/livetemplate/tinkerdown) app — markdown files, one configuration file, no React. tinkerdown renders every page you see, running on top of LiveTemplate. The bug-finding loop is a feedback cycle: building the docs uncovers latent issues in the framework, and we fix them in the framework rather than working around them in the site.
-
-## The shape of the dogfood loop
+## A page with a live demo
 
 ```mermaid
-flowchart LR
-    Author([Author writes markdown]) --> Site[livetemplate/docs<br/>site repo]
-    Site --> Fly[fly.io deploy<br/>tinkerdown serves]
-    Fly --> Reader([Reader hits the page])
-    Reader -->|finds a bug| Issue[GitHub issue or e2e failure]
-    Issue --> Tink[livetemplate/tinkerdown<br/>generic fix lands]
-    Tink -->|new release| Site
-    Site --> Sync[GitHub Action sync<br/>from source repos]
-    Sync --> Site
-
-    style Tink fill:#fff3cd,stroke:#ffc107
-    style Issue fill:#f8d7da,stroke:#dc3545
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    reader["A reader opens a page"] e1@--> docs["tinkerdown renders the Markdown"]
+    docs e2@--> demo["The site binary runs the demo app"]
+    demo e3@--> docs
+    docs e4@--> reader
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef app fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class reader you
+    class demo app
 ```
 
-Concrete examples this site found and the framework absorbed:
+Two processes run in one container. [tinkerdown](https://github.com/livetemplate/tinkerdown) serves the Markdown in `content/` as pages. The site binary, `cmd/site`, serves every demo app from `examples/` under `/apps/`.
 
-- **`ws://` for HTTPS pages** (G11) — every interactive block silently failed under HTTPS. The site was the first HTTPS-served tinkerdown deployment with `lvt-source` blocks; the bug had no other discovery path.
-- **gzip empty-stream tail** — `compressionMiddleware`'s deferred `gz.Close()` flushed a 23-byte trailing gzip frame that Chrome rejected as `ERR_CONTENT_DECODING_FAILED`. Caught when the patterns reverse-proxy started erroring.
-- **CSS source-order specificity** for theme overrides — token customisation was being defeated by tinkerdown's own default CSS being declared *after* the override.
+A page places a demo with an `embed-lvt` code fence that names the app's path, such as `/apps/counter/`. tinkerdown fetches the app's HTML from the site binary and puts it in the page. Because tinkerdown also proxies `/apps/` to the site binary, the demo's clicks and its WebSocket reach the app itself.
 
-None of these would have surfaced in unit tests. They needed a real, reasonably-trafficked site running with real assets.
+On every pull request, CI builds the container and runs the browser tests against it. A push to `main` deploys it to fly.io.
 
-## Live numbers from this very page
-
-The catalog this site exposes is itself driven by the same `lvt-source="patterns"` REST binding the site uses everywhere:
+## The pattern catalog
 
 ```lvt
 <div lvt-source="patterns">
@@ -44,31 +40,76 @@ The catalog this site exposes is itself driven by the same `lvt-source="patterns
     <p><mark>{{.Error}}</mark></p>
     {{else}}
     <p data-test="meta-summary">
-        Right now: <strong>{{len .Data}}</strong> pattern categories, served from
-        the docs-site recipes binary's <code>/apps/ui-patterns/api/index.json</code>
-        endpoint, cached 5 minutes at the docs-site edge.
+        Right now: <strong>{{len .Data}}</strong> pattern categories.
     </p>
     {{end}}
 </div>
 ```
 
-That number isn't hardcoded. It's a server-side template render, executed when this page loaded, against a live JSON endpoint of the same docs binary that's serving you this page.
+The server filled in that number from a JSON endpoint on the site binary, `/apps/ui-patterns/api/index.json`. The [UI pattern catalog](/recipes/ui-patterns/) is the same kind of block, an `lvt` code fence whose `lvt-source="patterns"` attribute names a source in the site's `tinkerdown.yaml`:
 
-## What's in the site that isn't in tinkerdown core
+```yaml
+sources:
+  patterns:
+    type: rest
+    from: http://localhost:9091/apps/ui-patterns/api/index.json
+    result_path: categories
+    cache:
+      ttl: 5m
+```
 
-A few site-specific moving parts live in the [`livetemplate/docs`](https://github.com/livetemplate/docs) repo, not in tinkerdown itself:
+tinkerdown fetches the JSON on the server and keeps it for five minutes. A new pattern can take that long to appear in the catalog.
 
-| Piece | Lives in | Why not in tinkerdown |
-|---|---|---|
-| Source-of-truth matrix (which repo owns which doc) | `content/_meta/source-of-truth.{md,yaml}` | Specific to *this* docs site's content layout |
-| Sync program (cross-repo content mirror) | `cmd/sync/` (Go) | Specific to this site's release-tag-driven sync model |
-| GitHub Actions sync workflow | `.github/workflows/sync.yml` | Per-deployment ops choice |
-| Recipes content (this page included) | `content/recipes/` | Just markdown |
+## Live releases
 
-Everything else — proxy routing, theme tokens, mermaid bundling, `lvt-source` REST, `wss://` scheme detection, edit-on-GitHub links — lives in tinkerdown as **generic features**. The discipline is: *if the site needs it, tinkerdown should provide it for any site*.
+```lvt
+<div lvt-source="releases" class="releases-feed">
+    {{if .Error}}
+    <p><mark>Could not fetch releases: {{.Error}}</mark></p>
+    <p>The GitHub API rate-limits unauthenticated requests to 60/hour. If you're seeing this and the docs site has been busy, try again in a few minutes — or visit <a href="https://github.com/livetemplate/livetemplate/releases">the releases page directly</a>.</p>
+    {{else if not .Data}}
+    <p>No releases found.</p>
+    {{else}}
+    <p data-test="releases-summary">Showing the latest <strong>{{len .Data}}</strong> releases of <code>livetemplate/livetemplate</code>.</p>
+    <table>
+        <thead>
+            <tr><th>Tag</th><th>Published</th><th>Highlights</th></tr>
+        </thead>
+        <tbody>
+            {{range .Data}}
+            <tr data-test="release-row" data-tag="{{.TagName}}">
+                <td><a href="{{.HtmlUrl}}"><strong>{{.TagName}}</strong></a></td>
+                <td>{{.PublishedAt}}</td>
+                <td>
+                    {{if .Name}}<em>{{.Name}}</em>{{end}}
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    {{end}}
+</div>
+```
 
-## Reading list
+That table comes from the GitHub Releases API. The block is the same as the catalog's, bound to a source with a different URL:
 
-- [How a LiveTemplate Update Flows](/recipes/architecture-flow) — what happens between a click and a DOM patch
-- [Live Framework Releases](/recipes/live-releases) — proves a 2nd REST source works
-- [The UI pattern recipes catalog itself](/recipes/ui-patterns/) — recipe 1, doubled as the catalog page
+```yaml
+sources:
+  releases:
+    type: rest
+    from: https://api.github.com/repos/livetemplate/livetemplate/releases
+    cache:
+      ttl: 1h
+```
+
+GitHub allows 60 requests an hour without a token. Because of the one-hour cache, each machine asks once an hour.
+
+## Where the changelogs come from
+
+The three [changelog](/changelog) pages are copies of each repository's `CHANGELOG.md`. When the library, the client or the CLI releases, `cmd/sync` copies the file and opens a pull request here. The docs repository is the only home of every other page.
+
+## Next steps
+
+- [How a page updates](/getting-started/mental-model): what happens between a click and a patch to the page.
+- [UI pattern catalog](/recipes/ui-patterns/): the page the patterns source feeds.
+- [Changelog](/changelog): release history for the library, the client and the CLI.

@@ -8,8 +8,9 @@ mirrored pages are M2, planned once M1 lands. Restyling the docs pages
 
 ## State
 
-Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, open).
-Plan approved in prereview 2026-11-28. Phases 0 and 1 done; Phase 1 redone for show-then-tell (read path -62%) with three styled, animated diagrams on Mermaid 12 (tinkerdown v0.11.2, docs#167). Awaiting review. Awaiting review. Next: Phase 2.
+Done: landing rewrite, prev/next nav fix and `VOICE.md` heading rule (#165, merged).
+Plan approved in prereview 2026-11-28. Phases 0 and 1 merged (#168). Phases 2-5 done on
+`docs-phase-2`, awaiting review. Next: the M1 PR. M2 is now `2026-11-29-content-design.md`.
 
 ## Decisions
 
@@ -147,6 +148,13 @@ Assumptions, open questions and risks, in one place.
 | The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | resolved 2026-11-28: tinkerdown#399 shipped in v0.11.2, docs#167 pins it, and this branch is rebased onto it |
 | A node id named `click` breaks a diagram: `class click you` is a parse error, because `click` is a Mermaid keyword. | assumption | low | verified 2026-11-28; ids use `press` |
 | Copy drifts back to claims in later phases as context fades. | risk | medium | mitigated by each phase's prereview round and the heading grep |
+| `lines="N-M"` includes into large example files (chat `main.go` ×6, seat-picker ×3, upload-modes, avatar-upload) drift silently when the source changes; two Phase 3 ranges already had. Move them to `>>> region:` markers, as progressive-enhancement now does. | risk | medium | open, after M1 |
+| `examples/chat/README.md` still ships the invented auto-scroll script and the old rooms design; `examples/flash-messages/README.md` lists colours the template doesn't use. | question | low | open, after M1 |
+| The avatar-upload template's `<progress>` never animates on its submit path, and the page explains why. Drop it or wire it up. | question | low | open, after M1 |
+| Client `dom/directives.ts:434` documents a 300ms animate default; the code uses 500ms. | question | low | open, client repo |
+| The client's loading bar (`dom/loading-indicator.ts:33`) sets an inline `style`, so every example's "no inline style" check fails when the bar is up, as `TestLogin_E2E` did under full-suite load. The 13 example checks now skip `.lvt-loading-bar`; the fix is to move its CSS into the stylesheet the client already injects, and lvt's `ValidateUIStandards` has the same check. | risk | medium | open, client and lvt repos |
+| Under full local `go test ./...` load (8 packages, each with Docker Chrome), one timing-dependent test fails per run, a different one each time: `TestDraftForm`, `TestSharedNotepad_E2E` (5s waits), `TestCalmThemeAcceptance` (measures fonts before `docs.css` applies), `TestSpineValidation`, `TestLogin_E2E_SubpathMount`, `TestAvatarUploadE2E` (all subtests fail at 0.00s: setup). Each passes 3/3 alone; CI passes. Wait on the condition, not a fixed budget. | risk Fixed 2026-12-02: `TestDraftForm` starts a fresh browser per scenario, and each fetched the client script and stylesheet from the CDN; under load that fetch stalled and the page had no client. The test now serves CDN assets from its own process (`serveCDNFromCache`). Fixed sleeps in `TestDraftForm`, `TestSpineValidation`, `TestCalmThemeAcceptance` and the login subpath test became waits on the real condition (`waitFor`, `waitClientReady`). `TestSharedNotepad_E2E` and `TestAvatarUploadE2E` did not reproduce and are unchanged. | risk | medium | mostly resolved 2026-12-02 |
+| `FlashExpiry` is checked only at render, so the progress-bar demo needs `nudgeFlashExpiry` and a no-op action to clear an expired flash. A server-side timer would remove the workaround. | question | low | open, livetemplate repo |
 | `TestLargeTable_DeleteLatency_10k` (`examples/patterns`) fails: Chrome times out loading the 10k-row page before the latency check. Fix it on the rewrite branch as a Phase 0 task, or as its own issue and PR? | question | high | open. Fails on `main` at `85b51bf` (run 2026-11-28) and on #165's branch, so the rewrite didn't cause it |
 
 ## Acceptance criteria
@@ -170,10 +178,10 @@ Each phase:
 - [ ] Reviewer approved the phase in prereview.
 
 Milestone:
-- [ ] `grep -rniE 'pub/sub|publish/subscribe' content/{getting-started,recipes}` returns nothing.
-- [ ] `grep -rn 'Tier [ABC]' content/{getting-started,recipes}` returns nothing.
-- [ ] `grep -rlE '^## (What next\?|Where to go next|Reading list|See also|Related)$' content/{getting-started,recipes}` returns nothing.
-- [ ] The stale references are fixed: `sharedAuth` cited from `pubsub.md:95-97`,
+- [x] `grep -rniE 'pub/sub|publish/subscribe' content/{getting-started,recipes}` returns nothing. ✅ 2026-11-28
+- [x] `grep -rn 'Tier [ABC]' content/{getting-started,recipes}` returns nothing. ✅ 2026-11-28
+- [x] `grep -rlE '^## (What next\?|Where to go next|Reading list|See also|Related)$' content/{getting-started,recipes}` returns nothing. ✅ 2026-11-28
+- [x] The stale references are fixed: `sharedAuth` cited from `pubsub.md:95-97`,
   "the landing page's Step 4" at `loading-states.md:64`, the GitHub link for
   progressive complexity at `apps/index.md:28`.
 
@@ -265,7 +273,14 @@ Implementation: architecture-flow's numbered sentence headings become labels,
 plus pubsub, server-push and formnovalidate, how-this-site-works ("The shape of
 the dogfood loop"). Fix the `sharedAuth` reference.
 Acceptance: as above.
-Learn: —
+Learn: three agents rewrote the nine pages in parallel from the plan, the
+Phase 1 pages as examples, and the diagram template; read path 4,329 to 1,648
+words (-61%). A sequence diagram with five participants renders at about 6px on
+a 390px phone, so architecture-flow became a top-down flowchart of the same
+eight steps; four participants (pubsub) stays readable. An agent's report of a
+`validate` failure came from the `dev` tinkerdown on PATH. `/simplify` caught
+pubsub's prose contradicting the library: `Publish` skips the sender
+(`GetByTopicExcept`), so it reaches every other subscribed connection.
 
 ### Phase 3: recipe indexes (5 pages)
 
@@ -274,7 +289,14 @@ Audit: the shared skeleton (intro, walkthrough, "Where this recipe stops",
 Implementation: openings, the first person in counter/index.md:43, and the
 dramatic lines (:107, :113, todos:46, :93, progressive-enhancement:116).
 Acceptance: as above.
-Learn: —
+Learn: the rewrites carried code claims the code doesn't make: a `Sync` method
+(removed in v0.10.0), a `GroupID` method, missed actions replayed on reconnect,
+and the wrong order for how the client picks a form's action. Four include
+ranges had drifted from the source. The altitude review found them, and the fix
+pass verified each against the source, which also caught five wrong reviewer
+corrections. Check prose against `examples/`, the client and the library every
+phase, not only wording. The H1 renames needed `pubsub.md`'s two links to
+`counter#...` updated; `TestAnchors` confirmed them.
 
 ### Phase 4: apps (10 pages)
 
@@ -284,7 +306,16 @@ destinations), chat.
 Implementation: the four apps rows in § H1 changes, the claim headings (seat-picker,
 file-tree, upload-modes), cut the README leftovers in apps/index.md.
 Acceptance: as above.
-Learn: —
+Learn: the app pages had drifted furthest from their code. Counter described a
+different app, with a Reset action, an env table and a `/live` route. Chat had
+an invented auto-scroll script, `ctx.Request()` and `room:` topics the library
+rejects. Flash-messages said a flash clears after each action, and `ws-disabled`
+named an `examples/ws-disabled/` that doesn't exist. Hand-copied snippets became
+`include=` blocks. A balance check over all 49 line-range includes found two
+Phase 3 ranges in `counter/index.md` that cut functions in half. `highlight=`
+numbers are file-absolute. Chat syncs one user's tabs, not users, so its
+diagram and the apps index say tabs. A diagram fanning out to four nodes
+renders 376×197 at 390px wide, and the labels stay legible at three words.
 
 ### Phase 5: ui-patterns and single pages (37 pages)
 
@@ -294,7 +325,15 @@ server-owned?" becomes "Choosing an approach", the "Step 4" link. Prose passes o
 contributing/examples.md opens with what the page is for and moves the archive
 history below it.
 Acceptance: as above, plus the milestone criteria.
-Learn: —
+Learn: three demos didn't do what their names said. Inline Validation threw
+away `ValidateForm` in `Change`, so no error showed while typing; a change
+carries only the edited field, so `Change` now keeps only that field's errors.
+Multi-User Sync, Presence and Pubsub published to `SelfTopic()`, which on this
+site reaches one browser's tabs; they now publish to named topics admitted by
+`allowTopic`, and each test has an `Other_Browser_*` subtest using
+`chromedp.WithNewBrowserContext()`. The page rewrites found these by checking
+prose against code, as Phase 3 warned. The VOICE.md heading rule moved here
+from § Files.
 
 ## Known gaps
 

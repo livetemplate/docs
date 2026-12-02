@@ -1,32 +1,39 @@
 ---
-title: "Presence Tracking"
-description: "Show who's online with explicit Join/Leave actions and a shared, mutex-guarded user map."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/realtime/presence.tmpl"
+title: "Presence and Sync"
+description: "Several users on one page: a counter everyone changes and a count of who is online, both kept in step through a named pubsub topic."
 ---
 
-# Presence Tracking
+# Presence and Sync
 
-Track how many users are currently online. Explicit `Join` and `Leave` actions
-mutate a mutex-guarded user map on the controller, then each calls
-`ctx.Publish(ctx.SelfTopic(), "PresenceChanged", nil)` so every subscribed peer
-recomputes its `OnlineCount` from the shared map. `Username` and `Joined` stay
-per-connection — peers update only the count, never another connection's identity.
+Every visitor to this page shares one counter and one online count. Open the page in a second browser, click Increment or Join in one, and the other follows.
+
+```embed-lvt path="/apps/ui-patterns/realtime/multi-user-sync" upstream="http://localhost:9091" height="400px"
+```
 
 ```embed-lvt path="/apps/ui-patterns/realtime/presence" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-A live count plus a join form that swaps for a Leave button once you're in.
+```html include="/examples/patterns/templates/realtime/multi-user-sync.tmpl"
+```
 
 ```html include="/examples/patterns/templates/realtime/presence.tmpl"
 ```
 
+Neither template has anything for the sync. The counter is one button and one number. The presence demo is a count, and a join form that becomes a Leave button once you're in.
+
 ## Handler & state
 
-`Mount` subscribes and seeds the count; `Join`/`Leave` mutate the shared map and
-publish; `PresenceChanged` refreshes only the count on peers.
+```go include="/examples/patterns/handlers_realtime.go" region="multi-user-sync"
+```
+
+```go include="/examples/patterns/state_realtime.go" region="multi-user-sync-state"
+```
+
+The count lives on the controller, which every connection shares. `Mount` subscribes to `patterns/multi-user-sync` and reads the count. `Increment` bumps it under the mutex, then publishes `RefreshCounter`, which runs on every other connection and reads the count again.
+
+The topic is a named one, so it reaches every visitor, and `allowTopic` has to [admit it](/recipes/pubsub#allowing-a-named-topic) first.
 
 ```go include="/examples/patterns/handlers_realtime.go" region="presence"
 ```
@@ -34,12 +41,17 @@ publish; `PresenceChanged` refreshes only the count on peers.
 ```go include="/examples/patterns/state_realtime.go" region="presence-state"
 ```
 
+Presence has the same three steps, with a map of names in place of the count. `Join` and `Leave` change the map, then publish `PresenceChanged`, and every other connection recounts.
+
+`Username` and `Joined` belong to one connection. `PresenceChanged` leaves them alone, so a publish never overwrites another tab's identity.
+
 ## When to use
 
-- An online indicator, a "who's here" list, or a typing/active status for a shared
-  space.
-- You want explicit join/leave semantics rather than inferring presence from raw
-  connection lifecycle.
+- A shared counter, toggle or status flag.
+- An online count or a who's-here list.
+- Join and Leave the user chooses, not inferred from connections.
 
-Reach for [Pubsub](/recipes/ui-patterns/realtime/pubsub) when peers
-need to exchange messages, not just presence.
+## Next steps
+
+- [Seat Picker](/recipes/apps/seat-picker) — one seat map for many users, with a rule for who gets a seat.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.

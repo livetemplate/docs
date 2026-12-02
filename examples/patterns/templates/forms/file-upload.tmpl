@@ -2,13 +2,13 @@
 <article>
     <h3>File Upload</h3>
 
-    <h4>Tier 1: Standard HTML</h4>
+    <h4>Standard HTML</h4>
     <form method="POST" enctype="multipart/form-data" lvt-form:preserve>
         <input type="file" name="document">
         <button type="submit" name="upload">Upload</button>
     </form>
 
-    <h4>Tier 2: Chunked with Progress</h4>
+    <h4>Chunked with progress</h4>
     <form method="POST" lvt-form:preserve>
         <input type="file" lvt-upload="chunked-doc" name="chunked-doc">
         {{range .lvt.Uploads "chunked-doc"}}

@@ -7,12 +7,11 @@
     <p><small>{{.Progress}}% complete</small></p>
     {{end}}
     {{if .Done}}
-    {{/* FlashTag must live inside the .Done branch: UpdateProgress emits
-         the flash only when transitioning to Done, so they always render
-         together. Flashes are ephemeral (consumed on first render) — moving
-         this outside the branch would cause the flash to be consumed during
-         a Running or idle render before Done is reached, and the user would
-         never see it. */}}
+    {{/* FlashTag lives inside the .Done branch. Over a WebSocket a flash
+         stays until ctx.ClearFlash or its FlashExpiry removes it (over HTTP
+         it lasts one response). Outside this branch, "Job complete" could
+         still show after Run Again starts the next job. Inside it, the
+         flash renders only beside a finished bar. */}}
     {{.lvt.FlashTag "success"}}
     <form method="POST">
         <button name="start">Run Again</button>

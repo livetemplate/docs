@@ -168,6 +168,15 @@ func newLayoutTmplWithOpts(files []string, extra ...livetemplate.Option) *livete
 	return tmpl
 }
 
+// allowTopic admits one named topic past the library's deny-all topic
+// ACL. The realtime patterns use it so a change in one browser reaches
+// every other browser, not only the sender's own tabs.
+func allowTopic(name string) livetemplate.Option {
+	return livetemplate.WithTopicACL(func(topic, _ string, _ *http.Request) (bool, error) {
+		return topic == name, nil
+	})
+}
+
 // buildMux registers every pattern route, the API index, and the
 // dev-mode static asset routes. Routes are registered without the
 // public recipe prefix — cmd/site's StripPrefix layer handles the

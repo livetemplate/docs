@@ -6,9 +6,9 @@
 # you bring one down, lower the ceiling in the same commit — that's what stops
 # the next rewrite from undoing this one.
 #
-# Scope is docs-native pages only. Pages with an upstream source_repo are
-# overwritten by cmd/sync, so failing the commit on them would punish the wrong
-# person; fix those at the source repo instead.
+# Scope is docs-native pages only. The changelogs, which keep an upstream
+# source_repo, are overwritten by cmd/sync. Pages listed in voice-pending.txt
+# were mirrored until 2026-11-29 and are skipped until their M2 rewrite.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,8 +21,10 @@ MAX_META_COMMENTARY=0    # 3 -> 0
 MAX_HYPE=0               # 1 -> 0
 MAX_TRIADIC_NEGATION=0   # 5 -> 1 -> 0. The landing's hx-post/onClick/route list is now one
                          # negation ("no hx-post, onClick or route"), which doesn't match.
-MAX_EXCLAMATION=3        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
-MAX_PASSIVE=31           # 114 -> 34 -> 31. What remains is mostly legitimate: HTML attributes
+MAX_EXCLAMATION=2        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
+MAX_PASSIVE=27           # 114 -> 34 -> 31 -> 28 -> 25, then 27 when the mirrored pages joined the
+                         # check (three "is open" / "be open" adjectives). What remains is mostly
+                         # legitimate: HTML attributes
                          # ("is required"), Go terms ("are exported"), quoted strings,
                          # and adjectives the regex can't tell from verbs.
 
@@ -30,14 +32,15 @@ MAX_PASSIVE=31           # 114 -> 34 -> 31. What remains is mostly legitimate: H
 strip() { awk '/^```/{c=!c; print ""; next} c{print ""; next} {print}' "$1"; }
 
 # Same, but also blanks table rows. Used only for the emoji count: ✅/⚠️/❌ in a
-# comparison matrix are scan markers doing real work (see the "does this scale?"
-# table in recipes/counter/index.md), not decoration. In prose they are.
+# comparison matrix are scan markers doing real work (a feature-by-transport
+# table, say), not decoration. In prose they are.
 strip_tables() { strip "$1" | awk '/^[[:space:]]*\|/{print ""; next} {print}'; }
 
 native() {
   local f r
   while IFS= read -r f; do
     r=$(grep -m1 'source_repo:' "$f" 2>/dev/null | sed 's/.*source_repo: *//;s/"//g')
+    grep -qxF "$f" scripts/voice-pending.txt && continue
     case "$r" in *livetemplate/docs|"") echo "$f";; esac
   done < <(find content -name '*.md' | sort)
 }
@@ -65,7 +68,8 @@ count() { # count <label> <max> <regex> [grep-flag=-oE] [stripper=strip]
 echo "voice-check: $(echo "$FILES" | wc -l) docs-native pages"
 
 count emoji            "$MAX_EMOJI"             '[\x{2705}\x{2728}\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]' -oP strip_tables
-count exclamation      "$MAX_EXCLAMATION"       '!'
+# `<!--` is a literal HTML comment opener, not an exclamation.
+count exclamation      "$MAX_EXCLAMATION"       '(^|[^<])!'
 count product-subject  "$MAX_PRODUCT_SUBJECT"   '^LiveTemplate (is|builds|provides|offers|supports|handles|makes|lets|gives|uses)'
 count royal-we         "$MAX_ROYAL_WE"          "(^|[^a-z])(we'll|we've|we're|let's)"
 # "the rest of the page" is often literal ("without blocking the rest of the
@@ -81,7 +85,7 @@ count claudism         "$MAX_CLAUDISM"          '\b(load-bearing|spine|crisp|del
 # Title Case headings: two capitalised words in a row after a lowercase one.
 # H1 is exempt — it carries the page name, which matches front-matter `title:`
 # and feeds the nav and breadcrumbs that docs_ia_test.go and breadcrumb_test.go
-# assert on. "Your First App" is a page's name, not prose.
+# assert on. "Controller and state" is a page's name, not prose.
 n=0
 while IFS= read -r f; do
   n=$((n + $(strip "$f" | grep -cE '^#{2,4} .*[a-z] [A-Z][a-z]+ [A-Z]')))
@@ -111,9 +115,7 @@ else
   printf '  ok    %-24s\n' h1-vs-title
 fi
 
-# Phrases with no defensible use. Scoped to native pages like everything else —
-# cli/index.md and contributing/livetemplate.md also say "That's it!", but those
-# are mirrored and belong to the upstream PRs.
+# Phrases with no defensible use.
 banned=$(echo "$FILES" | tr '\n' '\0' | xargs -0 grep -nE "The magic:|That's it!|Perfect for .*!|Why So Simple" 2>/dev/null)
 if [ -n "$banned" ]; then
   echo "  FAIL  banned-phrase"

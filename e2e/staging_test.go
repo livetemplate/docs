@@ -248,7 +248,6 @@ func TestSidebarWalk(t *testing.T) {
 		"/getting-started/install",
 		"/guides/progressive-complexity",
 		"/guides/standard-html-reactivity",
-		"/guides/ephemeral-components",
 		"/guides/observability",
 		"/guides/scaling",
 		"/reference/api",
@@ -258,47 +257,33 @@ func TestSidebarWalk(t *testing.T) {
 		"/reference/server-actions",
 		"/reference/authentication",
 		"/reference/uploads",
-		"/reference/pubsub",
 		"/reference/error-handling",
 		"/reference/controller-pattern",
 		"/reference/navigate",
 		"/reference/template-support-matrix",
 		"/reference/limitations",
 		"/cli/",
-		"/cli/auth-customization",
 		"/cli/components",
 		"/cli/testing",
 		"/client/",
 		"/recipes/",
-		"/recipes/counter/",
 		"/recipes/todos/",
 		"/recipes/progressive-enhancement/",
 		"/recipes/ui-patterns/",
 		"/recipes/apps/",
-		"/recipes/apps/counter",
 		"/recipes/apps/chat",
 		"/recipes/apps/avatar-upload",
 		"/recipes/apps/upload-modes",
 		"/recipes/apps/seat-picker",
 		"/recipes/apps/file-tree",
-		"/recipes/apps/flash-messages",
-		"/recipes/apps/progressive-enhancement",
-		"/recipes/apps/ws-disabled",
 		"/recipes/formnovalidate",
 		"/recipes/shared-notepad/",
 		"/recipes/login/",
-		"/reference/progressive-complexity",
-		"/cli/ai-assistants",
+		"/guides/sessions",
 		"/recipes/pubsub",
-		"/recipes/architecture-flow",
-		"/recipes/progressive-complexity-tree",
 		"/recipes/server-push",
-		"/recipes/live-releases",
 		"/recipes/how-this-site-works",
-		"/contributing/livetemplate",
-		"/contributing/client",
-		"/contributing/cli",
-		"/contributing/examples",
+		"/contributing/",
 		"/changelog",
 	}
 
@@ -356,114 +341,69 @@ func TestSidebarWalk(t *testing.T) {
 	}
 }
 
-// TestEditLinkForSyncedPage asserts that a page mirrored from another
-// repo (frontmatter source_repo + source_path set) renders an edit link
-// pointing at THAT repo, not the docs site. Without this, "Edit this
-// page" sends contributors to the wrong repo and edits get lost when
-// the next sync overwrites them.
+// TestEditLinkForSyncedPage asserts that a page copied from another repo
+// (frontmatter source_repo + source_path set; only the changelogs now)
+// renders an edit link pointing at THAT repo, not the docs site. Without
+// this, "Edit this page" sends contributors to the wrong repo and edits get
+// lost when the next sync overwrites them.
 func TestEditLinkForSyncedPage(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
 
 	var href string
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/guides/progressive-complexity"),
+		chromedp.Navigate(baseURL()+"/changelog/livetemplate"),
 		chromedp.AttributeValue(".page-edit-link a", "href", &href, nil, chromedp.ByQuery),
 	); err != nil {
 		t.Fatalf("locate edit link: %v", err)
 	}
-	want := "https://github.com/livetemplate/livetemplate/edit/main/docs/guides/progressive-complexity.md"
+	want := "https://github.com/livetemplate/livetemplate/edit/main/CHANGELOG.md"
 	if href != want {
 		t.Errorf("synced page edit link = %q, want %q\n  (frontmatter source_repo+source_path should win over site repo)", href, want)
 	}
 }
 
-// TestRecipe2_ArchitectureFlowDiagramRenders verifies Phase 5 recipe 2:
-// the architecture page contains a Mermaid sequence diagram that
-// renders to inline SVG client-side, and the presentation-mode chrome
-// that lets the page be walked as a slide deck.
+// TestDiagramPagesRender verifies that the two Mermaid diagrams readers meet
+// first render to inline SVG: the update cycle on "How a page updates" and the
+// decision tree on "When HTML isn't enough".
 //
-// Mermaid hydrates after page load — wait for an <svg> to appear
-// inside the rendered block. The presence of the .presentation-btn
-// in the page chrome proves the second feature is wired.
-func TestRecipe2_ArchitectureFlowDiagramRenders(t *testing.T) {
-	ctx, cancel := newCtx(t)
-	defer cancel()
+// Mermaid hydrates after page load, so poll for an <svg> inside the block.
+func TestDiagramPagesRender(t *testing.T) {
+	const svgs = `document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length`
+	for _, path := range []string{"/getting-started/mental-model", "/guides/progressive-complexity"} {
+		t.Run(path, func(t *testing.T) {
+			ctx, cancel := newCtx(t)
+			defer cancel()
 
-	var svgCount, presentBtnCount int
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/recipes/architecture-flow"),
-		chromedp.WaitVisible("h1", chromedp.ByQuery),
-		// Mermaid initializes asynchronously after DOMContentLoaded.
-		// Poll until at least one rendered <svg> appears or the
-		// per-test timeout fires.
-		chromedp.Poll(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length > 0`,
-			nil,
-			chromedp.WithPollingTimeout(20*time.Second),
-		),
-		chromedp.Evaluate(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length`,
-			&svgCount,
-		),
-		chromedp.Evaluate(
-			`document.querySelectorAll('.presentation-btn').length`,
-			&presentBtnCount,
-		),
-	); err != nil {
-		t.Fatalf("hydrate: %v", err)
-	}
-
-	if svgCount == 0 {
-		t.Errorf("no Mermaid SVG rendered on architecture-flow recipe; mermaid bundle wired?")
-	}
-	if presentBtnCount == 0 {
-		t.Errorf("no .presentation-btn in chrome; presentation-mode feature regressed?")
+			var svgCount int
+			if err := chromedp.Run(ctx,
+				chromedp.Navigate(baseURL()+path),
+				chromedp.WaitVisible("h1", chromedp.ByQuery),
+				chromedp.Poll(svgs+` > 0`, nil, chromedp.WithPollingTimeout(20*time.Second)),
+				chromedp.Evaluate(svgs, &svgCount),
+			); err != nil {
+				t.Fatalf("hydrate: %v", err)
+			}
+			if svgCount == 0 {
+				t.Errorf("no Mermaid SVG rendered on %s", path)
+			}
+		})
 	}
 }
 
-// TestRecipe4_ProgressiveComplexityTreeRenders verifies the
-// progressive-complexity decision-tree recipe (mermaid flowchart).
-// Same client-side mermaid hydration assertion as recipe 2 — a single
-// rendered <svg> proves the bundle wired and the markdown parsed.
-func TestRecipe4_ProgressiveComplexityTreeRenders(t *testing.T) {
-	ctx, cancel := newCtx(t)
-	defer cancel()
-
-	var svgCount int
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/recipes/progressive-complexity-tree"),
-		chromedp.WaitVisible("h1", chromedp.ByQuery),
-		chromedp.Poll(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length > 0`,
-			nil,
-			chromedp.WithPollingTimeout(20*time.Second),
-		),
-		chromedp.Evaluate(
-			`document.querySelectorAll('.mermaid svg, [data-tinkerdown-block] svg').length`,
-			&svgCount,
-		),
-	); err != nil {
-		t.Fatalf("hydrate: %v", err)
-	}
-	if svgCount == 0 {
-		t.Errorf("no Mermaid SVG on progressive-complexity tree recipe")
-	}
-}
-
-// TestRecipe6_LiveReleasesHydratesFromGitHub verifies the live-releases
-// recipe binds to the GitHub Releases API and renders rows. GitHub may
+// TestLiveReleasesHydrateFromGitHub verifies the releases block on the site
+// page binds to the GitHub Releases API and renders rows. GitHub may
 // rate-limit (60/h unauth) — if THIS test starts flaking specifically
 // (and other recipes hold), the cause is likely shared-IP rate limit
 // from CI runners or fly's edge IPs, not a regression.
-func TestRecipe6_LiveReleasesHydratesFromGitHub(t *testing.T) {
+func TestLiveReleasesHydrateFromGitHub(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
 
 	var rowCount int
 	var summary string
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/recipes/live-releases"),
+		chromedp.Navigate(baseURL()+"/recipes/how-this-site-works"),
 		chromedp.WaitVisible(`[data-test="release-row"], [data-test="releases-summary"]`, chromedp.ByQuery),
 		chromedp.Text(`[data-test="releases-summary"]`, &summary, chromedp.ByQuery, chromedp.AtLeast(0)),
 		chromedp.Evaluate(
@@ -474,7 +414,7 @@ func TestRecipe6_LiveReleasesHydratesFromGitHub(t *testing.T) {
 		t.Fatalf("hydrate: %v", err)
 	}
 	if rowCount == 0 {
-		t.Errorf("live-releases recipe rendered 0 rows; GitHub API rate-limited or upstream changed?\n  summary: %q", summary)
+		t.Errorf("the releases block rendered 0 rows; GitHub API rate-limited or upstream changed?\n  summary: %q", summary)
 	}
 }
 

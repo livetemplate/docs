@@ -1,33 +1,23 @@
 ---
 title: "Active Search"
 description: "Debounced live search."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "examples/patterns/templates/search/active-search.tmpl"
 ---
 
 # Active Search
 
-Type in the search box and the result list re-renders on the server as you go — no
-client-side filtering. A single `Change` action carries the current `query`, the handler
-re-runs the search, and the table updates. The client debounces input (300ms) so each
-keystroke doesn't fire a round trip.
+Type in the box and the server filters the contact list as you go.
 
 ```embed-lvt path="/apps/ui-patterns/search/active-search" upstream="http://localhost:9091" height="400px"
 ```
 
 ## Template
 
-A plain `<form method="POST">` with one search input whose `name` is `query`; the table
-ranges over `.Results`. The input's `value="{{.Query}}"` echoes the server's view so the
-box stays in sync after each render.
-
 ```html include="/examples/patterns/templates/search/active-search.tmpl"
 ```
 
-## Handler & state
+The input has no event attribute. Its `value="{{.Query}}"` comes from the template, so the client wires it to the controller's [`Change`](/reference/controller-pattern#live-input-with-change) method. It sends `query` 300 ms after typing stops, and the table re-renders.
 
-`Change` reads `query` when present, re-runs `searchContacts`, and stores both the query
-and the matching contacts back on state.
+## Handler & state
 
 ```go include="/examples/patterns/handlers_search.go" region="active-search"
 ```
@@ -35,12 +25,15 @@ and the matching contacts back on state.
 ```go include="/examples/patterns/state_search.go" region="active-search-state"
 ```
 
+`Mount` shows the whole directory on the first render. `Change` re-runs `searchContacts` when the message carries `query`.
+
 ## When to use
 
-- A list or directory that's easier to filter by typing than to page through.
-- The match logic belongs on the server — search a database, normalize input, or rank
-  results — instead of duplicating it in the browser.
-- You want the search box and results to share one server-rendered region.
+- A list that's easier to filter by typing than to page through.
+- Matching that belongs on the server: a database query, normalising input, ranking.
 
-Reach for [URL-Preserved Filters](/recipes/ui-patterns/search/url-filters) when the
-filter state should be bookmarkable and survive a reload.
+## Next steps
+
+- [URL-Preserved Filters](/recipes/ui-patterns/search/url-filters): filter state that survives a reload.
+- [Large Table](/recipes/ui-patterns/lists/large-table): the same filter over 10,000 rows, with sort and edits.
+- [Live Preview](/recipes/ui-patterns/realtime/live-preview): `Change` that renders what the user types.

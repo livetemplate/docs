@@ -1,128 +1,103 @@
 ---
-title: "Mental Model"
-description: "How a LiveTemplate app works: templates, controller methods, session state, transports, DOM patches and pubsub."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/getting-started/mental-model.md
+title: "How a page updates"
+description: "What happens between a click and the patch: the method runs, the server renders the template again and sends the browser only the values that changed."
 ---
 
-# Mental Model
+# How a page updates
 
-You write an `html/template` and a Go controller. A click runs a controller method, and the server renders the template again and sends the browser what changed.
+Follow one click from the browser to a Go method and back. Every update takes this path.
+
+The page uses the counter from the [Introduction](/getting-started/introduction):
+
+```html include="/examples/counter/counter.tmpl" lines="12-16"
+```
+
+The button calls this method:
+
+```go include="/examples/counter-basic/counter.go" lines="18-21"
+```
 
 ## The update cycle
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
-    press["A click"] e1@--> action
-    tab["Your other tab"] e2@--> action
-    user["Another user"] e3@--> action
-    timer["A server timer"] e4@--> action
-    action["Action runs, state changes"] e5@--> render["Render the template"]
-    render e6@--> diff["Diff against the last render"]
-    diff e7@--> patch["Patch the browser"]
+    press["Click +1"] e1@--> send["Client sends the action"]
+    send e2@--> method["Increment() returns the new state"]
+    method e3@--> render["Render the template"]
+    render e4@--> diff["Diff against the last render"]
+    diff e5@--> patch["Browser patches the changed text"]
     e1@{ animate: true }
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
     e5@{ animate: true }
-    e6@{ animate: true }
-    e7@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    class press,tab,user,timer you
-    class patch seen
+    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
+    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    class press,send browser
+    class method,render,diff server
+    class patch result
 ```
 
-Every update goes through the same cycle, whatever started it. Only two things differ: when the action runs, and who gets the patch.
+The first two steps run in the browser, the rest on the server. A [publish](/recipes/pubsub) or [server push](/recipes/server-push) starts at the method instead.
+
+## What the server sends
+
+For `<h1>Counter: {{.Counter}}</h1>`, the first render sends:
+
+```json
+{"s": ["<h1>Counter: ", "</h1>"], "0": "1"}
+```
+
+Each click after that sends:
+
+```json
+{"0": "2"}
+```
+
+The statics under `"s"` are the HTML between template actions, and the browser keeps them. After that, only changed dynamic values travel. Statics come again when a part's structure changes, such as an `{{if}}` switching branch.
+
+## Watching it happen
+
+```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" height="220px"
+```
+
+The client keeps a WebSocket open to the server. Open DevTools at Network, then WS, and click `+1`. One frame goes up, and one changed value comes back.
 
 <details class="more">
-<summary>When each action runs, and who gets the update</summary>
+<summary>What the client does with it</summary>
 
-| What happened | When the action runs | Who gets the update |
-|---|---|---|
-| This user clicked | Immediately, on their connection | This connection |
-| This user started slow work | Twice: now, and again when the background work finishes | This connection |
-| Another tab should follow | After the action, through `ctx.Publish` | The same user's other tabs, or any subscribed connection |
-| Another user should follow | After the action, through `ctx.Publish` to a shared topic ([pubsub](#when-to-use-pubsub)) | Everyone subscribed to that topic |
-| The server decided | Whenever the server calls `session.TriggerAction` | The connections it names |
-
-Because every update uses the same cycle, the counter in [Your First App](/getting-started/your-first-app) and a booking system for many users are the same kind of program, with more controller methods and a `Subscribe`/`Publish` call.
+The client patches the live page in place instead of replacing it, so a text input keeps its focus and cursor.
 
 </details>
 
-## What happens on a click
+## Lists and keys
 
 ```html
-<button name="increment">+1</button>
+{{range .Items}}
+  <li data-key="{{.ID}}">{{.Title}}</li>
+{{end}}
 ```
 
-```go
-func (c *CounterController) Increment(state CounterState, ctx *livetemplate.Context) (CounterState, error) {
-    state.Count++
-    return state, nil
-}
-```
+A list changes by operations on its items: append, prepend, insert, remove, update, reorder. Without a `data-key` (or `id`), an item is keyed by its content, so editing a row replaces it. [Delete Row](/recipes/ui-patterns/lists/delete-row) shows a keyed list.
 
-A button's `name` picks the method. The method receives the current state and returns the new one; an error leaves the state unchanged.
+## Where the state lives
 
-## Where state lives
-
-Dependencies such as databases, loggers and API clients go on the controller. The page's data goes in the state, one copy per session, so keep it serializable.
-
-<details class="more">
-<summary>Who shares a session</summary>
-
-By default, each browser gets its own session through a cookie. Tabs in the same browser share it, and different browsers each get their own. An app with logins can group sessions by user with an authenticator; see the [Session Reference](/reference/session).
-
-</details>
-
-## With and without JavaScript
-
-| Browser | What happens |
-|---|---|
-| JavaScript off | The form submits normally and the browser loads the page the server renders. |
-| JavaScript on, WebSocket off | The client intercepts the form, sends it over HTTP, and patches the page in place. |
-| JavaScript and WebSocket on | The client sends the action over the WebSocket and receives patches on the same connection. |
-
-One set of handlers covers all three modes.
-
-## Patching the page
-
-The browser receives only the changed parts and patches them in place, so the template stays the single source of truth. Give repeated items a stable `data-key`, and the client patches a changed row in place instead of removing it and adding it again. [Delete Row](/recipes/ui-patterns/lists/delete-row) shows how.
-
-<details class="more">
-<summary>Nested templates and the depth limit</summary>
-
-A `{{define}}` block can call itself, so file trees, comment threads and nested menus are ordinary templates. Editing one item five levels deep sends a patch for that item only. The [File Tree recipe](/recipes/apps/file-tree) is a full example.
-
-Recursion stops at a depth of 128 by default, so data that refers to itself shows an error instead of overflowing the stack. Change the limit with `WithMaxTemplateDepth` or the `LVT_MAX_TEMPLATE_DEPTH` environment variable.
-
-</details>
-
-## When to use lvt-* attributes
-
-Start with plain HTML: forms, button names, inputs and links. Add an `lvt-*` attribute only when HTML can't express the interaction:
-
-- debounced input
-- instant feedback while a request is pending
-- client-side DOM effects
-- closing a menu on an outside click
-- moving between pages without losing the session
-
-<details class="more">
-<summary>Loading spinners need no attributes</summary>
-
-`livetemplate.Async` runs slow work in the background, and the template shows the spinner with `{{.lvt.Pending}}` in an ordinary `if`.
-
-</details>
-
-## When to use pubsub
-
-Add pubsub when another connection should react to an action. `Subscribe` signs a connection up for a topic, and `Publish` runs an action on every connection subscribed to it. [Step 6 of Your First App](/getting-started/your-first-app#step-6--sync-across-tabs) shows the smallest case, and [Pubsub](/recipes/pubsub) covers the rest.
+The state stays on the server, one copy per [session](/guides/sessions). With JavaScript off, the browser loads whole pages instead ([transports](/recipes/progressive-enhancement/)).
 
 ## Next steps
 
-- [Your First App](/getting-started/your-first-app) — build the counter from scratch.
-- [Progressive Complexity](/guides/progressive-complexity) — when plain HTML is enough and when to add `lvt-*`.
-- [Pubsub](/recipes/pubsub) and [Server push](/recipes/server-push) — updates for other connections, and actions the server starts on its own.
+- [Install](/getting-started/install) — the client tags, and the `lvt` CLI.
+- [Forms and actions](/guides/standard-html-reactivity) — buttons, forms and their data.
+
+## Recipes and patterns
+
+- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a keyed list that removes one row.
+- [Highlight on Change](/recipes/ui-patterns/feedback/highlight) — flash the part of the page a patch touched.
+- [Large Table](/recipes/ui-patterns/lists/large-table) — a 10,000-row table that filters, sorts and updates.
+
+## Reference
+
+- [Template Support](/reference/template-support-matrix) — which template constructs the diff handles.
+- [Limitations](/reference/limitations) — what the model can't do.

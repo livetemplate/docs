@@ -1,8 +1,6 @@
 ---
 title: "PocketBase"
 description: "Run a LiveTemplate app inside PocketBase: PocketBase owns the database, the users and the admin dashboard, and record hooks keep every open page live."
-source_repo: https://github.com/livetemplate/docs
-source_path: content/recipes/pocketbase.md
 ---
 
 # PocketBase
@@ -140,3 +138,9 @@ compatibility, and one volunteer maintains it. Pin an exact version.
 
 Its OAuth2 sign-in is built around its JavaScript SDK. The example signs in with email
 and password only.
+
+## Next steps
+
+- [Sessions](/guides/sessions) — session groups and authenticators, which the cookie sign-in builds on.
+- [Sync across tabs and users](/recipes/pubsub) — `Subscribe`, `Publish` and user topics.
+- [Authentication](/reference/authentication) — cookies and redirects from an action.

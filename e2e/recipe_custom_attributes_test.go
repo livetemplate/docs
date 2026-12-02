@@ -1,4 +1,4 @@
-// Verifies the /recipes/custom-attributes page: the embed mounts, and the
+// Verifies the /guides/custom-attributes page: the embed mounts, and the
 // app's own lvt-x:* handlers still work once tinkerdown has inlined the app
 // into the docs page. The handlers are registered from an inline <script> in
 // the app's <head>, so this is the check that inlining keeps them. The
@@ -67,7 +67,7 @@ func TestRecipeCustomAttributesEmbed(t *testing.T) {
 		// page.Navigate, unlike chromedp.Navigate, does not wait for the load
 		// event, which can come after the handshake.
 		chromedp.ActionFunc(func(ctx context.Context) error {
-			_, _, _, _, err := page.Navigate(baseURL() + "/recipes/custom-attributes").Do(ctx)
+			_, _, _, _, err := page.Navigate(baseURL() + "/guides/custom-attributes").Do(ctx)
 			return err
 		}),
 		chromedp.ActionFunc(func(context.Context) error {
@@ -111,22 +111,20 @@ func TestRecipeCustomAttributesEmbed(t *testing.T) {
 	}
 }
 
-// The guide is synced from livetemplate, and tinkerdown serves only the pages
-// tinkerdown.yaml lists. A synced guide without a nav entry is a 404 (before
-// tinkerdown v0.4.2 it rendered the landing page with a 200).
+// tinkerdown serves only the pages tinkerdown.yaml lists, so a guide without a
+// nav entry is a 404.
 func TestGuideCustomAttributesIsRouted(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
 	consoleErrs := captureConsoleErrors(ctx)
 
 	var h1s []string
-	var navLinks, recipeLinks int
+	var navLinks int
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(baseURL()+"/guides/custom-attributes"),
 		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Evaluate(`[...document.querySelectorAll('h1')].map(h => h.textContent.trim())`, &h1s),
 		chromedp.Evaluate(`document.querySelectorAll('nav a[href*="guides/custom-attributes"], aside a[href*="guides/custom-attributes"]').length`, &navLinks),
-		chromedp.Evaluate(`document.querySelectorAll('a[href*="/recipes/custom-attributes"]').length`, &recipeLinks),
 	); err != nil {
 		t.Fatalf("load guide: %v\nconsole errors: %v", err, consoleErrs())
 	}
@@ -135,8 +133,5 @@ func TestGuideCustomAttributesIsRouted(t *testing.T) {
 	}
 	if navLinks == 0 {
 		t.Error("sidebar has no link to the guide")
-	}
-	if recipeLinks == 0 {
-		t.Error("guide has no link to the recipe")
 	}
 }

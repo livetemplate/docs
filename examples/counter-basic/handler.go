@@ -1,7 +1,7 @@
 // Package counterbasic is the no-pubsub counter recipe deployable — the
-// single-session counter shown first on the docs homepage and in Steps 2-5
-// of the Your First App tutorial. examples/counter is the same app with
-// cross-tab pubsub layered on (the tutorial's Step 6 / "next level").
+// single-session counter shown first on the docs homepage and in the first
+// half of the Introduction. examples/counter is the same app with cross-tab
+// pubsub layered on, which the Introduction ends with.
 // Handler returns the mountable http.Handler; cmd/main.go wraps it in a
 // standalone listener. The docs-site cmd/site aggregator mounts the same
 // Handler at /apps/counter-basic/ in the docs container.

@@ -1,317 +1,118 @@
 ---
-title: "@livetemplate/client"
-source_repo: "https://github.com/livetemplate/client"
-source_path: "README.md"
-source_ref: "v0.26.0"
-source_commit: "461d113c1dd11509ce306fdf98dd13fd325c415e"
+title: "TypeScript Client"
+description: "Load @livetemplate/client, configure it, call it from your own script, and tune the heartbeat that reconnects a dead WebSocket."
 ---
 
-# @livetemplate/client
+# TypeScript Client
 
-TypeScript/JavaScript client library for LiveTemplate - reactive HTML over the wire.
+Load the browser client, call it from your own script, and change how it checks that the connection is alive. The package is `@livetemplate/client` on npm.
 
-📚 **Framework documentation:** **<https://livetemplate.fly.dev>** — guides, recipes, patterns catalog. The `/client` section of the docs site covers this package's browser API.
+## Load it
 
-## Overview
+```html
+<link rel="stylesheet" href="{{lvtClientStyleURL}}">
+<script defer src="{{lvtClientScriptURL}}"></script>
+```
 
-The server sends tree-based HTML updates; this client applies them to the DOM. It morphs the existing nodes rather than replacing them, keeps the static parts of the page cached, and carries actions and updates over a WebSocket.
+That is all a server-rendered page needs. When the script loads, it looks for the element with `data-lvt-id`, which the server wraps around your template. It connects to the page's own URL and stores the client in `window.liveTemplateClient`. A page without that element gets no client.
 
-## Features
+[Install](/getting-started/install) explains why the URL names a version and how to serve the file yourself.
 
-- **Tree-based Updates**: Efficiently applies minimal JSON updates to the DOM
-- **Static Structure Caching**: Client caches static HTML, receives only dynamic changes
-- **DOM Morphing**: Uses morphdom for efficient, minimal DOM updates
-- **WebSocket Transport**: Real-time bidirectional communication
-- **Focus Management**: Preserves focus during updates
-- **Form Lifecycle**: Automatic form state management
-- **Event Delegation**: Efficient event handling, including HTML5 drag-and-drop with auto-serialized source/target keys (see [Drag-and-drop notes](#drag-and-drop-notes)).
-- **Modal Management**: Built-in modal support
-- **TypeScript**: Full type safety and IDE support
+## Call it from a script
 
-## Installation
+```javascript
+const client = window.liveTemplateClient;
 
-### npm
+if (client.isReady()) {
+    client.send({ action: "Refresh", data: { page: 2 } });
+}
+```
+
+`send` runs the `Refresh` method of your controller, the same as a button named `Refresh` would. It uses the WebSocket when it has one and an HTTP POST when not.
+
+| Method | Does |
+|---|---|
+| `send(message)` | sends `{action, data}` to the server |
+| `isReady()` | reports whether the first render has arrived and a transport is ready |
+| `connect(selector?)` | finds the wrapper (default `[data-lvt-id]`) and connects. Returns a promise. |
+| `disconnect()` | closes the socket and stops the heartbeat |
+| `LiveTemplateClient.registerAttribute(handler)` | adds a [custom attribute](/guides/custom-attributes) |
+
+## Listen for events
+
+```javascript
+document.addEventListener("lvt:updated", (e) => {
+    console.log(e.detail.action, e.detail.success);
+}, true);
+```
+
+The client dispatches `lvt:updated` on the wrapper after every update. Because none of its events bubble, a listener on `document` needs the capture phase, which is the `true` above. [Events the client dispatches](/reference/client-attributes#events-the-client-dispatches) lists all of them with their `detail`.
+
+## Build it into a bundle
 
 ```bash
 npm install @livetemplate/client
 ```
 
-### CDN
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/@livetemplate/client@0.26.0/dist/livetemplate-client.browser.js"></script>
-```
-
-## Quick Start
-
-### Browser (via CDN)
-
-```html
-<!DOCTYPE html>
-<html>
-<head>
-    <script src="https://cdn.jsdelivr.net/npm/@livetemplate/client@0.26.0/dist/livetemplate-client.browser.js"></script>
-</head>
-<body>
-    <div id="app"></div>
-    <script>
-        const client = new LiveTemplateClient.LiveTemplateClient({
-            targetSelector: "#app",
-            wsUrl: "ws://localhost:8080/ws",
-            httpUrl: "http://localhost:8080"
-        });
-
-        client.connect();
-    </script>
-</body>
-</html>
-```
-
-### TypeScript/ES Modules
-
 ```typescript
 import { LiveTemplateClient } from "@livetemplate/client";
 
-const client = new LiveTemplateClient({
-    targetSelector: "#app",
-    wsUrl: "ws://localhost:8080/ws",
-    httpUrl: "http://localhost:8080"
-});
-
-client.connect();
+const client = new LiveTemplateClient({ logLevel: "debug" });
+await client.connect();
 ```
 
-## Configuration Options
+Importing the package connects a client by itself when the page has a wrapper, as the script tag does. A second client on the same wrapper would apply every update twice. So construct your own only on a page that adds the wrapper after load, and pass the options there.
 
-```typescript
-interface LiveTemplateClientOptions {
-    // Required
-    targetSelector: string;      // CSS selector for target element
-    wsUrl: string;                // WebSocket URL
-    httpUrl: string;              // HTTP URL for initial render
+| Option | Default | Does |
+|---|---|---|
+| `liveUrl` | the page's path and query | the URL the client connects and posts to |
+| `wsUrl` | built from `liveUrl` | a full WebSocket URL, for a socket on another host |
+| `autoReconnect` | `false` | reconnects after the socket closes. The heartbeat below already reconnects, so most apps leave this off. |
+| `reconnectDelay` | `1000` | the first wait before that reconnect, in milliseconds |
+| `onConnect`, `onDisconnect`, `onError` | none | callbacks for the same moments as the events |
+| `logLevel` | `"info"` | one of `silent`, `error`, `warn`, `info`, `debug` |
+| `debug` | `false` | `true` is short for `logLevel: "debug"` |
+| `logger` | built in | your own logger object |
 
-    // Optional
-    debug?: boolean;              // Enable debug logging (default: false)
-    reconnectInterval?: number;   // Reconnect interval in ms (default: 3000)
-    maxReconnectAttempts?: number;// Max reconnect attempts (default: 10)
-}
-```
-
-## API
-
-### Client Methods
-
-```typescript
-// Connect to server
-client.connect(): void
-
-// Disconnect from server
-client.disconnect(): void
-
-// Send event to server
-client.sendEvent(event: string, data: any): void
-
-// Set debug mode
-client.setDebug(enabled: boolean): void
-```
-
-### Events
-
-The client emits events you can listen to:
-
-```typescript
-// Connection established
-window.addEventListener("livetemplate:connected", (e) => {
-    console.log("Connected to server");
-});
-
-// Connection closed
-window.addEventListener("livetemplate:disconnected", (e) => {
-    console.log("Disconnected from server");
-});
-
-// Update received
-window.addEventListener("livetemplate:update", (e) => {
-    console.log("Received update:", e.detail);
-});
-```
-
-### Attribute handlers
-
-Add your own `lvt-*` attribute without forking the client. Push the handler onto
-`window.lvtAttributes`, which works in any load order. An inline `<script>`
-ignores `defer`, so it runs *before* the deferred client; the client registers
-whatever was queued when it loads.
+## Check the connection is alive
 
 ```html
-<button lvt-x:copy="{{.ShareURL}}">Copy link</button>
-<script src="{{ lvtClientScriptURL }}" defer></script>
-<script>
-  (window.lvtAttributes ||= []).push({
-    attribute: "lvt-x:copy",
-    onElementAdded(el, ctx) {
-      el.addEventListener("click", () => navigator.clipboard.writeText(ctx.value), {
-        signal: ctx.signal,
-      });
-    },
-  });
-</script>
+<body data-lvt-heartbeat-ms="10000">
 ```
 
-`ctx.signal` aborts when the element stops being armed: the server removes or
-empties the attribute, or the element leaves the page. Pass it to anything
-`onElementAdded` wires up, and the wiring is undone for you. Without it the
-button keeps copying after the server disarms it, and gets a second listener
-when the attribute comes back. `ctx.value` is read at click time, so it is
-always the current value.
+The client sends `{"action":"__ping__"}` every 20 seconds and the server answers `{"pong":true}`. This catches a socket that still reports open after the network has gone, which a phone can leave behind without a close event.
 
-Code that runs after the client (a deferred bundle, an ES module import) can call
-`LiveTemplateClient.registerAttribute(handler)` directly instead. Either way, a
-handler registered before the client connects runs over the server-rendered page
-at connect, and one registered later runs against the live DOM immediately.
+- **Interval.** `data-lvt-heartbeat-ms` on the wrapper or the `<body>` sets it. The minimum is `1000`, and the client ignores a smaller value. `0` turns the heartbeat off.
+- **Deadline.** A pong has to arrive within half the interval, and never less than 2 seconds. When it doesn't, the client reconnects, and the server sends a fresh render.
+- **Retries.** When a reconnect fails, the client tries again on the next ping. After that, each wait doubles, up to 5 minutes. Meanwhile, actions go over HTTP.
+- **Hidden tabs.** The client sends no ping while the tab sits in the background. It checks the socket when the tab becomes visible again.
+- **Your own client.** Only the automatic client reads the attribute. One you construct pings every 20 seconds.
 
-- `needsServerChannel: true` gives the handler `ctx.send({ action, data })`.
-- `delegatedEvents: ["my-widget-change"]` makes `lvt-on:my-widget-change="Save"`
-  reach the server. Event types must be lowercase, and the event must bubble.
-- A low-level handler (`selectors` + `setup()`) declares the names it implements
-  in `claims`, so the census below counts them as handled. Its `setup()` runs on
-  every render that changes the DOM (and at connect with `runOnConnect: true`),
-  so it must be safe to call again over elements it has already wired.
-- Once the client has loaded, `window.lvtAttributes` only supports `push`; it is
-  no longer an array.
+## Next steps
 
-**Attribute census.** The server tells the client every `lvt-*` attribute the
-template uses. After the window `load` event, the client warns once for each
-name nothing claims. That attribute does nothing, usually because the script
-that registers it didn't load, or because of a typo. A handler registered after
-`load` (a lazily imported chunk, say) is reported even though it arrives later.
+- [Client attributes](/reference/client-attributes) — every `lvt-*` attribute the client reads.
+- [Custom attributes](/guides/custom-attributes) — write a handler for an attribute of your own.
+- [Contributing](/contributing/) — build and test the client from source.
 
-**Stability.** The handler interface (`AttributeHandler` and its context types)
-is public API under semver:
+## Appendix
 
-- **Minor release:** may add *optional* members.
-- **Any release:** the context types the client constructs and hands to your
-  callbacks (`ElementContext`, `SetupContext`) may gain members. Only a test stub
-  builds one; type those as `Partial<ElementContext>` and cast.
-- **Major release:** needed to remove or rename a member, add a required one,
-  change a callback's arguments, or change when a callback fires.
-- **Deprecation:** a member being removed logs a deprecation warning for at least
-  one minor release first.
+### Custom events as actions
 
-### Drag-and-drop notes
-
-The client supports six native HTML5 drag events as `lvt-on:*` bindings: `dragstart`, `dragover`, `drop`, `dragend`, `dragenter`, `dragleave`. On `drop`, the action message includes `dragSourceKey` (the dragged item's `data-key`) and `dragTargetKey` (the drop target's `data-key`).
-
-- **Trust boundary**: `dragSourceKey` is only emitted when the drag originated in this app (carried via the custom `application/x-lvt-key` MIME). Cross-app drags produce no `dragSourceKey`, and the key is never written to `text/plain` so it cannot leak to external drop targets (URL bar, text editors, other apps).
-- **Bubble noise**: `dragenter`/`dragleave` use `relatedTarget` to suppress events when the pointer is just crossing into or out of a descendant of the same element. Handlers fire only on real boundary crossings.
-- **Marker pattern**: any drag binding with an empty action (`lvt-on:drop=""`, `lvt-on:dragover=""`, etc.) runs the spec-mandated side-effects without sending a WS message — useful when only `drop` needs server handling.
-- **Throttle dragover**: `dragover` fires at ~60 Hz. Add `lvt-mod:throttle="100"` (or higher) to any `dragover` handler bound to a real action, or use the marker pattern.
-- **v1 limitation**: `effectAllowed` and `dropEffect` are hardcoded to `"move"`. Copy/link drag semantics are not yet configurable.
-
-## How it works
-
-1. **Initial Render**: Client fetches full HTML from server, caches static structure
-2. **Updates**: Server sends only changed dynamic values as tree updates
-3. **DOM Morphing**: Client applies updates using morphdom for minimal DOM changes
-4. **Caching**: Static HTML structure is cached, never re-transmitted
-
-This results in **~75% reduction** in update payload sizes compared to full HTML updates.
-
-## Development
-
-### Setup
-
-```bash
-# Clone repository
-git clone https://github.com/livetemplate/client.git
-cd client
-
-# Install dependencies
-npm install
-
-# Run tests
-npm test
-
-# Build
-npm run build
+```javascript
+(window.lvtAttributes ||= []).push({
+    attribute: "lvt-x:picker",
+    delegatedEvents: ["picker-change"],
+});
 ```
 
-### Project Structure
+With this handler, `lvt-on:picker-change="Save"` sends `Save` when a `picker-change` event reaches `document`. The event type has to be lowercase, because the browser lowercases attribute names. The event has to bubble.
 
-```
-client/
-├── livetemplate-client.ts       # Main client
-├── dom/                         # DOM utilities
-│   ├── directives.ts
-│   ├── event-delegation.ts
-│   ├── focus-manager.ts
-│   ├── form-disabler.ts
-│   ├── loading-indicator.ts
-│   ├── modal-manager.ts
-│   └── observer-manager.ts
-├── state/                       # State management
-│   ├── form-lifecycle-manager.ts
-│   └── tree-renderer.ts
-├── transport/                   # Network layer
-│   └── websocket.ts
-├── utils/                       # Utilities
-│   ├── logger.ts
-│   ├── rate-limit.ts
-│   └── testing.ts
-└── tests/                       # Test suite
-```
+After the client loads, `window.lvtAttributes` is an object with only `push`, so code that reads it as an array stops working.
 
-### Running Tests
+### What a drop sends
 
-```bash
-# Run all tests
-npm test
+`dragSourceKey` comes only from a drag that started in this page's app. The client carries the key in its own `application/x-lvt-key` type and never writes it to `text/plain`, so dropping a row on another app or the address bar leaks nothing.
 
-# Run specific test
-npm test -- focus-manager
-
-# Run with coverage
-npm test -- --coverage
-```
-
-### Building
-
-```bash
-# Build TypeScript and browser bundle
-npm run build
-
-# Build browser bundle only
-npm run build:browser
-
-# Clean build artifacts
-npm run clean
-```
-
-## Related Projects
-
-- **[LiveTemplate Core](https://github.com/livetemplate/livetemplate)** - Go library for server-side rendering
-- **[LVT CLI](https://github.com/livetemplate/lvt)** - Code generator and development server
-- **[Examples](https://github.com/livetemplate/examples)** - Example applications
-
-## Version Synchronization
-
-This client library follows the LiveTemplate core library's major.minor version. For example:
-
-- Core: `v0.1.5` → Client: `v0.1.x` (any patch version)
-- Core: `v0.2.0` → Client: `v0.2.0` (must match major.minor)
-
-Patch versions are independent and can be incremented for client-specific fixes.
-
-## Contributing
-
-See [CONTRIBUTING.md](/contributing/client) for development guidelines.
-
-## License
-
-MIT License - see [LICENSE](https://github.com/livetemplate/client/blob/v0.26.0/LICENSE) for details.
-
-## Support
-
-- **Issues**: [GitHub Issues](https://github.com/livetemplate/client/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/livetemplate/client/discussions)
-- **Documentation**: [LiveTemplate Docs](https://github.com/livetemplate/livetemplate)
+- **Child elements.** `dragenter` and `dragleave` fire only when the pointer crosses the element's own edge, not when it moves between the element's children.
+- **Rate.** The browser fires `dragover` about 60 times a second. Give a `dragover` bound to an action `lvt-mod:throttle="100"`, or leave its value empty.
+- **Move only.** The client sets `effectAllowed` and `dropEffect` to `move`. Copy and link drags aren't available.

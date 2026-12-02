@@ -1,34 +1,43 @@
 ---
 title: "Seat Picker"
-description: "A cross-user, real-time seat-booking hall built entirely from standard HTML — different people see each other's selections live over a shared pub/sub topic."
-source_repo: "https://github.com/livetemplate/docs"
-source_path: "content/recipes/apps/seat-picker.md"
+description: "A seat-booking hall shared by everyone viewing it: each person sees the others' selections live over a shared pubsub topic, with no JavaScript of your own."
 ---
 
-# Seat Picker — cross-user real time, standard HTML
+# Seat Picker
 
-Most reactive demos show *your* clicks updating *your* screen. This one
-shows a different person's clicks updating *your* screen — a live seat map
-where everyone booking the same event sees every selection in real time.
-
-It is the recipe that exercises all three of LiveTemplate's claims at once,
-and it does so without a single custom attribute on the markup or a line of
-hand-written JavaScript. The full source is
-[`examples/seat-picker/`](https://github.com/livetemplate/docs/tree/main/examples/seat-picker).
+Build a seat map that several people book at once, where each person sees the others' picks as they happen.
 
 ## Try it
 
 ```embed-lvt path="/apps/seat-picker/" upstream="http://localhost:9091" height="560px"
 ```
 
-This is the real app, served by the docs recipes binary. The seat hall is
-**shared across everyone viewing this page** — open it in a second window
-(or send the link to a friend), join under a different name, and watch your
-selections and bookings appear in each other's halls in real time. Every
-click above is a plain `<button name="...">` submit; there is no client-side
-code driving it.
+Everyone viewing this page shares the hall. Open it in a second browser, join under another name, and pick a seat in one: it turns grey in the other.
 
-## The whole interaction vocabulary
+## Two users, one seat map
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+flowchart TD
+    a["Alice clicks A5"] e1@--> b["SelectSeat holds A5 for Alice"]
+    b e2@--> c["Alice sees A5 as hers"]
+    b e3@--> d["Publish Refresh to event/main"]
+    d e4@--> e["Refresh runs on Bob's connection"]
+    e e5@--> f["Bob sees A5 greyed out"]
+    e1@{ animate: true }
+    e2@{ animate: true }
+    e3@{ animate: true }
+    e4@{ animate: true }
+    e5@{ animate: true }
+    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    class a you
+    class c,f seen
+```
+
+`SelectSeat` updates Alice's own view, and the [publish](/recipes/pubsub) runs `Refresh` for everyone else.
+
+## The seat buttons
 
 ```html
 <!-- pick a seat -->
@@ -41,87 +50,49 @@ code driving it.
 <button name="confirm">Book 2 seats</button>
 ```
 
-That is it. A seat is a `<button name="selectSeat">`; its id rides along as
-the button's `value`, read on the server with `ctx.GetString("value")`. Where
-htmx would want `hx-*` and Alpine `x-*`, there is nothing — and no client code
-of your own either.
+Each seat is a button whose `value` carries the seat id, which `SelectSeat` reads with `ctx.GetString("value")`. The markup has no `lvt-*` attributes.
 
-## Why it's more than the chat recipe
+## A topic every user shares
 
-The [chat](/recipes/apps/chat) and [todos](/recipes/todos/) recipes are
-real-time too, but they sync **one user's own tabs** via `ctx.SelfTopic()`.
-Seat-picker broadcasts **across different users** on a developer-defined
-topic, `event/main`, admitted past the deny-all default:
-
-```go
-opts = append(opts, livetemplate.WithTopicACL(
-    func(topic, _ string, _ *http.Request) (bool, error) {
-        return topic == "event/main", nil
-    },
-))
+```go include="/examples/seat-picker/seatpicker.go" lines="387-389"
 ```
 
-Every connection subscribes to that topic in `Mount`; every mutation
-publishes a `Refresh` to it:
-
-```go
-func (c *Controller) Mount(state State, ctx *livetemplate.Context) (State, error) {
-    if err := ctx.Subscribe("event/main"); err != nil { // shared, cross-session
-        return state, err
-    }
-    c.mu.Lock(); c.project(&state); c.mu.Unlock()
-    return state, nil
-}
-
-func (c *Controller) SelectSeat(state State, ctx *livetemplate.Context) (State, error) {
-    id := ctx.GetString("value")
-    owner := ctx.GroupID()   // server-assigned session id — the ownership key
-    c.mu.Lock()
-    c.expire()
-    _, state.Message = c.tryHold(owner, id) // conflict rule lives here
-    c.project(&state, owner)  // re-project for the *clicking* session…
-    c.mu.Unlock()
-    ctx.Publish("event/main", "Refresh", nil) // …and fan out to everyone else
-    return state, nil
-}
+```go include="/examples/seat-picker/seatpicker.go" lines="159-167"
 ```
 
-Both the clicking user and everyone else viewing the page end up running the same
-`project`-and-diff path — the [update cycle](/getting-started/mental-model#the-update-cycle)
-pipeline. A publish skips the connection that called it, which
-is why `SelectSeat` re-projects its own state *and* publishes.
+```go include="/examples/seat-picker/seatpicker.go" lines="197-217"
+```
 
-## Ownership is your session, not your name
+Every connection subscribes to `event/main` in `Mount`, and every change publishes `Refresh` to it. `SelfTopic()` would reach only the clicker's own tabs. A named topic reaches every session, once the [topic ACL](/recipes/pubsub#allowing-a-named-topic) admits it.
 
-A seat belongs to the visitor's **server-assigned session id**
-(`ctx.GroupID()`, from the anonymous-session cookie) — never to the name
-they type. That distinction is a security one, not a stylistic one: a typed
-name is forgeable, so if ownership keyed on it, anyone could enter "Alice"
-and release Alice's seats. The name is only a display label; the unguessable
-session id, read fresh from the request on every action, is the authority —
-which is why it is never stored in the client-round-tripped state where it
-could be tampered. In a real app you would key on your authenticated user id
-exactly the same way. Two different people (two browsers, two sessions) are
-two owners; the shared topic carries the broadcast between them.
+## Who owns a seat
+
+A seat belongs to the visitor's [session group](/guides/sessions), `ctx.GroupID()`. The name they type is only a label.
+
+<details class="more">
+<summary>Why not key on the name</summary>
+
+Anyone can type "Alice". If the name owned the seat, anyone could release Alice's seats. The group ID is hard to guess, and the server reads it from the request on every action, so it never sits in the state the client sends back. In an app with sign-in, key on the user id the same way. Two browsers are two sessions, and so two owners.
+
+</details>
 
 ## Conflicts and holds
 
-`tryHold` is the single rule that makes double-booking impossible: a seat
-held or booked by anyone other than you cannot be re-held. A race between
-two users resolves server-side — one wins, the other is told the seat was
-just taken — with no client-side locking or merge logic. Holds expire
-lazily: the next person to touch the grid reclaims an abandoned seat from
-event.
+`tryHold` refuses a seat that anyone else holds or has booked. When two people click the same seat, the server settles it: one gets the hold, the other sees "Seat A5 was just taken by someone else." A hold lasts 45 seconds, and the next action from anyone clears the expired ones.
 
-## Run it
+## Next steps
+
+- [Presence and Sync](/recipes/ui-patterns/realtime/presence) — who else is on the page, on the same kind of topic.
+- [Chat](/recipes/apps/chat) — a message list on the controller.
+- [Scaling](/guides/scaling) — a publish that has to reach more than one server.
+
+## Appendix
+
+### Run it
 
 ```bash
 cd examples/seat-picker
 GOWORK=off go run ./cmd
 ```
 
-Open it in **two different browsers**, join under two names, and watch each
-other's seats fill in live. The two-browser
-[end-to-end test](https://github.com/livetemplate/docs/blob/main/examples/seat-picker/seat_picker_test.go)
-drives exactly that — two separate Chrome sessions — and asserts the
-standard "no inline handlers, no framework attributes" UI bar.
+Open it in two different browsers, join under two names, and pick seats. The full source is in [`examples/seat-picker/`](https://github.com/livetemplate/docs/tree/main/examples/seat-picker).

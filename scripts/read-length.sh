@@ -35,7 +35,8 @@ for f in "$@"; do
   now=$(count < "$f")
   total_now=$((total_now + now))
   if [ -n "$base" ]; then
-    was=$(git show "$base:$f" 2>/dev/null | count || echo 0)
+    # A page that is new since $base has no earlier version to measure.
+    was=$(git show "$base:$f" 2>/dev/null | count) || was=0
     total_base=$((total_base + was))
     if [ "$was" -gt 0 ]; then pct=$(( (now - was) * 100 / was )); else pct=0; fi
     printf '%-55s %5d -> %5d  (%+d%%)\n' "$f" "$was" "$now" "$pct"

@@ -23,26 +23,26 @@ import (
 )
 
 type responsiveCase struct {
-	name        string
-	width       int64
-	height      int64
-	mobile      bool
-	minBodyW    int64 // body must be at least this wide (catches the 33px collapse)
-	maxBodyW    int64 // body must be at most this wide (catches over-expansion)
+	name     string
+	width    int64
+	height   int64
+	mobile   bool
+	minBodyW int64 // body must be at least this wide (catches the 33px collapse)
+	maxBodyW int64 // body must be at most this wide (catches over-expansion)
 }
 
 // representativePages lists URLs to sweep at every viewport. Picked to
 // cover the bug surface exposed by past regressions: long inline code
 // (/cli/), wide tables (/reference/template-support-matrix), pre blocks
 // with negative-margin bleed (most pages), prerendered SVG diagrams
-// (/recipes/architecture-flow), the Learn entry page (/getting-started/
+// (/getting-started/mental-model), the Learn entry page (/getting-started/
 // introduction), and a thin landing page (/).
 var representativePages = []string{
 	"/",
 	"/getting-started/introduction",
 	"/cli/",
 	"/reference/template-support-matrix",
-	"/recipes/architecture-flow",
+	"/getting-started/mental-model",
 	"/getting-started/install",
 }
 

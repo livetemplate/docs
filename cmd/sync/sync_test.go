@@ -90,7 +90,7 @@ func TestDestFor(t *testing.T) {
 		{"/getting-started/install", "site/content/getting-started/install.md"},
 		{"/cli/", "site/content/cli/index.md"},
 		{"/recipes/apps/", "site/content/recipes/apps/index.md"},
-		{"/recipes/apps/counter", "site/content/recipes/apps/counter.md"},
+		{"/recipes/apps/chat", "site/content/recipes/apps/chat.md"},
 	}
 	for _, c := range cases {
 		got := destFor("site", c.siteURL)
