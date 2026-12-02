@@ -111,7 +111,7 @@ It's on by default. Turn it off in code:
 tmpl, err := livetemplate.New("app", livetemplate.WithProgressiveEnhancement(false))
 ```
 
-`LVT_PROGRESSIVE_ENHANCEMENT=false` does the same in an app that builds its options with `LoadEnvConfig()` and `ToOptions()`.
+`LVT_PROGRESSIVE_ENHANCEMENT=false` does the same in an app that builds its options with `LoadEnvConfig()` and `ToOptions()` ([Configuration](/reference/configuration)).
 
 With it off, a plain form POST gets the JSON update instead of a page.
 
@@ -143,7 +143,6 @@ The form and its button both carry `name="add"`. With no JavaScript, the browser
 - **No JavaScript needs a `<form method="POST">` for every action.** A button with no form, such as `<button onclick="...">`, has no fallback.
 - **Live input updates (`Change()`) need JavaScript.** With no JavaScript, input updates arrive only on submit.
 - **Updates from other tabs and users need the WebSocket.** An HTTP request ends with its response, so nothing reaches the page between actions. Over HTTP, users see their own updates; [Sync across tabs and users](/recipes/pubsub) is the part they lose.
-- **Streamed responses need the WebSocket.**
 
 Most CRUD forms hit none of these.
 

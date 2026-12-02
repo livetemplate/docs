@@ -25,7 +25,7 @@ The input has no `lvt-*` attribute. The controller has a [`Change` method](/refe
 ```go include="/examples/patterns/state_realtime.go" region="live-preview-state"
 ```
 
-`Change` updates `Preview` and leaves `Input` alone. `Submit` saves `Input`, which carries `lvt:"persist"`.
+`Change` updates `Preview` and leaves `Input` alone. `Submit` saves `Input`, which carries [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload).
 
 <details class="more">
 <summary>Why Change never writes Input</summary>

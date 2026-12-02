@@ -93,7 +93,7 @@ The counter still works, with a page reload per click. With the tags, only the [
 
 ## Sync across tabs
 
-Add `Mount` and one `Publish` per action (highlighted):
+Add `Mount`, which runs when the page loads, and one `Publish` per action (highlighted):
 
 ```go include="/examples/counter/counter.go" region="actions" highlight="19,28,37"
 ```

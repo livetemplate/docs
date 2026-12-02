@@ -5,7 +5,7 @@ description: "Split an app into a controller shared by every user and a state co
 
 # Controller and state
 
-Split an app into two values: a controller that every user shares, and a state that each session gets its own copy of. Then run code when a page loads, when its WebSocket connects, and when it closes.
+Split an app into two values: a controller that every user shares, and a state that each open page gets its own copy of. Then run code when a page loads, when its WebSocket connects, and when it closes.
 
 ## Controller and state types
 
@@ -16,7 +16,7 @@ type TodoController struct {
     Logger *slog.Logger
 }
 
-// One state per session: plain data the templates render.
+// One state per open page: plain data the templates render.
 type TodoState struct {
     Items  []Todo
     Filter string
@@ -31,7 +31,7 @@ handler := tmpl.Handle(&TodoController{DB: db, Logger: logger}, livetemplate.AsS
 http.Handle("/", handler)
 ```
 
-`Handle` keeps the controller as it is and clones `TodoState` for each new session. An action gets the session's state by value and returns the next one. Return an error and the state stays as it was before the action ([Validation and errors](/reference/error-handling)).
+`Handle` keeps the controller as it is and clones `TodoState` for each page that opens. An action gets that page's state by value and returns the next one. Return an error and the state stays as it was before the action ([Validation and errors](/reference/error-handling)).
 
 <details class="more">
 <summary>What goes where</summary>
@@ -91,6 +91,8 @@ flowchart TD
     class m1,m2,act,bye server
     class html,patch result
 ```
+
+The page loads over HTTP, then the client opens a WebSocket ([Transports and no JavaScript](/recipes/progressive-enhancement/)). `Mount` runs for both.
 
 | What happens | Methods that run | Helper that is true |
 |---|---|---|
@@ -247,7 +249,7 @@ type BoardState struct {
 {{end}}
 ```
 
-Put a method that takes an argument on a struct field, not on the state itself, and call it through the field. The library turns the state into a map before rendering, and `html/template` can't call an argument-taking method on a map entry: `{{.Class .ID}}` on the state fails with "Class is not a method but has arguments". A struct field keeps its methods. `{{.lvt.AriaInvalid "field"}}` works the same way.
+Put a method that takes an argument on a struct field, not on the state itself, and call it through the field. The library turns the state into a map before rendering, and `html/template` can't call an argument-taking method on a map entry: `{{.Class .ID}}` on the state fails with "Class is not a method but has arguments". A struct field keeps its methods. The error helpers, such as `{{.lvt.AriaInvalid "field"}}` ([Validation and errors](/reference/error-handling#showing-errors)), work the same way.
 
 ### Static files next to the app
 

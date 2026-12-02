@@ -275,7 +275,7 @@ func main() {
 <section id="realtime" class="step">
   <div class="eyebrow">Real-time updates</div>
   <h2>Sync across tabs and users</h2>
-  <p class="lead"><code>Greet</code> publishes to two topics. <code>ctx.SelfTopic()</code> reaches your own open tabs, and <code>"wall"</code> reaches every visitor. Changing that one argument is the difference between syncing your tabs and syncing everyone.</p>
+  <p class="lead"><code>Greet</code> publishes to two topics. <a href="/recipes/pubsub"><code>ctx.SelfTopic()</code></a> reaches your own open tabs, and <code>"wall"</code> reaches every visitor. Changing that one argument is the difference between syncing your tabs and syncing everyone.</p>
 
   <div class="pipe">
     <span>1 state changes</span><span class="arrow">→</span>
@@ -310,7 +310,7 @@ func main() {
   <div class="snip">
     <div class="snip-label">app.go · the server can send updates too</div>
 <pre class="language-go"><code class="language-go">sess.TriggerAction("ServerRefresh", nil)</code></pre>
-    <p class="note"><code>TriggerAction</code> runs an action on a session with no user involved. A timer uses it to update the "the server said hi at …" line in the cards above. Topics you define are blocked until you allow them, which is what <a href="/reference/api#topics"><code>WithTopicACL</code></a> in <code>main</code> does for <code>"wall"</code>.</p>
+    <p class="note"><a href="/recipes/server-push"><code>TriggerAction</code></a> runs an action on a session with no user involved. A timer uses it to update the "the server said hi at …" line in the cards above. Topics you define are blocked until you allow them, which is what <a href="/reference/api#topics"><code>WithTopicACL</code></a> in <code>main</code> does for <code>"wall"</code>.</p>
   </div>
 
 </section>

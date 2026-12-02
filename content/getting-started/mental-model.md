@@ -63,7 +63,7 @@ The statics under `"s"` are the HTML between template actions, and the browser k
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" height="220px"
 ```
 
-Open DevTools at Network, then WS, and click `+1`. One frame goes up, and one changed value comes back.
+The client keeps a WebSocket open to the server. Open DevTools at Network, then WS, and click `+1`. One frame goes up, and one changed value comes back.
 
 <details class="more">
 <summary>What the client does with it</summary>

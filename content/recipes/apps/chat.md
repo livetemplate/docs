@@ -38,7 +38,7 @@ The join form shows until the tab has a user. `lvt-fx:scroll="bottom-sticky"` ke
 
 ## Rooms other people can join
 
-A room is a topic. Subscribe to a named topic instead of `SelfTopic()`, and every member of the room gets the publish, other people included:
+A room is a [named topic](/recipes/pubsub#allowing-a-named-topic). Subscribe to one instead of `SelfTopic()`, and every member of the room gets the publish, other people included:
 
 ```go
 func (c *ChatController) JoinRoom(state ChatState, ctx *livetemplate.Context) (ChatState, error) {
@@ -47,7 +47,7 @@ func (c *ChatController) JoinRoom(state ChatState, ctx *livetemplate.Context) (C
 }
 ```
 
-The catch is the reconnect. A subscription made in an action ends when the connection drops. On the reconnect `Mount` runs again and `JoinRoom` doesn't. So tag `CurrentRoom` with [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload) and subscribe to it in `Mount` too. The room topics also need an entry in the [topic ACL](/recipes/pubsub#allowing-a-named-topic).
+The catch is the reconnect. A subscription made in an action ends when the connection drops. On the reconnect `Mount` runs again and `JoinRoom` doesn't. So tag `CurrentRoom` with [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload) and subscribe to it in `Mount` too. The room topics also need an entry in the topic ACL.
 
 For real usernames in place of the typed one, swap in an [authenticator](/guides/sessions#choosing-an-authenticator) that checks credentials.
 

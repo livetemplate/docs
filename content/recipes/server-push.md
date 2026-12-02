@@ -32,7 +32,7 @@ Type a name and press the button. It reads "Loading..." for most of a second.
 
 - **The connection closing cancels it.** `work` gets a `context.Context` that ends when the connection closes, and `apply` then never runs.
 - **`apply` sees the latest state**, including edits from actions that ran while `work` did. Change only the fields it owns.
-- **Only the connection that clicked re-renders.** For the session's other tabs, take `session := ctx.Session()` in the action and call `session.TriggerAction` from `apply`.
+- **Only the connection that clicked re-renders.** For the session's other tabs, take `session := ctx.Session()` in the action and call `session.TriggerAction` from `apply` ([below](#pushing-from-a-goroutine)).
 - **Only action handlers can use it.** The library ignores and logs `Async` in `Mount`, in `OnConnect`, and in an action that a `Publish` or `TriggerAction` started.
 - **It needs a WebSocket.** Over plain HTTP the work is dropped, and the page shows only what the action itself changed ([Transports and no JavaScript](/recipes/progressive-enhancement/)).
 - **`apply` has no `*Context`**, so it can't set a flash, a cookie or a redirect. Use two actions and `TriggerAction` for that, as [Async operations](/recipes/ui-patterns/loading/async-operations) does.
@@ -85,7 +85,7 @@ The goroutine can start outside an action too. [Lazy loading](/recipes/ui-patter
 
 On one instance, `TriggerAction` returns an error once the session has no open tab, and the loop returns on it.
 
-With a cross-instance broadcaster it returns nil, because a tab may be open on another instance. It also returns nil while the broadcaster is down. So the demo's loop stops after ten ticks as well. Give a long-running goroutine its own bound, or a context you cancel.
+With [several instances](/guides/scaling#pubsub-across-instances) and a shared broadcaster, it returns nil, because a tab may be open on another instance. It also returns nil while the broadcaster is down. So the demo's loop stops after ten ticks as well. Give a long-running goroutine its own bound, or a context you cancel.
 
 </details>
 

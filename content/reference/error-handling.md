@@ -60,7 +60,7 @@ if err := ctx.ValidateForm(); err != nil {
 <details class="more">
 <summary>Shared schemas, key names, numbers and formnovalidate</summary>
 
-- **One schema per template.** The server merges the rules of every form in a template, so a page with a login form and a search form validates both against each. Use `BindAndValidate` on such pages.
+- **One schema per template.** The server merges the rules of every form in a template, so a page with a login form and a search form validates both against each. Use [`BindAndValidate`](#rules-from-struct-tags) on such pages.
 - **Error keys are snake_case.** `name="Email"` reports under `email`. Name inputs in lowercase and the keys match.
 - **`type="number"` checks nothing.** `min` and `max` compare only a value that parses as a number, so `abc` passes both. Check the number in Go when it matters.
 - **`formnovalidate` skips it.** A submit button with `formnovalidate` skips `ValidateForm` for that press, which suits a "save draft" button ([formnovalidate](/recipes/formnovalidate)). The browser decides that, so enforce the rules that matter some other way too.
@@ -174,7 +174,7 @@ A flash is a message about the page, not a field: "Saved", "Connection lost". `F
 | Read with | `.lvt.Flash "key"` | `.lvt.Error "field"` |
 | Lasts | until cleared or expired, on a WebSocket | until the next action |
 
-Over a WebSocket a flash stays until `ctx.ClearFlash(key)` or `ctx.ClearAllFlash()` removes it, or until `FlashExpiry` runs out. Over HTTP each request starts empty, so a flash shows once. The [lifecycle](#flash-message-lifecycle) in the appendix has the rest.
+Over a WebSocket a flash stays until `ctx.ClearFlash(key)` or `ctx.ClearAllFlash()` removes it, or until `FlashExpiry` runs out. Over HTTP each request starts empty, so a flash shows once ([Transports and no JavaScript](/recipes/progressive-enhancement/)). The [lifecycle](#flash-message-lifecycle) in the appendix has the rest.
 
 ## Next steps
 
