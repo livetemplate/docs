@@ -103,7 +103,9 @@ When a handler sends its attribute's value as an action, as `lvt-x:rating` does,
 tmpl, err := livetemplate.New("app", livetemplate.WithActionAttributes("lvt-x:rating"))
 ```
 
-Then `ctx.Publish` warns when it publishes an action an element on the page also sends, as it does for `<button name>` and `lvt-on:`. Without the declaration the server can't tell an action name from any other value. Only double-quoted values are read.
+A published action and a clicked one reach the same method. So when `ctx.Publish` sends an action that an element on the page also sends, every subscriber runs that element's method, and the server logs a warning. It already knows the names in `<button name>` and `lvt-on:`.
+
+The declaration adds this attribute's values to that list. Without it the server can't tell an action name from any other value. Only double-quoted values are read.
 
 </details>
 

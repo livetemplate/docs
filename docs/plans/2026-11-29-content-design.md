@@ -1,6 +1,6 @@
 # M2: content design (Phase 6)
 
-State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; approved 2026-11-29), Phase 6.4 (CLI, client, Contributing, site page; approved 2026-12-02). Audit re-run done 2026-12-02. Next: the PR; `make sweep` on staging after its deploy.
+State: Done: audit (`audit-2026-11-29/`), plan approved in prereview 2026-11-29, Phase 6.0 (mirror cut, tinkerdown v0.12.0 pinned), Phase 6.1 (Learn and Concepts ladder; reviewed 2026-11-29), Phase 6.2 (recipes, patterns and apps; reviewed 2026-11-29), Phase 6.3 (reference and deploy; approved 2026-11-29), Phase 6.4 (CLI, client, Contributing, site page; approved 2026-12-02). Audit re-run done 2026-12-02. PR #172 merged 2026-12-02 (`9efaf51`) and deployed. Next: nothing in M2; open items are in the tracker.
 
 M1 (`2026-11-28-docs-native-rewrite.md`) rewrote pages one at a time. Read as a whole, the site still repeats
 itself: Subscribe/Publish on `SelfTopic()` is explained on 9 pages, button-name routing on 8, sessions on 7.
@@ -176,7 +176,7 @@ Milestone:
 - [x] No meta outside the site page: `grep -rniE 'tinkerdown|cmd/site|cmd/sync|mirror|source_repo' content --include=*.md` hits only how-this-site-works, contributing and changelogs (and `_meta/`, which the site doesn't serve). ✅ 2026-11-29
 - [x] Every dropped or moved URL in `redirects:` answers 301 to its target (`e2e/redirects_test.go`, `TestRedirects`). ✅ 26 redirects, 2026-11-29
 - [x] Each item in § Contradictions is resolved, with the source line that settles it. ✅ 2026-11-29
-- [ ] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` on staging passes.
+- [x] `GOWORK=off go test ./...` with `E2E_BASE_URL` on the local site passes; `make sweep` passes. ✅ (2026-12-02, after the deploy, against `https://livetemplate.fly.dev`, not staging: `make sweep` 158 visits, 2 flagged, both the known `large-table` load error; `go test ./e2e/` passes there too, redirects included)
 
 ## Contradictions (from the audit; settle each against the source)
 
@@ -271,7 +271,8 @@ parsed, never applied), #574 (`lvt-persist` has no server handler) and client#17
 triggers). Still to file: a signed-out visitor can join a user's session group through the
 `livetemplate-id` cookie when an authenticator falls back to the anonymous group (see § Tracker);
 `SessionStoreHealthChecker` reports `RedisSessionStore` unhealthy; 15 of 22 metrics never change; the
-godoc for the connect helpers is wrong for a navigate. Attributes the client no longer reads
+godoc for the connect helpers is wrong for a navigate. (All four are filed since: the cookie issue was
+fixed in v0.27.2, and the other three are livetemplate#576, #577 and #578.) Attributes the client no longer reads
 (`lvt-submit`, `lvt-data-*`, `lvt-value-*`, `lvt-on:click-away`) are gone from the reference. The CSRF
 note lives in authentication § Cross-site requests: there is no token, only the origin check and a
 `SameSite=Lax` cookie. `reference/pubsub` split into `reference/api#topics` and
@@ -306,10 +307,10 @@ client attribute handler registered late first runs.
 | The LiveView feature-gap table (was in controller-pattern) is on no page. | gap | low | resolved 6.3: five verified rows in limitations |
 | Group ID cookie: the handler writes any group ID into `livetemplate-id` (mount.go:1111), and the anonymous authenticator trusts that cookie, so an authenticator that falls back to the anonymous group lets a signed-out visitor name a user's group. authentication warns against the pattern. Needs a library issue; filing it from this session was blocked. | risk | high | resolved 2026-12-02: fixed in livetemplate v0.27.2 (anonymous IDs carry `anon-`; a signed-in group never reaches the cookie). The docs repo pins v0.27.2 and authentication says which version the fallback pattern needs |
 | Facts cut in 6.3 with no other page: allocation and benchmark numbers (limitations, scaling), ~980 bytes per connection, the login rate-limiter example, `handler.Publish` updates carry no `meta.action` (mount.go:2261), the topic `Seq` rolling-upgrade rule, `__ping__` kept only in navigate's appendix. | note | low | open |
-| The validation inference table and the infinite-scroll chat recipe were cut from progressive-complexity. 6.3 checks error-handling covers the first; 6.2 the second. | gap | low | open |
+| The validation inference table and the infinite-scroll chat recipe were cut from progressive-complexity. 6.3 checks error-handling covers the first; 6.2 the second. | gap | low | resolved 2026-12-02: error-handling § rules covers the inferred rules; the infinite-scroll embed is on lists/pagination. The chat variant is not kept |
 | `Tier 1/2` wording for plain HTML vs `lvt-*` is no longer defined; removed from the reference pages that used it. `guides/scaling.md` keeps its own deployment tiers. | note | low | resolved 6.1 |
-| Client: a scoped trigger such as `lvt-el:addClass:on:saveDraft:pending` can't match a camelCase action, because HTML lowercases attribute names and `matchesEvent` compares exactly (`dom/reactive-attributes.ts:209`, `dom/directives.ts:129`). The page warns; needs a client issue. | risk | medium | open |
-| Audit re-run leftovers: `guides/custom-attributes` 106 mentions the `ctx.Publish` action-name warning that no concept page introduces; `controller-pattern`'s IsReconnect accordion leans on persisted fields with one link. | note | low | open |
-| Live Preview sits under Real-Time but is about typing into a form; moving it to Forms changes its URL and catalog group. | question | low | open |
-| `ClearAllFlash` exists (context.go:744), so navigate 101 is the wrong side of that contradiction; navigate.md is a 6.3 page. `ctx.Action() == ""` is always true in `Mount` (mount.go:718); 6.2 removed the guards. navigate.md 47-66 still teaches the idiom (6.3). | note | low | open |
+| Client: a scoped trigger such as `lvt-el:addClass:on:saveDraft:pending` can't match a camelCase action, because HTML lowercases attribute names and `matchesEvent` compares exactly (`dom/reactive-attributes.ts:209`, `dom/directives.ts:129`). The page warns; needs a client issue. | risk | medium | resolved: filed as client#178 |
+| Audit re-run leftovers: `guides/custom-attributes` 106 mentions the `ctx.Publish` action-name warning that no concept page introduces; `controller-pattern`'s IsReconnect accordion leans on persisted fields with one link. | note | low | resolved 2026-12-02: custom-attributes now explains the warning itself; the accordion keeps its one link to Sessions |
+| Live Preview sits under Real-Time but is about typing into a form; moving it to Forms changes its URL and catalog group. | question | low | closed 2026-12-02: stays under Real-Time |
+| `ClearAllFlash` exists (context.go:744), so navigate 101 is the wrong side of that contradiction; navigate.md is a 6.3 page. `ctx.Action() == ""` is always true in `Mount` (mount.go:718); 6.2 removed the guards. navigate.md 47-66 still teaches the idiom (6.3). | note | low | resolved 6.3: navigate.md no longer mentions either |
 | livetemplate#569 drops the v0.8.38 callout and adds the sync-across-tabs diagram upstream; the last sync picks it up only if it's released first. | risk | low | resolved 2026-11-29: Phase 6.0 applies both edits to the docs copy after the cut, so the site doesn't wait on #569. #569 merged 2026-11-29 (d41effeb). |
