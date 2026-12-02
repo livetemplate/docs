@@ -144,7 +144,7 @@ Assumptions, open questions and risks, in one place.
 | Merge the two progressive-enhancement pages (apps/ and recipes/), both in nav at tinkerdown.yaml:51 and :73? | question | high | open, after M1 |
 | Merge the two flash-messages pages (apps/ and ui-patterns/feedback/)? | question | medium | open, after M1 |
 | Move the five Concepts deep-dives (pubsub, server-push, architecture-flow, progressive-enhancement, progressive-complexity-tree) out of `recipes/` to match the nav? Moves URLs. | question | medium | open, after M1 |
-| The counter appears three times (your-first-app, apps/counter, counter/index). Keep all three? | question | low | open |
+| The counter appears three times (your-first-app, apps/counter, counter/index). Keep all three? | question | low | resolved in M2: Introduction builds it, Sessions embeds it, `/recipes/counter` redirects |
 | The animated diagrams need Mermaid 12 (`e1@-->` edge ids). Tinkerdown v0.4.3 bundles 10.9.5 and fails to parse them, so this branch can't merge before the docs pin moves to the release carrying tinkerdown#399. | risk | high | resolved 2026-11-28: tinkerdown#399 shipped in v0.11.2, docs#167 pins it, and this branch is rebased onto it |
 | A node id named `click` breaks a diagram: `class click you` is a parse error, because `click` is a Mermaid keyword. | assumption | low | verified 2026-11-28; ids use `press` |
 | Copy drifts back to claims in later phases as context fades. | risk | medium | mitigated by each phase's prereview round and the heading grep |
