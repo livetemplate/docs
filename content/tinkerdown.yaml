@@ -77,6 +77,8 @@ navigation:
         path: "recipes/apps/flash-messages.md"
       - title: "Uploads"
         path: "reference/uploads.md"
+      - title: "PocketBase"
+        path: "recipes/pocketbase.md"
 
   # UI Patterns — one page per pattern (live embed + code + when-to-use).
   # tinkerdown only serves pages registered in nav, so every pattern page is
