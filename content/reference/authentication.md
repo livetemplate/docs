@@ -39,18 +39,18 @@ type ChallengeAuthenticator interface {
 | Create | `&livetemplate.AnonymousAuthenticator{}` | `livetemplate.NewBasicAuthenticator(validate)` |
 | `Identify` returns | `""` | The username from the `Authorization: Basic` header |
 | `Identify` fails when | Never | The header is missing, `validate` returns `false`, or `validate` returns an error |
-| Group ID | The `livetemplate-id` cookie, or a new random ID if the request has none | The username |
+| Group ID | The `livetemplate-id` cookie if its value starts with `anon-`, or a new random ID | The username |
 | Challenge | None | `Basic realm="LiveTemplate"`. Set the `Realm` field to change it. |
 
 `validate` is `func(username, password string) (bool, error)`.
 
-A new anonymous group ID is 32 bytes from `crypto/rand`, base64-encoded to 44 characters.
+A new anonymous group ID is `anon-` followed by 32 bytes from `crypto/rand`, base64-encoded. The authenticator ignores a cookie value without the prefix, so a visitor can't name a signed-in user's group.
 
 `BasicAuthenticator` sends the password in base64 on every request and has no limit on attempts. Serve it over HTTPS, and limit attempts in a middleware in front of the handler.
 
 ## The session cookie
 
-The handler sets this cookie on any response where the request's cookie doesn't already hold the group ID.
+The handler sets this cookie on a response where the request's cookie doesn't already hold the group ID. It skips a signed-in request unless the group is an anonymous one, so a user's group never reaches the cookie.
 
 | Attribute | Value |
 |---|---|
@@ -167,7 +167,7 @@ func groupFor(r *http.Request, userID string) (string, error) {
 }
 ```
 
-The catch is the cookie. The fallback trusts `livetemplate-id`, and the handler writes each group ID into that cookie. So a browser keeps a user's group ID after sign-out, and a visitor can send any value. If a group holds anything private, return an error from `Identify` for a visitor who isn't signed in.
+This needs livetemplate v0.27.2 or later. Earlier versions wrote a signed-in user's group ID into `livetemplate-id` and accepted any cookie value, so a browser kept the user's group after sign-out and a visitor could name one.
 
 ### JWT in a cookie
 

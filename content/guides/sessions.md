@@ -42,7 +42,7 @@ flowchart TD
     class synced,zero result
 ```
 
-Every request, HTTP or WebSocket, passes through an authenticator that returns a session group ID. The default, `AnonymousAuthenticator`, keeps that ID in a `livetemplate-id` cookie. On the first visit it generates a random 256-bit ID and the server sets the cookie: `HttpOnly`, `SameSite=Lax`, one year. Every tab of the browser sends the cookie back, so every tab joins the same group.
+Every request, HTTP or WebSocket, passes through an authenticator that returns a session group ID. The default, `AnonymousAuthenticator`, keeps that ID in a `livetemplate-id` cookie. On the first visit it generates a random 256-bit ID with an `anon-` prefix and the server sets the cookie: `HttpOnly`, `SameSite=Lax`, one year. Every tab of the browser sends the cookie back, so every tab joins the same group.
 
 A group is the boundary between users. One browser can't reach another group's state, because the ID comes from its own cookie and never from the URL.
 
