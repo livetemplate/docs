@@ -134,6 +134,19 @@ func calmThemes(path string) []string {
 	return []string{"light", "dark"}
 }
 
+// setThemeJS switches the docs shell to a theme with every transition turned
+// off. The shell fades colours when the theme changes, and a headless browser
+// that is not painting frames does not advance the fade: a computed style read
+// after any wait still returned the old theme's colours in CI.
+func setThemeJS(theme string) string {
+	return `(() => {
+		const s = document.createElement('style');
+		s.textContent = '*, *::before, *::after { transition: none !important; animation: none !important }';
+		document.head.appendChild(s);
+		document.documentElement.setAttribute('data-theme', '` + theme + `');
+	})()`
+}
+
 func TestCalmThemeAcceptance(t *testing.T) {
 	for _, width := range calmWidths {
 		for _, path := range calmPages {
@@ -155,8 +168,8 @@ func TestCalmThemeAcceptance(t *testing.T) {
 						// The landing's live embeds mount and grow after load; measuring
 						// before they settle reads a page that never existed.
 						chromedp.Sleep(2500*time.Millisecond),
-						chromedp.Evaluate(`document.documentElement.setAttribute('data-theme', '`+theme+`')`, nil),
-						chromedp.Sleep(1500*time.Millisecond), // the shell fades colours when the theme changes
+						chromedp.Evaluate(setThemeJS(theme), nil),
+						chromedp.Sleep(300*time.Millisecond),
 						chromedp.Evaluate(calmProbe, &raw),
 					); err != nil {
 						t.Fatalf("probe %s @ %dpx: %v", path, width, err)

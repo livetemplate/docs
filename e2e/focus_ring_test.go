@@ -42,8 +42,8 @@ func TestFocusRingVisible(t *testing.T) {
 				chromedp.Navigate(baseURL()+c.path),
 				chromedp.WaitReady("body", chromedp.ByQuery),
 				chromedp.Sleep(2*time.Second),
-				chromedp.Evaluate(`document.documentElement.setAttribute('data-theme', '`+c.theme+`')`, nil),
-				chromedp.Sleep(1500*time.Millisecond), // the shell fades colours when the theme changes
+				chromedp.Evaluate(setThemeJS(c.theme), nil),
+				chromedp.Sleep(300*time.Millisecond),
 			); err != nil {
 				t.Fatalf("load %s: %v", c.path, err)
 			}
@@ -55,7 +55,7 @@ func TestFocusRingVisible(t *testing.T) {
 				if err := chromedp.Run(ctx,
 					input.DispatchKeyEvent(input.KeyDown).WithKey("Tab").WithCode("Tab").WithWindowsVirtualKeyCode(9),
 					input.DispatchKeyEvent(input.KeyUp).WithKey("Tab").WithCode("Tab").WithWindowsVirtualKeyCode(9),
-					chromedp.Sleep(600*time.Millisecond), // the ring fades in
+					chromedp.Sleep(150*time.Millisecond),
 					chromedp.Evaluate(focusProbe, &got),
 				); err != nil {
 					t.Fatalf("tab %d: %v", i, err)
