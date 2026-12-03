@@ -156,7 +156,7 @@ func TestCalmThemeAcceptance(t *testing.T) {
 						// before they settle reads a page that never existed.
 						chromedp.Sleep(2500*time.Millisecond),
 						chromedp.Evaluate(`document.documentElement.setAttribute('data-theme', '`+theme+`')`, nil),
-						chromedp.Sleep(300*time.Millisecond),
+						chromedp.Sleep(1500*time.Millisecond), // the shell fades colours when the theme changes
 						chromedp.Evaluate(calmProbe, &raw),
 					); err != nil {
 						t.Fatalf("probe %s @ %dpx: %v", path, width, err)
