@@ -26,7 +26,7 @@ flowchart TD
     e6@{ animate: true }
     classDef tabA fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
     classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
-    classDef tabB fill:#D5F3F0,stroke:#00A29C,stroke-width:2px,color:#0F1A2B
+    classDef tabB fill:#EAE4FA,stroke:#6B4FC8,stroke-width:2px,color:#0F1A2B
     class press,seenA tabA
     class save,pub,find,refresh server
     class seenB tabB

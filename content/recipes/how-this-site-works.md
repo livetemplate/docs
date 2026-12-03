@@ -20,8 +20,8 @@ flowchart TD
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
-    classDef you fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
-    classDef app fill:#FFFFFF,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef you fill:#FDE3EC,stroke:#CE3262,stroke-width:2px,color:#0F1A2B
+    classDef app fill:#FFE8D6,stroke:#D9730D,stroke-width:2px,color:#0F1A2B
     class reader you
     class demo app
 ```

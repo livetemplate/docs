@@ -97,7 +97,9 @@
      all use the same three, so a reader learns them once. */
   --lt-browser-bg: #DDF4FB;  --lt-browser-line: #00ADD8;   /* in the browser */
   --lt-server-bg:  #FFF4B8;  --lt-server-line:  #C79A00;   /* on the server */
-  --lt-result-bg:  #D5F3F0;  --lt-result-line:  #00A29C;   /* what comes back */
+  --lt-result-bg:  #DDF5E6;  --lt-result-line:  #1F9D63;   /* what the reader sees */
+  --lt-you-bg:     #FDE3EC;  --lt-you-line:     #CE3262;   /* what the reader does */
+  --lt-store-bg:   #EAE4FA;  --lt-store-line:   #6B4FC8;   /* a second tab, a broker, a store */
   --lt-mark:       #CE3262;                                /* the active step */
 
   /* Code blocks are dark in both themes: a navy panel is the one surface on a

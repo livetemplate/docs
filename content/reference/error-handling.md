@@ -33,7 +33,7 @@ flowchart TD
     e4@{ animate: true }
     classDef browser fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
     classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
-    classDef result fill:#D5F3F0,stroke:#00A29C,stroke-width:2px,color:#0F1A2B
+    classDef result fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class send browser
     class check,err,keep server
     class seen result

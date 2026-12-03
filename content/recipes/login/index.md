@@ -28,8 +28,8 @@ flowchart TD
     e3@{ animate: true }
     e4@{ animate: true }
     e5@{ animate: true }
-    classDef you fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
-    classDef seen fill:#FFFFFF,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef you fill:#FDE3EC,stroke:#CE3262,stroke-width:2px,color:#0F1A2B
+    classDef seen fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class submit you
     class welcome seen
 ```

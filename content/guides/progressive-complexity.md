@@ -34,8 +34,8 @@ flowchart TD
     e9@{ animate: true }
     e10@{ animate: true }
     e11@{ animate: true }
-    classDef you fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
-    classDef seen fill:#FFFFFF,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef you fill:#FDE3EC,stroke:#CE3262,stroke-width:2px,color:#0F1A2B
+    classDef seen fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class start,q1,q2,q3,q4 you
     class a1,a2,a3,a4,a5,a6,a7 seen
 ```
