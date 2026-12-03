@@ -497,6 +497,9 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
   box-shadow: none;
 }
 #tinkerdown-sidebar .search-button:hover { border-color: var(--text-heading) }
+/* The theme colours the label itself, and its grey is too dim on the dark
+   sidebar. */
+#tinkerdown-sidebar .search-button span { color: var(--lt-meta) }
 #tinkerdown-sidebar .search-button kbd {
   font-size: 11.5px;
   font-family: 'Go Mono', ui-monospace, monospace;
@@ -618,3 +621,19 @@ details.more > :last-child { margin-bottom: 12px; }
    must stay dark there too. */
 .content-wrapper svg .node .nodeLabel,
 .content-wrapper svg .node .nodeLabel p { color: #0F1A2B !important }
+
+/* ══ Live demos ══════════════════════════════════════════════════════════ */
+
+/* A demo is a whole app inlined into the page. Without padding its heading
+   and its form sit on the frame's edge and the app looks cropped. */
+.content-wrapper .tinkerdown-embed-lvt { padding: 22px 24px; border-radius: 8px }
+.content-wrapper .tinkerdown-embed-lvt > :first-child { margin-top: 0 }
+.content-wrapper .tinkerdown-embed-lvt .container { padding: 0; max-width: none }
+
+/* Code blocks get a hairline in the dark theme, where the panel is close to
+   the page in tone. */
+[data-theme="dark"] .content-wrapper pre { border: 1px solid var(--border-color) }
+
+/* The padding is inside the demo's width, or a full-width demo is wider than
+   a phone screen. */
+.content-wrapper .tinkerdown-embed-lvt { box-sizing: border-box; max-width: 100%; min-width: 0 }

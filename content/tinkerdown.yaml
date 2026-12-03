@@ -332,9 +332,9 @@ styling:
   # @imports docs.css (the docs shell), which cannot get its own link: site_css
   # takes a single path. Bump ?v= on every change; assets are served no-cache
   # but proxies and phones still hold stale copies without it.
-  site_css: "assets/brand.css?v=6"
+  site_css: "assets/brand.css?v=9"
   # Landing-only layout — injected on layout: landing pages, after site_css.
-  custom_css: "assets/landing.css?v=29"
+  custom_css: "assets/landing.css?v=30"
 
 blocks:
   auto_id: true

@@ -12,7 +12,7 @@
 /* docs.css can't get its own <link>: styling.site_css is a single path and
    buildCustomCSSLink emits exactly one <link>. @import is the file split. It
    also loads on the landing, where none of its selectors match. */
-@import url("/assets/docs.css?v=4");
+@import url("/assets/docs.css?v=7");
 
 /* ── Go and Go Mono ──
    The typefaces that Bigelow & Holmes made for the Go project: a humanist
@@ -54,21 +54,44 @@
   --card-shadow:    transparent;
   --code-bg:        #E3F4F9;   /* inline code: a gopher-blue tint */
   --code-border:    #BFE6F2;
+  --pre-bg:         #101C2C;
   --lt-code-inline: #00566B;   /* inline code text */
+  --lt-meta:         #5A6472;  /* 11.5-13px meta text: 5.9:1 on the page */
+  --lt-line-soft:    #EAEEF2;  /* list + table row rules */
+  --lt-accent-hover: #005A70;
 }
-[data-theme="dark"] { --lt-code-inline: #9FE3F5 }
+
+/* The dark theme, in the same palette: a navy page in place of the theme's
+   neutral grey, so the code panels and the role colours sit on one family of
+   blues. Loaded after the theme's own dark block, at equal specificity. */
+[data-theme="dark"] {
+  --bg-primary:     #0F1722;
+  --bg-secondary:   #0F1722;
+  --text-primary:   #C9D3DF;
+  --text-secondary: #AAB6C4;
+  --text-heading:   #F2F5F8;
+  --border-color:   #263445;
+  --card-bg:        #152030;
+  --card-border:    #2C3D52;
+  --card-shadow:    transparent;
+  --code-bg:        #12313F;
+  --code-border:    #1D4A5E;
+  --lt-code-inline: #9FE3F5;
+  --accent:         #4CC3E0;   /* #007D9C is 3.8:1 on the dark page */
+  --lt-meta:        #9AA7B6;
+  --lt-line-soft:   #1E2A39;
+  --lt-bg-sunk:     #0B121B;
+  --lt-accent-hover:#8ADDF2;
+  --pre-bg:         #09111B;   /* a step darker than the page */
+}
 
 /* Tokens the design needs that tinkerdown has no equivalent for. Not scoped to
    light: they are referenced only by rules that already carry their own theme
    handling, and leaving them defined in both modes avoids silent unset vars. */
 :root {
-  --lt-line-soft:    #EAEEF2;  /* list + table row rules */
-  --lt-meta:         #5A6472;  /* 11.5-13px meta text. The contrast floor on a
-                                  light surface: no small text may be lighter. */
   --lt-bg-sunk:      #F2F5F8;  /* footer, note callouts */
   --lt-danger:       #B3261E;
   --lt-ok:           #00A29C;  /* live-demo status dot — never used for text */
-  --lt-accent-hover: #005A70;
 
   /* Role colours. Diagrams, the landing animation and the markup-to-Go maps
      all use the same three, so a reader learns them once. */
@@ -79,7 +102,6 @@
 
   /* Code blocks are dark in both themes: a navy panel is the one surface on a
      page that can never be mistaken for prose. */
-  --pre-bg:   #101C2C;
   --pre-text: #E6EDF3;
 
   /* Syntax highlighting on that panel, in the Go palette. */

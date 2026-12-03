@@ -79,7 +79,7 @@ A publish goes one hop. An action that runs because of a `Publish` can't publish
 
 ## Two tabs, one counter
 
-<div class="recipe-pubsub-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+<div class="recipe-pubsub-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="recipe-pubsub" height="200px"
 ```

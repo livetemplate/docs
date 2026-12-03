@@ -104,6 +104,9 @@ header.site {
 .btn-ghost { border-color: var(--border); color: var(--ink); background: none }
 .btn-ghost:hover { border-color: var(--ink); color: var(--ink); text-decoration: none }
 .hdr-nav .btn { font-size: 14px; padding: 7px 14px }
+/* `.hdr-nav a` is more specific than `.btn-primary`, so the button took the
+   muted link colour: grey text on a navy button. */
+.hdr-nav a.btn-primary, .hdr-nav a.btn-primary:hover { color: var(--bg) }
 
 /* ══ Shell ═══════════════════════════════════════════════════════════════ */
 
@@ -580,7 +583,7 @@ footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 }
 
 /* A link around a code span still has to read as a link. */
-.doc a > code { color: var(--accent) }
+.doc a > code { color: var(--inline-ink); text-decoration: underline; text-underline-offset: 2px }
 
 /* The reading list's own rows and search box. embed-lvt drops the app's
    <head>, so these are styled here like the rest of the demo card. */

@@ -7,8 +7,9 @@
 //
 //   - the page never scrolls sideways; a wide code block scrolls inside itself
 //   - no text below 11.5px
-//   - text at or below 13px has a contrast ratio of at least 4.5 against the
-//     surface it sits on (WCAG AA), light page or dark code panel alike
+//   - text has the WCAG AA contrast ratio against the surface it sits on: 4.5,
+//     or 3 for large text. This holds in the light theme and in the dark
+//     theme, on the page and on the dark code panel alike
 //
 // The last two are measured, not eyeballed, because the shipped theme sizes
 // most chrome in rem against a root that tinkerdown pins to 87.5% — three
@@ -80,6 +81,11 @@ const calmProbe = `(() => {
   };
   const opaque = c => { const m = c.match(/\d+(\.\d+)?/g); return m && (m.length < 4 || parseFloat(m[3]) > 0.5) };
   const surface = e => {
+    // A diagram label sits on its node's shape, which is an SVG fill, not a
+    // CSS background.
+    const node = e.closest('g.node');
+    const shape = node && node.querySelector('rect, polygon, path, circle');
+    if (shape && opaque(getComputedStyle(shape).fill)) return getComputedStyle(shape).fill;
     for (let n = e; n; n = n.parentElement) {
       const bg = getComputedStyle(n).backgroundColor;
       if (opaque(bg)) return bg;
@@ -102,7 +108,9 @@ const calmProbe = `(() => {
       const cls = (e.className && typeof e.className === 'string') ? '.' + e.className.trim().split(/\s+/).join('.') : '';
       const id = e.tagName.toLowerCase() + cls;
       if (size < 11.5) tooSmall.push({ id, size, color: cs.color });
-      if (size <= 13 && contrast(cs.color, surface(e)) < MIN_CONTRAST) tooLight.push({ id, size, color: cs.color + ' on ' + surface(e) });
+      // WCAG calls text large at 24px, or at 18.66px when it is bold.
+      const large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight) >= 700);
+      if (contrast(cs.color, surface(e)) < (large ? 3 : MIN_CONTRAST)) tooLight.push({ id, size, color: cs.color + ' on ' + surface(e) });
     }
   }
   const preOverflow = [...document.querySelectorAll('pre')].filter(p => {
@@ -117,57 +125,71 @@ const calmProbe = `(() => {
   });
 })()`
 
+// calmThemes lists the themes a page is measured in. The landing page has no
+// theme toggle and stays light. Every docs page has both.
+func calmThemes(path string) []string {
+	if path == "/" {
+		return []string{"light"}
+	}
+	return []string{"light", "dark"}
+}
+
 func TestCalmThemeAcceptance(t *testing.T) {
 	for _, width := range calmWidths {
 		for _, path := range calmPages {
 			width, path := width, path
-			t.Run(fmt.Sprintf("%d/%s", width, slug(path)), func(t *testing.T) {
-				ctx, cancel := newCtx(t)
-				defer cancel()
+			for _, theme := range calmThemes(path) {
+				theme := theme
+				t.Run(fmt.Sprintf("%d/%s/%s", width, slug(path), theme), func(t *testing.T) {
+					ctx, cancel := newCtx(t)
+					defer cancel()
 
-				var raw string
-				if err := chromedp.Run(ctx,
-					emulation.SetDeviceMetricsOverride(width, 900, 1.0, false),
-					chromedp.Navigate(baseURL()+path),
-					chromedp.WaitReady("body", chromedp.ByQuery),
-					// The probe reads fonts, so wait for the site stylesheet and
-					// its web fonts before measuring.
-					waitFor(`getComputedStyle(document.body).fontFamily.includes('Go') && document.fonts.status === 'loaded'`),
-					// The landing's live embeds mount and grow after load; measuring
-					// before they settle reads a page that never existed.
-					chromedp.Sleep(2500*time.Millisecond),
-					chromedp.Evaluate(calmProbe, &raw),
-				); err != nil {
-					t.Fatalf("probe %s @ %dpx: %v", path, width, err)
-				}
+					var raw string
+					if err := chromedp.Run(ctx,
+						emulation.SetDeviceMetricsOverride(width, 900, 1.0, false),
+						chromedp.Navigate(baseURL()+path),
+						chromedp.WaitReady("body", chromedp.ByQuery),
+						// The probe reads fonts, so wait for the site stylesheet and
+						// its web fonts before measuring.
+						waitFor(`getComputedStyle(document.body).fontFamily.includes('Go') && document.fonts.status === 'loaded'`),
+						// The landing's live embeds mount and grow after load; measuring
+						// before they settle reads a page that never existed.
+						chromedp.Sleep(2500*time.Millisecond),
+						chromedp.Evaluate(`document.documentElement.setAttribute('data-theme', '`+theme+`')`, nil),
+						chromedp.Sleep(300*time.Millisecond),
+						chromedp.Evaluate(calmProbe, &raw),
+					); err != nil {
+						t.Fatalf("probe %s @ %dpx: %v", path, width, err)
+					}
 
-				var r calmReport
-				if err := json.Unmarshal([]byte(raw), &r); err != nil {
-					t.Fatalf("decode probe result for %s @ %dpx: %v\n%s", path, width, err, raw)
-				}
+					var r calmReport
+					if err := json.Unmarshal([]byte(raw), &r); err != nil {
+						t.Fatalf("decode probe result for %s @ %dpx: %v\n%s", path, width, err, raw)
+					}
 
-				if r.ClientWidth != float64(width) {
-					t.Fatalf("clientWidth = %.0f, want %d (viewport emulation drifted)", r.ClientWidth, width)
-				}
-				// The +1 absorbs sub-pixel rounding, matching responsive_test.go.
-				if r.ScrollWidth > r.ClientWidth+1 {
-					t.Errorf("documentElement.scrollWidth = %.0f > clientWidth %.0f — the page scrolls sideways. "+
-						"Usual cause: a grid track declared 1fr instead of minmax(0,1fr), so a long "+
-						"monospace line sets the track's min-content width.", r.ScrollWidth, r.ClientWidth)
-				}
-				for _, o := range r.TooSmall {
-					t.Errorf("%s is %.2fpx — below the 11.5px floor. Set it in px: the shipped theme "+
-						"sizes chrome in rem against a 14px root, so a rem value that looks fine is not.", o.ID, o.Size)
-				}
-				for _, o := range r.TooLight {
-					t.Errorf("%s is %.2fpx in %s — text at or below 13px needs a contrast ratio of 4.5 "+
-						"against its surface.", o.ID, o.Size, o.Color)
-				}
-				for _, p := range r.PreOverflow {
-					t.Errorf("<pre class=%q> is wider than its box but does not scroll — "+
-						"a code block has to scroll inside itself, not widen the page.", p)
-				}
-			})
+					if r.ClientWidth != float64(width) {
+						t.Fatalf("clientWidth = %.0f, want %d (viewport emulation drifted)", r.ClientWidth, width)
+					}
+					// The +1 absorbs sub-pixel rounding, matching responsive_test.go.
+					if r.ScrollWidth > r.ClientWidth+1 {
+						t.Errorf("documentElement.scrollWidth = %.0f > clientWidth %.0f — the page scrolls sideways. "+
+							"Usual cause: a grid track declared 1fr instead of minmax(0,1fr), so a long "+
+							"monospace line sets the track's min-content width.", r.ScrollWidth, r.ClientWidth)
+					}
+					for _, o := range r.TooSmall {
+						t.Errorf("%s is %.2fpx — below the 11.5px floor. Set it in px: the shipped theme "+
+							"sizes chrome in rem against a 14px root, so a rem value that looks fine is not.", o.ID, o.Size)
+					}
+					for _, o := range r.TooLight {
+						t.Errorf("%s is %.2fpx in %s — text needs a contrast ratio of 4.5 against its "+
+							"surface, or 3 when it is large.", o.ID, o.Size, o.Color)
+					}
+					for _, p := range r.PreOverflow {
+						t.Errorf("<pre class=%q> is wider than its box but does not scroll — "+
+							"a code block has to scroll inside itself, not widen the page.", p)
+					}
+				})
+			}
 		}
 	}
 }

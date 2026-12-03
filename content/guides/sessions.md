@@ -9,7 +9,7 @@ Learn which tabs share a session, how an authenticator decides it, and which fie
 
 ## Tabs in one browser share a session
 
-<div class="recipe-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+<div class="recipe-side-by-side" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="guide-sessions" height="200px"
 ```
