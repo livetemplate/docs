@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/lvt"
 source_path: "CHANGELOG.md"
-source_ref: "v0.3.4"
-source_commit: "73d6fe3b654eafd02209b70b7b569ec048c1aeed"
+source_ref: "v0.3.5"
+source_commit: "d89e4dd1612bdba89af474bfe28d60a90ddde4be"
 ---
 
 # Changelog
@@ -12,6 +12,14 @@ All notable changes to the LVT CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.3.5] - 2026-12-03
+
+### Changes
+
+- fix(authz): keep forged livetemplate-id cookies out of users' session groups (#366) (e3f77f5)
+
+
 
 ## [v0.3.4] - 2026-12-03
 
