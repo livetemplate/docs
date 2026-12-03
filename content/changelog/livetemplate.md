@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/livetemplate"
 source_path: "CHANGELOG.md"
-source_ref: "v0.27.1"
-source_commit: "acdd4a292f6cf2d0b2f1710377244533eedbf170"
+source_ref: "v0.28.0"
+source_commit: "811e296dfe1c29ac650112db91cbc134c632a4ed"
 ---
 
 # Changelog
@@ -12,6 +12,93 @@ All notable changes to LiveTemplate will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.28.0] - 2026-12-03
+
+### Added
+
+- **`WithShutdownTimeout(d)`** caps how long `handler.Shutdown(ctx)` waits for
+  connections to close. An earlier deadline on `ctx` still wins.
+  `LVT_SHUTDOWN_TIMEOUT` now sets it through `EnvConfig.ToOptions()`, so a
+  template built from the environment gets the documented 30-second default.
+- **`WithMetricsDisabled()`** turns metrics off: nothing is recorded and
+  `MetricsHandler()` answers 404. `LVT_METRICS_ENABLED=false` now sets it
+  through `EnvConfig.ToOptions()`.
+- **`EnvConfig.SlogLevel()`** returns `LVT_LOG_LEVEL` as a `slog.Level`. The
+  library logs through the default `log/slog` logger and does not set its
+  level, so pass this to the handler you install with `slog.SetDefault`.
+- **`UploadConfig.ChunkSize` reaches the client.** The reply to the client's
+  `upload_start` message carries it as a top-level `chunk_size`, in bytes. The
+  field is omitted when `ChunkSize` is 0. Client v0.27.1 reads it.
+
+### Changed
+
+- **Pinned client is now v0.27.1** (`ClientVersion`). It reads `chunk_size`,
+  matches a scoped `lvt-el:` or `lvt-fx:` trigger to its action in any casing,
+  and no longer reads `lvt-persist`, which had no server handler.
+- **An empty string bound to a number or bool field counts as absent.** The
+  field keeps its zero value and a pointer stays nil, where `Bind` returned a
+  decode error before. An optional number input left empty submits `""`.
+- **`GetString` returns a number in the form the client parsed it from.** That
+  differs from before only at or above 1e21 and below 1e-6, where it now gives
+  `1e+21` and `1e-7` in place of the expanded digits.
+
+### Fixed
+
+- **`SessionStoreHealthChecker` passes on a healthy `RedisSessionStore`.** The
+  check had no case for the raw JSON that the Redis store returns, so it always
+  failed with `unexpected type []uint8`. It also left its test key behind when
+  it failed; the key is now deleted on every exit.
+- **The 15 Prometheus metrics that never changed now move.**
+  `connections_active`, `groups_active`, `actions_processed_total`,
+  `templates_executed_total`, `trees_built_total`, `trees_diffed_total`,
+  `errors_total`, `full_tree_sends_total`, `dynamics_only_sends_total`,
+  `fingerprint_mismatches_total`, `update_payload_bytes` and the four duration
+  summaries are recorded from the connect, dispatch, render and send paths. The
+  summaries report real `_sum` and `_count` values, and durations under a
+  millisecond no longer read as zero. See
+  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
+- **`IsNewConnect()` and `IsReconnect()` answer inside a `__navigate__`
+  re-mount.** Both were false there. They now report how the WebSocket
+  connected, as the godoc says. `IsInitialMount()` stays false.
+- **`Bind` accepts a form value whatever type it arrived as.** `9.50` typed
+  into a number input failed with `readNumberAsString: invalid number`, and
+  `90210` typed into a text input failed with `ReadString: expects " or n`. The
+  client sends a value as a JSON number only when the number prints back as
+  typed, so `9.50` arrived as a string and `90210` as a number, and `Bind`
+  decoded both strictly. A form posted without JavaScript sends every field as
+  a string, so there every number and bool field failed. `Bind` and
+  `BindAndValidate` now convert a scalar to the type of the field it lands in.
+  A string is parsed into a number or bool field. A number or bool becomes its
+  text in a string field. A string bound to a string field is never changed, so
+  `01234` keeps its zero.
+
+## [v0.27.2] - 2026-12-02
+
+### Changed
+
+- **Pinned client is now v0.27.0** (`ClientVersion`), so `ClientScriptURL`
+  serves the client fix that renders a value starting with `{{` and ending with
+  `}}` as sent.
+
+### Fixed
+
+- **Signing out no longer leaves the browser in the user's session.** The
+  handler wrote every session group into the `livetemplate-id` cookie, signed-in
+  ones included. So an authenticator that keys signed-in users on their user ID
+  and falls back to `AnonymousAuthenticator` put the user ID in the cookie, and
+  after sign-out the browser kept that user's state. The handler now skips the
+  cookie for a signed-in request unless its group is an anonymous one.
+- **An anonymous request can't claim a signed-in user's group.**
+  `AnonymousAuthenticator` now mints `anon-` group IDs and ignores a cookie
+  value without that prefix. Before, setting `livetemplate-id` to someone's
+  user ID joined their group under the same kind of authenticator. Existing
+  anonymous sessions start fresh once, because their cookies lack the prefix.
+- **A flash message after a full form POST stays on the page.** After the
+  POST-redirect-GET, the GET read the `lvt-flash` cookie and deleted it. The
+  page's WebSocket then connected with no flash and rendered the slot empty, so
+  the message flashed up and vanished. The GET now hands the message to the
+  next WebSocket connect for the same session, within ten seconds.
 
 ## [v0.27.1] - 2026-11-24
 
@@ -681,7 +768,7 @@ headline feature as unsupported.
 
 There is no dual-emit period. Operators must update dashboards, recording rules, and alert
 configurations in lockstep with the deploy. See the
-[Metric Migration section in OBSERVABILITY.md](/guides/observability#metric-migration-v010x--v0110)
+[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
 for the sed one-liners.
 
 ### Terminology cleanup
