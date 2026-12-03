@@ -120,7 +120,7 @@ title: "Foo"
 Save it as `content/recipes/foo.md`, and add the path to `nav` in `content/tinkerdown.yaml`. The H1 has to match `title`.
 
 - **Include code.** `include=` reads the lines from the example. A pasted snippet goes stale when the app changes, and no test notices.
-- **Read [`VOICE.md`](https://github.com/livetemplate/docs/blob/main/VOICE.md)** before writing the prose.
+- **Write plain English.** Apply the rules of the [Simple English skill](https://github.com/AminBlg/SimpleEnglish): short sentences, active voice, and one word for one meaning.
 - **Leave the changelog pages alone.** A release overwrites them. Every other page belongs to this repo.
 
 Preview it with two terminals, then validate and run the browser tests:

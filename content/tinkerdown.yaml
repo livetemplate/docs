@@ -334,7 +334,7 @@ styling:
   # but proxies and phones still hold stale copies without it.
   site_css: "assets/brand.css?v=2"
   # Landing-only layout — injected on layout: landing pages, after site_css.
-  custom_css: "assets/landing.css?v=16"
+  custom_css: "assets/landing.css?v=26"
 
 blocks:
   auto_id: true

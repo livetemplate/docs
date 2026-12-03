@@ -37,6 +37,7 @@ import (
 	loginrecipe "github.com/livetemplate/docs/examples/login"
 	"github.com/livetemplate/docs/examples/patterns"
 	pe "github.com/livetemplate/docs/examples/progressive-enhancement"
+	readinglist "github.com/livetemplate/docs/examples/reading-list"
 	seatpicker "github.com/livetemplate/docs/examples/seat-picker"
 	notepad "github.com/livetemplate/docs/examples/shared-notepad"
 	"github.com/livetemplate/docs/examples/todos"
@@ -128,6 +129,12 @@ func main() {
 	// registry. Anonymous auth + a single shared developer topic (authorized by
 	// WithTopicACL), so the inline docs embed works without an auth prompt.
 	mux.Handle("/apps/live-dashboard/", http.StripPrefix("/apps/live-dashboard", livedashboard.Handler(
+		livetemplate.WithAllowedOrigins(allowedOrigins),
+	)))
+
+	// reading-list is the one app on the landing page: a plain form adds a
+	// title and a debounced search box filters the list.
+	mux.Handle("/apps/reading-list/", http.StripPrefix("/apps/reading-list", readinglist.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 	)))
 

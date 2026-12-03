@@ -78,7 +78,19 @@ func TestRecipeCustomAttributesEmbed(t *testing.T) {
 				return errors.New("the embed never created a WebSocket")
 			}
 		}),
-		chromedp.Click(mount+` [data-star="3"]`, chromedp.ByQuery),
+		// The embed can replace its DOM between chromedp finding the star and
+		// clicking it, which fails with "Could not find node with given id".
+		// The star is still on the page, so find it again and click.
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			var err error
+			for range 5 {
+				err = chromedp.Click(mount+` [data-star="3"]`, chromedp.ByQuery).Do(ctx)
+				if err == nil || !strings.Contains(err.Error(), "Could not find node") {
+					return err
+				}
+			}
+			return err
+		}),
 		chromedp.ActionFunc(func(context.Context) error {
 			select {
 			case <-firstFrame:

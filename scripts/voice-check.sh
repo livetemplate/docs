@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Counts the voice tells that can be counted. See VOICE.md for the ones that can't.
+# Counts the writing faults that a script can count.
 #
 # This is a ratchet, not a gate: each MAX_* below is the count on the day the
 # check was added or last tightened. The build fails if a number goes UP. When
@@ -22,7 +22,7 @@ MAX_HYPE=0               # 1 -> 0
 MAX_TRIADIC_NEGATION=0   # 5 -> 1 -> 0. The landing's hx-post/onClick/route list is now one
                          # negation ("no hx-post, onClick or route"), which doesn't match.
 MAX_EXCLAMATION=2        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
-MAX_PASSIVE=27           # 114 -> 34 -> 31 -> 28 -> 25, then 27 when the mirrored pages joined the
+MAX_PASSIVE=24           # 114 -> 34 -> 31 -> 28 -> 25, then 27 when the mirrored pages joined the
                          # check (three "is open" / "be open" adjectives). What remains is mostly
                          # legitimate: HTML attributes
                          # ("is required"), Go terms ("are exported"), quoted strings,
@@ -79,7 +79,7 @@ count hype             "$MAX_HYPE"              '\b(seamless|effortless|blazing|
 count triadic-negation "$MAX_TRIADIC_NEGATION"  '\bno [^.,;]{2,40}, no [^.,;]{2,40}(,| and) no '
 # Pinned in Phase 1. Do not change this regex without restating every baseline.
 count passive          "$MAX_PASSIVE"           '\b(is|are|was|were|be|been)\s+(not\s+)?[a-z]+(ed|en)\b'
-# "reach for" is deliberately absent: 24 files, house idiom, not drift. See VOICE.md.
+# "reach for" is deliberately absent: 24 files, house idiom, not drift.
 count claudism         "$MAX_CLAUDISM"          '\b(load-bearing|spine|crisp|delve|testament to|nuanced|at its core|fundamentally|north star|unpack|double-click on|orthogonal|heavy lifting|footgun|batteries included|sane defaults|first-class|opinionated|ergonomic|primitives|earns its keep|tapestry|genuinely|meaningfully)\b'
 
 # Title Case headings: two capitalised words in a row after a lowercase one.
@@ -126,5 +126,5 @@ else
 fi
 
 echo
-[ "$fail" -eq 0 ] && echo "voice-check: pass" || echo "voice-check: FAIL — see VOICE.md"
+[ "$fail" -eq 0 ] && echo "voice-check: pass" || echo "voice-check: FAIL"
 exit "$fail"

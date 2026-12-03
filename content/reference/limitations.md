@@ -71,8 +71,6 @@ LiveView is the older and larger project, and it has features this library doesn
 | `Phoenix.Presence` | Not built in. Build it on [pubsub](/recipes/pubsub) |
 | `live/2` and `render_click/3` test helpers | `AssertPureState` is the only test helper. Test a page with a browser |
 
-The [comparison on the home page](/#compare) also covers htmx, templ, Alpine.js and React.
-
 ## Next steps
 
 - [Template Support](/reference/template-support-matrix) lists every template construct and its status.

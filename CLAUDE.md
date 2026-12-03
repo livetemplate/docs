@@ -1,15 +1,18 @@
 # Working in this repo
 
-## Before writing any prose, read `VOICE.md`
+## Write content with the Simple English skill
 
-Every rewrite of the landing page so far has drifted back to the same flat
-register (#65, #83, #135, #136). `VOICE.md` is the spec that exists to stop the
-fifth. It covers the register, the banned vocabulary, and the two constructions
-the repo owner has called out by name: **claudisms** and **rhetorical
-reversals**. It applies to PR descriptions too.
+Before you write or edit a page under `content/`, load the `simple-english`
+skill (https://github.com/AminBlg/SimpleEnglish) and apply its rules. Use short sentences, active voice and simple
+tenses. Do not use contractions, semicolons or em-dashes. Use one word for one
+meaning.
 
-`scripts/voice-check.sh` catches the countable tells. It will not catch a page
-that is merely flat — that part is on you.
+The landing page leads with one selling point: you write a reactive app in
+plain HTML, and you add an `lvt-*` attribute only for behavior that HTML cannot
+express. It shows one example, and it shows the patch that the server sends.
+
+`scripts/voice-check.sh` counts the faults that a script can find. It cannot
+tell you if a page is clear.
 
 ## Never hand-edit a changelog page
 
