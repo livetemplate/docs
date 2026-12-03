@@ -73,7 +73,7 @@ There is no fallback to memory. While Redis is down, saved fields don't survive 
 ## Pubsub across instances
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     act["Tab A: an action publishes"] e1@--> one["Instance 1 runs it"]
     one e2@--> local["Tabs connected to instance 1"]
@@ -85,9 +85,9 @@ flowchart TD
     e3@{ animate: true }
     e4@{ animate: true }
     e5@{ animate: true }
-    classDef tab fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
-    classDef broker fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    classDef tab fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
+    classDef broker fill:#EAE4FA,stroke:#6B4FC8,stroke-width:2px,color:#0F1A2B
     class act,local,remote tab
     class one,two server
     class redis broker

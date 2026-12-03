@@ -9,7 +9,7 @@ Learn which tabs share a session, how an authenticator decides it, and which fie
 
 ## Tabs in one browser share a session
 
-<div class="recipe-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+<div class="recipe-side-by-side" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="guide-sessions" height="200px"
 ```
@@ -22,7 +22,7 @@ Learn which tabs share a session, how an authenticator decides it, and which fie
 Click `+1` on one counter, and the other ticks too. Open this page in a private window, and that counter starts at zero.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     tab1["Tab 1 in your browser"] e1@--> grp["Same cookie, same group"]
     tab2["Tab 2 in your browser"] e2@--> grp
@@ -34,9 +34,9 @@ flowchart TD
     e3@{ animate: true }
     e4@{ animate: true }
     e5@{ animate: true }
-    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
-    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    classDef browser fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
+    classDef result fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class tab1,tab2,other browser
     class grp,own server
     class synced,zero result

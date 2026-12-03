@@ -10,7 +10,7 @@ Send one file input to four places, picked by server config: the server's disk, 
 ## The four modes
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     pick["User picks a file"] e1@--> input["input lvt-upload"]
     input e2@--> volume["Volume: server disk"]
@@ -22,8 +22,8 @@ flowchart TD
     e3@{ animate: true }
     e4@{ animate: true }
     e5@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef you fill:#FDE3EC,stroke:#CE3262,stroke-width:2px,color:#0F1A2B
+    classDef seen fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class pick you
     class volume,direct,proxied,preview seen
 ```

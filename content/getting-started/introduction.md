@@ -98,7 +98,7 @@ Add `Mount`, which runs when the page loads, and one `Publish` per action (highl
 ```go include="/examples/counter/counter.go" region="actions" highlight="19,28,37"
 ```
 
-<div class="firstapp-side-by-side" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+<div class="firstapp-side-by-side" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="counter-tour" height="200px"
 ```

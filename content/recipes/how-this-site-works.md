@@ -10,7 +10,7 @@ Every demo on this site is a real app running on the server that sent the page. 
 ## A page with a live demo
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     reader["A reader opens a page"] e1@--> docs["tinkerdown renders the Markdown"]
     docs e2@--> demo["The site binary runs the demo app"]
@@ -20,8 +20,8 @@ flowchart TD
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef app fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef you fill:#FDE3EC,stroke:#CE3262,stroke-width:2px,color:#0F1A2B
+    classDef app fill:#FFE8D6,stroke:#D9730D,stroke-width:2px,color:#0F1A2B
     class reader you
     class demo app
 ```

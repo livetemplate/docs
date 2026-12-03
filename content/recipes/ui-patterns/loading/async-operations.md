@@ -11,7 +11,7 @@ A slow server call with four states: idle, loading, success and error. The demo 
 ```
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     press["User clicks Fetch"] e1@--> fetch["Fetch sets loading"]
     fetch e2@--> work["Goroutine does the work"]
@@ -21,9 +21,9 @@ flowchart TD
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
-    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
-    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    classDef browser fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
+    classDef result fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class press browser
     class fetch,work,apply server
     class shown result

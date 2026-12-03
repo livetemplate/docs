@@ -170,7 +170,7 @@ func TestThemeTogglePersists(t *testing.T) {
 }
 
 // TestThemeAccentInjected verifies end-to-end that the user's primary_color
-// from tinkerdown.yaml (the calm theme's "#2F5D8A") is injected into the
+// from tinkerdown.yaml (the theme's "#007D9C") is injected into the
 // --accent CSS custom property the docs styling reads. Runs against a docs
 // page: the landing restates its own tokens in landing.css so it stays light
 // regardless of the visitor's stored theme.
@@ -188,7 +188,7 @@ func TestThemeAccentInjected(t *testing.T) {
 	); err != nil {
 		t.Fatalf("read --accent: %v", err)
 	}
-	want := "#2F5D8A"
+	want := "#007D9C"
 	if !strings.EqualFold(accent, want) {
 		t.Errorf("--accent = %q, want %q (primary_color in tinkerdown.yaml)", accent, want)
 	}

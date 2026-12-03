@@ -8,27 +8,31 @@
    preference says. Restating is what makes that true. */
 
 :root {
-  --bg:            #FBFAF8;
-  --bg-sunk:       #F7F5F1;
-  --bg-code:       #F4F2ED;
-  --bg-inline:     #F1EFE9;
-  --ink:           #1B1A17;
-  --body:          #4A4842;
-  --body-muted:    #57544D;
-  --meta:          #6B6862;
-  --line:          #E7E4DD;
-  --line-soft:     #EDEAE3;
-  --border:        #DCD8D0;
-  --accent:        #2F5D8A;
-  --accent-hover:  #1B3E60;
-  --danger:        #9A3B32;
-  --ok:            #5C9169;
-  --code-ink:      #33312C;
-  --browser-bg:    #E3EAF2;
-  --browser-line:  #2F5D8A;
-  --server-bg:     #FBF1DC;
-  --server-line:   #A8741A;
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --bg:            #FBFCFD;
+  --bg-sunk:       #F2F5F8;
+  --bg-code:       #101C2C;   /* the dark code panel */
+  --bg-chip:       #EEF2F6;   /* small code chips on the light page */
+  --bg-inline:     #E3F4F9;
+  --ink:           #0F1A2B;
+  --body:          #323A47;
+  --body-muted:    #4B5565;
+  --meta:          #5A6472;
+  --line:          #E1E6EC;
+  --line-soft:     #EAEEF2;
+  --border:        #CED6DF;
+  --accent:        #007D9C;
+  --accent-hover:  #005A70;
+  --danger:        #B3261E;
+  --ok:            #00A29C;
+  --code-ink:      #E6EDF3;   /* text on the code panel */
+  --chip-ink:      #0F1A2B;
+  --inline-ink:    #00566B;
+  --mark:          #CE3262;   /* the active step in an animation */
+  --browser-bg:    #DDF4FB;
+  --browser-line:  #007D9C;
+  --server-bg:     #FFF4B8;
+  --server-line:   #C79A00;
+  --mono: 'Go Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 * { box-sizing: border-box }
@@ -37,7 +41,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--body);
-  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Go', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   max-width: none;
@@ -53,7 +57,7 @@ header.site {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(251, 250, 248, 0.92);
+  background: rgba(251, 252, 253, 0.92);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -100,6 +104,9 @@ header.site {
 .btn-ghost { border-color: var(--border); color: var(--ink); background: none }
 .btn-ghost:hover { border-color: var(--ink); color: var(--ink); text-decoration: none }
 .hdr-nav .btn { font-size: 14px; padding: 7px 14px }
+/* `.hdr-nav a` is more specific than `.btn-primary`, so the button took the
+   muted link colour: grey text on a navy button. */
+.hdr-nav a.btn-primary, .hdr-nav a.btn-primary:hover { color: var(--bg) }
 
 /* ══ Shell ═══════════════════════════════════════════════════════════════ */
 
@@ -179,7 +186,7 @@ section { scroll-margin-top: 72px }
   background: var(--bg-inline);
   padding: 1px 5px;
   border-radius: 4px;
-  color: var(--body);
+  color: var(--inline-ink);
 }
 
 /* ══ Live demo cards ═════════════════════════════════════════════════════ */
@@ -267,10 +274,10 @@ section { scroll-margin-top: 72px }
 }
 .doc pre {
   background: var(--bg-code);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 16px;
-  font-size: 12.5px;
+  border: 0;
+  border-radius: 8px;
+  padding: 16px 18px;
+  font-size: 12.5px;    /* the 77-character Go signature fits its column */
   line-height: 1.65;
   color: var(--code-ink);
   overflow-x: auto;     /* the <pre> scrolls, never the page */
@@ -287,13 +294,13 @@ section { scroll-margin-top: 72px }
    directly on top of the code, so the first lines get a gutter to sit in. */
 .doc .code-block-wrapper pre { padding-right: 46px }
 .doc .code-copy-btn {
-  border: 1px solid var(--border);
+  border: 1px solid #3A4A60;
   border-radius: 5px;
-  background: var(--bg);
-  color: var(--meta);
+  background: #1F2D40;
+  color: #E6EDF3;
   box-shadow: none;
 }
-.doc .code-copy-btn:hover { border-color: var(--ink); color: var(--ink); background: var(--bg) }
+.doc .code-copy-btn:hover { background: #2A3B52; color: #FFFFFF }
 
 /* Same minmax(0,...) reason as .shell — this is the grid the defect was
    originally found in. */
@@ -332,8 +339,8 @@ section { scroll-margin-top: 72px }
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: var(--bg-code);
-  color: var(--code-ink);
+  background: var(--bg-chip);
+  color: var(--chip-ink);
 }
 .doc .map > code:nth-child(3n+1) { background: var(--browser-bg); border-color: var(--browser-line) }
 .doc .map > code:nth-child(3n)   { background: var(--server-bg);  border-color: var(--server-line) }
@@ -370,7 +377,7 @@ section { scroll-margin-top: 72px }
 .loop > span:nth-of-type(11) { animation-delay: 6s }
 @keyframes loop-step {
   0%, 16%, 100% { box-shadow: none }
-  3%, 12%       { box-shadow: 0 0 0 3px var(--accent) }
+  3%, 12%       { box-shadow: 0 0 0 3px var(--mark) }
 }
 @media (prefers-reduced-motion: reduce) {
   .loop > span:not(.arrow) { animation: none }
@@ -407,7 +414,7 @@ section { scroll-margin-top: 72px }
 .mock-row.new {
   height: auto; width: auto; margin-bottom: 0; padding: 2px 6px;
   font-size: 11.5px; color: var(--ink);
-  background: #E4F0E6; outline: 1.5px solid #3B7A4A;
+  background: #DDF5E6; outline: 1.5px solid #1F9D63;
   animation: scene-row 7.2s infinite;
 }
 /* Each track carries one real message. The text is revealed in the direction
@@ -420,10 +427,10 @@ section { scroll-margin-top: 72px }
   display: inline-block;
   font-family: var(--mono); font-size: 11.5px; white-space: nowrap;
   padding: 3px 8px; border-radius: 5px; border: 1.5px solid;
-  color: var(--code-ink);
+  color: var(--chip-ink);
 }
 .pkt.up   { background: var(--browser-bg); border-color: var(--browser-line); animation: scene-up 7.2s infinite }
-.pkt.down { background: #E4F0E6; border-color: #3B7A4A; animation: scene-down 7.2s infinite }
+.pkt.down { background: #DDF5E6; border-color: #1F9D63; animation: scene-down 7.2s infinite }
 .srv-step {
   font-size: 13px; color: var(--ink); background: #FFFFFF;
   border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; margin-top: 8px;
@@ -432,14 +439,14 @@ section { scroll-margin-top: 72px }
 .srv-step.diff { animation: scene-diff 7.2s infinite }
 .doc .srv-step code { background: none; padding: 0 }
 
-@keyframes scene-press { 0%, 14%, 100% { box-shadow: none } 3%, 10% { box-shadow: 0 0 0 3px var(--accent) } }
+@keyframes scene-press { 0%, 14%, 100% { box-shadow: none } 3%, 10% { box-shadow: 0 0 0 3px var(--mark) } }
 @keyframes scene-up {
   0%, 16%  { clip-path: inset(0 100% 0 0) }
   31%, 97% { clip-path: inset(0 0 0 0) }
   100%     { clip-path: inset(0 100% 0 0) }
 }
-@keyframes scene-run  { 0%, 33%, 50%, 100% { box-shadow: none } 36%, 47% { box-shadow: 0 0 0 3px var(--accent) } }
-@keyframes scene-diff { 0%, 50%, 66%, 100% { box-shadow: none } 53%, 63% { box-shadow: 0 0 0 3px var(--accent) } }
+@keyframes scene-run  { 0%, 33%, 50%, 100% { box-shadow: none } 36%, 47% { box-shadow: 0 0 0 3px var(--mark) } }
+@keyframes scene-diff { 0%, 50%, 66%, 100% { box-shadow: none } 53%, 63% { box-shadow: 0 0 0 3px var(--mark) } }
 @keyframes scene-down {
   0%, 66%  { clip-path: inset(0 0 0 100%) }
   81%, 97% { clip-path: inset(0 0 0 0) }
@@ -507,7 +514,7 @@ section { scroll-margin-top: 72px }
 /* inline-block so the box hugs the command rather than spanning the column —
    but it still has to clamp, or on a phone it sizes to the full go-get line,
    drags its flex parent out with it and scrolls the whole page sideways. */
-.doc pre.install { display: inline-block; max-width: 100%; font-size: 13px; margin: 16px 0 0 }
+.doc pre.install { color: var(--code-ink); display: inline-block; max-width: 100%; font-size: 13px; margin: 16px 0 0 }
 .cta > div { min-width: 0; max-width: 100% }
 .gopher { flex: none; display: block; width: 132px; height: auto }
 
@@ -526,7 +533,7 @@ footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 .foot-brand { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--meta) }
 .foot-brand svg { display: block; flex: none }
 .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px }
-.foot-links a { color: var(--body-muted) }
+.foot-links a { color: var(--body-muted); padding: 5px 0 }   /* a 24px tap target */
 .foot-links a:hover { color: var(--ink) }
 .attrib {
   margin-left: auto;
@@ -576,7 +583,7 @@ footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 }
 
 /* A link around a code span still has to read as a link. */
-.doc a > code { color: var(--accent) }
+.doc a > code { color: var(--inline-ink); text-decoration: underline; text-underline-offset: 2px }
 
 /* The reading list's own rows and search box. embed-lvt drops the app's
    <head>, so these are styled here like the rest of the demo card. */

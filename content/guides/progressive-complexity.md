@@ -10,7 +10,7 @@ Decide when an element needs an `lvt-*` attribute, and which one. Forms, buttons
 ## Plain HTML or an attribute
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     start(["New interaction"]) e1@--> q1{"Does a click, a submit<br/>or a link start it?"}
     q1 e2@-->|Yes| a1["A button, form or link.<br/>No attribute."]
@@ -34,8 +34,8 @@ flowchart TD
     e9@{ animate: true }
     e10@{ animate: true }
     e11@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef you fill:#FDE3EC,stroke:#CE3262,stroke-width:2px,color:#0F1A2B
+    classDef seen fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
     class start,q1,q2,q3,q4 you
     class a1,a2,a3,a4,a5,a6,a7 seen
 ```
