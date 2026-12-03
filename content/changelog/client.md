@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/client"
 source_path: "CHANGELOG.md"
-source_ref: "v0.27.0"
-source_commit: "2006561e702e69f44a7af9b851ab669c33d85ce2"
+source_ref: "v0.27.1"
+source_commit: "8c8cab3d08aafea34208724522f9bc0ad319b782"
 ---
 
 # Changelog
@@ -12,6 +12,14 @@ All notable changes to @livetemplate/client will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.27.1] - 2026-12-03
+
+### Changes
+
+- fix: scoped trigger matching, remove lvt-persist, server-set upload chunk size (#179) (c9ea83c)
+
+
 
 ## [v0.27.0] - 2026-11-24
 
