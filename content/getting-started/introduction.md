@@ -112,7 +112,7 @@ Click `+1` in one, and the other follows. `Subscribe` joins your [session's](/gu
 
 ## When to use it
 
-Use it for Go apps with live forms, dashboards and views shared between users. Canvas editors and offline-first apps keep their logic in the browser, so a client framework suits them better ([comparison](/#compare)).
+Use it for Go apps with live forms, dashboards and views shared between users. Canvas editors and offline-first apps keep their logic in the browser, so a client framework suits them better.
 
 ## Next steps
 

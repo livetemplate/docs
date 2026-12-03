@@ -40,7 +40,7 @@ var calmPages = []string{
 }
 
 // calmWidths are the two the design specifies. 924 is the interesting one: it
-// is below the landing's 1100px rail breakpoint and narrow enough that a code
+// is below the landing's 1100px breakpoint, where its two-column rows stack, and narrow enough that a code
 // block sized for a wider measure pushes the document wide.
 var calmWidths = []int64{924, 1440}
 

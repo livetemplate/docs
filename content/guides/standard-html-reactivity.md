@@ -88,7 +88,7 @@ The catch is that a name with no matching method fails quietly: nothing runs and
 
 A form already says what to send and the pressed button already names itself. So the server reads both, and the markup needs nothing extra. An `lvt-*` attribute is for behaviour HTML has no word for, such as a debounce or a key filter, and [When HTML isn't enough](/guides/progressive-complexity) lists them.
 
-There is a cost. Every form in the app talks to the server, so the markup doesn't show which elements are live. htmx and LiveView mark each one, and that reads more plainly. The [comparison on the home page](/#compare) says where each is the better fit.
+There is a cost. Every form in the app talks to the server, so the markup doesn't show which elements are live. htmx and LiveView mark each one, and that reads more plainly.
 
 ## Next steps
 

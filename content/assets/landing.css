@@ -24,6 +24,10 @@
   --danger:        #9A3B32;
   --ok:            #5C9169;
   --code-ink:      #33312C;
+  --browser-bg:    #E3EAF2;
+  --browser-line:  #2F5D8A;
+  --server-bg:     #FBF1DC;
+  --server-line:   #A8741A;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -54,7 +58,7 @@ header.site {
   border-bottom: 1px solid var(--line);
 }
 .hdr-in {
-  max-width: 1180px;
+  max-width: 1144px;
   margin: 0 auto;
   padding: 0 32px;
   height: 56px;
@@ -99,43 +103,14 @@ header.site {
 
 /* ══ Shell ═══════════════════════════════════════════════════════════════ */
 
+/* One column. The page is short enough to scroll without a table of
+   contents, so there is no rail beside it. */
 .shell {
-  max-width: 1180px;
+  max-width: 1144px;
   margin: 0 auto;
   padding: 0 32px;
-  display: grid;
-  /* minmax(0,1fr), never 1fr: a long monospace line otherwise sets the track's
-     min-content width and the whole page scrolls sideways instead of the <pre>. */
-  grid-template-columns: 172px minmax(0, 1fr);
-  gap: 56px;
-  align-items: start;
 }
 .doc { padding-bottom: 120px; min-width: 0 }
-
-.rail {
-  position: sticky;
-  top: 56px;
-  padding-top: 88px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.rail-label {
-  color: var(--meta);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding-bottom: 10px;
-}
-.rail a {
-  color: var(--body-muted);
-  padding: 5px 0 5px 12px;
-  border-left: 2px solid var(--line);
-}
-.rail a:hover { color: var(--ink); border-left-color: var(--accent); text-decoration: none }
-.rail a.sub { color: var(--meta); padding: 4px 0 4px 22px }
 
 /* ══ Sections ════════════════════════════════════════════════════════════ */
 
@@ -147,18 +122,9 @@ section { scroll-margin-top: 72px }
   text-transform: uppercase;
   color: var(--meta);
 }
-/* Scoped to direct children of a section, not `.doc h1`. The live demos inline
-   a whole running app into the page, headings and all — a descendant selector
-   would set the greeting app's own <h1> at the hero's 44px. */
-.doc > section > h1 {
-  font-size: 44px;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-weight: 600;
-  color: var(--ink);
-  margin: 18px 0;
-  max-width: 19ch;
-}
+/* Headings are scoped to direct children, not `.doc h1`. The live demos
+   inline a whole running app into the page, headings and all — a descendant
+   selector would set the greeting app's own <h1> at the hero's 44px. */
 .doc > section > h2,
 .cta > div > h2 {
   font-size: 29px;
@@ -168,18 +134,32 @@ section { scroll-margin-top: 72px }
   color: var(--ink);
   margin: 10px 0 14px;
 }
-.doc > section.step > h2,
-.diff-split h2 { font-size: 25px; line-height: 1.3 }
+.doc > section.step > h2 { font-size: 25px; line-height: 1.3 }
 .lead, .close { font-size: 16.5px; line-height: 1.65; color: var(--body); max-width: 62ch }
 .close { margin: 28px 0 0 }
 .note { font-size: 15px; line-height: 1.6; color: var(--body-muted); max-width: 62ch }
 
-.hero { padding: 88px 0 40px }
+/* Text on the left, the running app on the right. minmax(0,...) so the demo
+   card can't set the track's width. */
+.hero {
+  padding: 88px 0 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: center;
+}
+.hero .demo { margin: 0 }
+.hero-text > h1 {
+  font-size: 44px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 18px 0;
+  max-width: 19ch;
+}
 .hero .sub { font-size: 18px; line-height: 1.6; color: var(--body); margin: 0; max-width: 56ch }
-/* The app is the hero's payload, not the next topic — no rule between them. */
-.lead-in { padding: 0 0 56px }
-.intro { padding: 56px 0 24px; border-top: 1px solid var(--line) }
-.step { padding: 40px 0; border-top: 1px solid var(--line-soft) }
+.step { padding: 56px 0; border-top: 1px solid var(--line-soft) }
 .cta {
   padding: 56px 0;
   border-top: 1px solid var(--line);
@@ -224,7 +204,6 @@ section { scroll-margin-top: 72px }
 }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); display: inline-block; flex: none }
 .dot.off { background: var(--border) }
-.nojs-frame { width: 100%; height: 210px; border: 0; display: block }
 
 /* The demos are real apps inlined into this page. embed-lvt drops their <head>,
    so the stylesheet they link never arrives and they inherit whatever the
@@ -276,8 +255,6 @@ section { scroll-margin-top: 72px }
    greeting timestamps, and they are not errors. */
 .demo-body form small { display: block; width: 100%; font-size: 13px; color: var(--danger); font-family: var(--mono) }
 .demo-body input[aria-invalid="true"] { border-color: var(--danger) }
-/* An iframe card supplies its own padding inside the frame. */
-.demo-body:has(> .nojs-frame) { padding: 0 }
 
 /* ══ Code ════════════════════════════════════════════════════════════════ */
 
@@ -328,48 +305,170 @@ section { scroll-margin-top: 72px }
 }
 .pair > * { min-width: 0 }
 
-/* The hero's two snippets are read in sequence — template, then the Go that
-   serves it — not compared. Side by side they get ~420px each at 1440px, and
-   these signatures run past 60 characters, so every interesting line clipped.
-   Full width fits them without a scrollbar. */
-.stack { display: grid; gap: 16px; margin-bottom: 4px }
-.stack > * { min-width: 0 }
-
-/* ══ On the wire ═════════════════════════════════════════════════════════ */
-
-.wire {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--border);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  line-height: 1.9;
-  color: var(--meta);
-  overflow-x: auto;
+/* The template is short and narrow; the Go signature runs to 77 characters.
+   The uneven columns fit both without a scrollbar at full width. */
+.code-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 16px;
+  margin: 22px 0 4px;
 }
-.wire-label.second { margin-top: 10px }
-.payload { color: var(--body-muted) }
+.code-pair > * { min-width: 0 }
 
-/* ══ Pipeline strip ══════════════════════════════════════════════════════ */
+/* ══ Markup-to-Go map ════════════════════════════════════════════════════ */
 
-.pipe {
+/* Three columns: what you write, what it does, where it lands in Go. */
+.map {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: center;
+  margin: 22px 0;
+  font-size: 14px;
+}
+.doc .map > code {
+  justify-self: start;
+  font-size: 13px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg-code);
+  color: var(--code-ink);
+}
+.doc .map > code:nth-child(3n+1) { background: var(--browser-bg); border-color: var(--browser-line) }
+.doc .map > code:nth-child(3n)   { background: var(--server-bg);  border-color: var(--server-line) }
+.map .arrow { color: var(--meta); font-family: var(--mono); font-size: 12px }
+.map .arrow::after { content: " →" }
+
+/* ══ Update path ══════════════════════════════════════════════════════════ */
+
+/* The path of one update. A highlight moves along the steps, one step each
+   1.2 seconds, so the order reads without a caption. */
+.loop {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--meta);
-  margin: 22px 0;
+  margin: 26px 0 10px;
+  font-size: 13px;
+  color: var(--ink);
 }
-.pipe span { border: 1px solid var(--line); border-radius: 5px; padding: 6px 10px }
-.pipe .arrow { border: 0; padding: 0 }
+.loop > span:not(.arrow) {
+  border: 1.5px solid;
+  border-radius: 6px;
+  padding: 8px 10px;
+  animation: loop-step 7.2s infinite;
+}
+.loop .arrow { color: var(--meta) }
+.in-browser { background: var(--browser-bg); border-color: var(--browser-line) }
+.on-server  { background: var(--server-bg);  border-color: var(--server-line) }
+.loop > span:nth-of-type(1)  { animation-delay: 0s }
+.loop > span:nth-of-type(3)  { animation-delay: 1.2s }
+.loop > span:nth-of-type(5)  { animation-delay: 2.4s }
+.loop > span:nth-of-type(7)  { animation-delay: 3.6s }
+.loop > span:nth-of-type(9)  { animation-delay: 4.8s }
+.loop > span:nth-of-type(11) { animation-delay: 6s }
+@keyframes loop-step {
+  0%, 16%, 100% { box-shadow: none }
+  3%, 12%       { box-shadow: 0 0 0 3px var(--accent) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loop > span:not(.arrow) { animation: none }
+}
+.loop-key { display: flex; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--meta); margin-bottom: 8px }
+.loop-key > span { border: 1px solid; border-radius: 4px; padding: 1px 8px }
+
+/* ══ The patch, animated ═════════════════════════════════════════════════ */
+
+/* One update in 7.2 seconds, in step with the strip above it: the action
+   crosses to the server, the server works, one row crosses back, and the
+   browser's list gains that row. Nothing else in the mock page changes. */
+.scene {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 210px;
+  gap: 0;
+  align-items: stretch;
+  margin: 18px 0 20px;
+}
+.scene-box { border: 1.5px solid; border-radius: 8px; padding: 12px 14px 14px }
+.scene-label { font-family: var(--mono); font-size: 11.5px; color: var(--meta); margin-bottom: 10px }
+.mock { background: #FFFFFF; border: 1px solid var(--border); border-radius: 6px; padding: 10px }
+.mock-form { display: flex; gap: 6px; margin-bottom: 8px }
+.mock-input { flex: 1; height: 20px; border: 1px solid var(--border); border-radius: 4px }
+.mock-btn {
+  font-size: 11.5px; line-height: 18px; padding: 0 8px; border-radius: 4px;
+  border: 1px solid var(--ink); background: var(--bg-inline); color: var(--ink);
+  animation: scene-press 7.2s infinite;
+}
+.mock-row { height: 8px; margin: 7px 0; border-radius: 3px; background: var(--line) }
+.mock-row:nth-child(3) { width: 80% }
+.mock-row:nth-child(4) { width: 62% }
+.mock-row:nth-child(5) { width: 72% }
+.mock-row.new {
+  height: auto; width: auto; margin-bottom: 0; padding: 2px 6px;
+  font-size: 11.5px; color: var(--ink);
+  background: #E4F0E6; outline: 1.5px solid #3B7A4A;
+  animation: scene-row 7.2s infinite;
+}
+/* Each track carries one real message. The text is revealed in the direction
+   that the message travels: left to right for the action, right to left for
+   the patch. */
+.lane { display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 0 10px; min-width: 0 }
+.track { border-top: 1.5px dashed var(--border); padding-top: 8px; min-width: 0; overflow: hidden }
+.track + .track { text-align: right }
+.pkt {
+  display: inline-block;
+  font-family: var(--mono); font-size: 11.5px; white-space: nowrap;
+  padding: 3px 8px; border-radius: 5px; border: 1.5px solid;
+  color: var(--code-ink);
+}
+.pkt.up   { background: var(--browser-bg); border-color: var(--browser-line); animation: scene-up 7.2s infinite }
+.pkt.down { background: #E4F0E6; border-color: #3B7A4A; animation: scene-down 7.2s infinite }
+.srv-step {
+  font-size: 13px; color: var(--ink); background: #FFFFFF;
+  border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; margin-top: 8px;
+}
+.srv-step.run  { animation: scene-run 7.2s infinite }
+.srv-step.diff { animation: scene-diff 7.2s infinite }
+.doc .srv-step code { background: none; padding: 0 }
+
+@keyframes scene-press { 0%, 14%, 100% { box-shadow: none } 3%, 10% { box-shadow: 0 0 0 3px var(--accent) } }
+@keyframes scene-up {
+  0%, 16%  { clip-path: inset(0 100% 0 0) }
+  31%, 97% { clip-path: inset(0 0 0 0) }
+  100%     { clip-path: inset(0 100% 0 0) }
+}
+@keyframes scene-run  { 0%, 33%, 50%, 100% { box-shadow: none } 36%, 47% { box-shadow: 0 0 0 3px var(--accent) } }
+@keyframes scene-diff { 0%, 50%, 66%, 100% { box-shadow: none } 53%, 63% { box-shadow: 0 0 0 3px var(--accent) } }
+@keyframes scene-down {
+  0%, 66%  { clip-path: inset(0 0 0 100%) }
+  81%, 97% { clip-path: inset(0 0 0 0) }
+  100%     { clip-path: inset(0 0 0 100%) }
+}
+@keyframes scene-row {
+  0%, 82%  { opacity: 0 }
+  85%, 97% { opacity: 1 }
+  100%     { opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mock-btn, .mock-row.new, .pkt, .srv-step { animation: none }
+  .mock-row.new { opacity: 1 }
+}
+
+/* ══ Count tiles ══════════════════════════════════════════════════════════ */
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 22px 0 }
+.tile { display: block; border: 1px solid var(--border); border-radius: 8px; background: #FFFFFF; padding: 16px 18px }
+.tile:hover { border-color: var(--accent); text-decoration: none }
+.tile b { display: block; font-size: 16px; line-height: 1.35; font-weight: 600; color: var(--ink) }
+.tile b::after { content: " →"; color: var(--accent) }
+.tile span { display: block; margin-top: 6px; font-size: 14.5px; line-height: 1.45; color: var(--body) }
 
 /* ══ Definition rows (how it compares) ═══════════════════════════════════ */
 
 .rows {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   font-size: 15.5px;
   line-height: 1.6;
   border-top: 1px solid var(--line-soft);
@@ -403,16 +502,6 @@ section { scroll-margin-top: 72px }
 .link-t { font-weight: 500 }
 .link-g { color: var(--meta); font-size: 14px; text-align: right }
 
-/* ══ Diff bars ═══════════════════════════════════════════════════════════ */
-
-.diff-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center }
-.bars { font-family: var(--mono); font-size: 11.5px; color: var(--meta) }
-.bar-row { display: flex; justify-content: space-between; margin-bottom: 5px }
-.bar { height: 8px; border: 1px solid var(--border); border-radius: 3px; margin-bottom: 14px; background: var(--bg-code) }
-.bar > span { display: block; height: 100%; background: var(--border) }
-.bar.full > span { width: 100% }
-.bar.diff > span { width: 14%; background: var(--accent) }
-
 /* ══ Closing CTA ═════════════════════════════════════════════════════════ */
 
 /* inline-block so the box hugs the command rather than spanning the column —
@@ -426,7 +515,7 @@ section { scroll-margin-top: 72px }
 
 footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 .foot-in {
-  max-width: 1180px;
+  max-width: 1144px;
   margin: 0 auto;
   padding: 32px;
   display: flex;
@@ -454,21 +543,28 @@ footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 
 /* ══ Responsive ══════════════════════════════════════════════════════════ */
 
-/* The rail is the first thing to go: below this the two-column shell leaves
-   the article too narrow for a 62ch measure. */
+/* Below this the Go signature no longer fits its column, and the hero's
+   demo card gets too narrow for its form. Both stack. */
 @media (max-width: 1100px) {
-  .shell { grid-template-columns: minmax(0, 1fr); gap: 0 }
-  .rail { display: none }
+  .hero, .code-pair { grid-template-columns: minmax(0, 1fr) }
+  .hero { gap: 32px }
 }
 @media (max-width: 860px) {
   .hdr-in, .shell { padding-inline: 20px }
   .foot-in { padding: 24px 20px }
-  .pair, .diff-split, .links { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .pair, .links { grid-template-columns: minmax(0, 1fr); gap: 16px }
   .cta { flex-direction: column; align-items: flex-start }
-  .doc h1 { font-size: 34px }
+  .hero-text > h1 { font-size: 34px }
   .doc h2, .step h2 { font-size: 23px }
   .hero { padding: 56px 0 40px }
   .rows { grid-template-columns: minmax(0, 1fr) }
+  .map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .scene { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  .lane { padding: 12px 0 }
+  .track { overflow-x: auto }
+  .track + .track { text-align: left }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .map > code:nth-child(3n) { margin-bottom: 12px }
   .row-k { border-bottom: 0; padding-bottom: 0 }
   .attrib { margin-left: 0; align-items: flex-start; text-align: left }
   .hdr-nav { gap: 16px; font-size: 13.5px }
@@ -478,3 +574,17 @@ footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 @media (max-width: 640px) {
   .hdr-nav a:not(.btn) { display: none }
 }
+
+/* A link around a code span still has to read as a link. */
+.doc a > code { color: var(--accent) }
+
+/* The reading list's own rows and search box. embed-lvt drops the app's
+   <head>, so these are styled here like the rest of the demo card. */
+/* The add row and the search box end at the same right edge: the title input
+   takes the width that the button leaves, and the search box takes it all. */
+.demo-body form input[name="title"] { flex: 1 1 120px; width: auto; min-width: 0 }
+.demo-body input[type="search"] { width: 100%; margin: 12px 0 0 }
+.demo-body ul.books { margin: 14px 0 0; padding: 0 }
+.demo-body ul.books li { list-style: none; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 14.5px; color: var(--ink) }
+
+.rows + .note { margin-top: 18px }

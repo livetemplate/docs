@@ -1,6 +1,7 @@
-// Verifies the homepage's progressive-narrative spine — one greet app shown
-// across six steps. The spine mixes plain HTTP, JS-enhanced form submits, and
-// live-session WebSocket updates as the same app grows richer behavior.
+// Verifies the greet apps the site runs. The landing page embeds one app, the
+// reading list (see reading_list_test.go). The greet apps are tested here on
+// their own URLs, or on the docs page that embeds them. They mix plain HTTP,
+// JS-enhanced form submits and live-session WebSocket updates.
 //
 // Run locally against the live preview:
 //
@@ -14,23 +15,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
 )
 
-// spineEmbeds are the embed-lvt mounts the spine relies on, in scroll order.
-// Step 2 uses real iframes instead, so greet-nojs is asserted separately.
+// spineEmbeds are the embed-lvt mounts on the landing, in scroll order.
 var spineEmbeds = []string{
-	"/apps/greet/",
-	"/apps/greet-validate/",
-	"/apps/greet-loading/",
-	"/apps/greet-async/",
-	"/apps/greet-wall/",
+	"/apps/reading-list/",
 }
 
-// TestSpineEmbedsMount asserts every step's live app is present in the DOM and
-// server-side inlined (its <h1> rendered), with no page console errors.
+// TestSpineEmbedsMount asserts each landing demo is present in the DOM and
+// server-side inlined (its search box rendered), with no page console errors.
 func TestSpineEmbedsMount(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
@@ -48,7 +43,7 @@ func TestSpineEmbedsMount(t *testing.T) {
 		var present, inlined bool
 		js := `(() => {
 			const els = [...document.querySelectorAll('.tinkerdown-embed-lvt[data-embed-path="` + path + `"]')];
-			return [els.length > 0, els.some(m => m.querySelector('h1') != null)];
+			return [els.length > 0, els.some(m => m.querySelector('input[name=q]') != null)];
 		})()`
 		var res []bool
 		if err := chromedp.Run(ctx, chromedp.Evaluate(js, &res)); err != nil {
@@ -60,35 +55,8 @@ func TestSpineEmbedsMount(t *testing.T) {
 		if !present {
 			t.Errorf("embed %s not present on landing", path)
 		} else if !inlined {
-			t.Errorf("embed %s present but did not inline (no <h1>); console: %v", path, consoleErrs())
+			t.Errorf("embed %s present but did not inline (no search box); console: %v", path, consoleErrs())
 		}
-	}
-
-	// Step 2 uses real iframes: both cards render the real greet-nojs
-	// app in iframes, one script-enabled and one script-disabled.
-	var nojsFrames int
-	var nojsScriptless bool
-	const nojsJS = `(() => {
-		const frames = [...document.querySelectorAll('iframe.nojs-frame[src="/apps/greet-nojs/"]')];
-		return [frames.length, frames.some(f => !(f.getAttribute('sandbox') || '').includes('allow-scripts'))];
-	})()`
-	var nojsRes []any
-	if err := chromedp.Run(ctx, chromedp.Evaluate(nojsJS, &nojsRes)); err != nil {
-		t.Fatalf("eval greet-nojs iframes: %v", err)
-	}
-	if len(nojsRes) == 2 {
-		if v, ok := nojsRes[0].(float64); ok {
-			nojsFrames = int(v)
-		}
-		if v, ok := nojsRes[1].(bool); ok {
-			nojsScriptless = v
-		}
-	}
-	if nojsFrames < 2 {
-		t.Errorf("step 2 greet-nojs iframes = %d, want both JS-on and JS-off cards present", nojsFrames)
-	}
-	if !nojsScriptless {
-		t.Errorf("step 2 greet-nojs iframes missing a script-disabled sandboxed variant")
 	}
 
 	for _, e := range consoleErrs() {
@@ -141,8 +109,8 @@ func TestSpineValidation(t *testing.T) {
 // once that client is released and re-vendored into tinkerdown. A landing-side
 // e2e guard belongs here after that ships.
 
-// TestSpineAsyncEmbed exercises Step 4's server-owned loading demo on the
-// landing page itself. Since the Async/Pending swap the panel mounts
+// TestSpineAsyncEmbed exercises the server-owned loading demo on the
+// server-push recipe page, which embeds it. The panel mounts
 // greet-async, so the pending state comes from {{.lvt.Pending}} and clears on
 // the completion render Async schedules — there is no second action involved.
 // It must leave the pending state, clear aria-busy and disabled, and render the
@@ -159,7 +127,7 @@ func TestSpineAsyncEmbed(t *testing.T) {
 
 	var headline, button, disabled, busy string
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/"),
+		chromedp.Navigate(baseURL()+"/recipes/server-push"),
 		chromedp.WaitVisible(sel, chromedp.ByQuery),
 		chromedp.ScrollIntoView(sel, chromedp.ByQuery),
 		chromedp.Sleep(1500*time.Millisecond),
@@ -216,76 +184,6 @@ func TestSpineNoJSFormPost(t *testing.T) {
 	}
 }
 
-// TestSpineNoJSIframe verifies step 4's right-hand card on the LANDING — the
-// surface the reader actually uses. It confirms the card is a script-disabled
-// sandboxed frame of the real app, then proves the framed no-JS round-trip:
-// a JS-disabled greeting is recorded against the session, and the embedded
-// iframe — a separate document — renders it. The risky half is whether the
-// livetemplate-id cookie (SameSite=Lax, HttpOnly) reaches the framed request;
-// it does, because allow-same-origin keeps the same-origin frame first-party.
-// (We seed via a top-level JS-disabled submit and observe the frame because
-// chromedp's input dispatch INTO a sandboxed frame is unreliable, while frame
-// DOM reads are not; TestSpineNoJSFormPost covers the POST half top-level.)
-func TestSpineNoJSIframe(t *testing.T) {
-	ctx, cancel := newCtx(t)
-	defer cancel()
-
-	const name = "Framed"
-	// Record a greeting for this browser's session over the no-JS path.
-	if err := chromedp.Run(ctx,
-		emulation.SetScriptExecutionDisabled(true),
-		chromedp.Navigate(baseURL()+"/apps/greet-nojs/"),
-		chromedp.WaitVisible(`input[name="name"]`, chromedp.ByQuery),
-		chromedp.SendKeys(`input[name="name"]`, name, chromedp.ByQuery),
-		chromedp.Click(`button[name="greet"]`, chromedp.ByQuery),
-		chromedp.Sleep(1500*time.Millisecond), // POST -> 303 -> GET
-	); err != nil {
-		t.Fatalf("seed no-JS greeting: %v", err)
-	}
-
-	// Load the landing; the embedded iframe's GET must carry the same-origin
-	// cookie and render the recorded greeting.
-	var src, sandbox string
-	if err := chromedp.Run(ctx,
-		emulation.SetScriptExecutionDisabled(false),
-		chromedp.Navigate(baseURL()+"/"),
-		chromedp.WaitVisible(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, chromedp.ByQuery),
-		chromedp.AttributeValue(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, "src", &src, nil),
-		chromedp.AttributeValue(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, "sandbox", &sandbox, nil),
-		chromedp.ScrollIntoView(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, chromedp.ByQuery),
-		chromedp.Sleep(2*time.Second), // frame loads + renders
-	); err != nil {
-		t.Fatalf("iframe attrs: %v", err)
-	}
-	if !strings.Contains(src, "/apps/greet-nojs/") {
-		t.Errorf("iframe src = %q, want the greet-nojs app", src)
-	}
-	if strings.Contains(sandbox, "allow-scripts") {
-		t.Errorf("iframe sandbox = %q, must NOT allow-scripts — it's the no-JS demo", sandbox)
-	}
-	if !strings.Contains(sandbox, "allow-forms") {
-		t.Errorf("iframe sandbox = %q, must allow-forms so the no-JS POST works", sandbox)
-	}
-
-	var frame []*cdp.Node
-	if err := chromedp.Run(ctx, chromedp.Nodes(`iframe.nojs-frame[sandbox="allow-forms allow-same-origin"]`, &frame,
-		chromedp.ByQuery, chromedp.Populate(-1, true))); err != nil {
-		t.Fatalf("populate iframe: %v", err)
-	}
-	if len(frame) == 0 {
-		t.Fatal("greet-nojs iframe not found")
-	}
-	var headline string
-	if err := chromedp.Run(ctx,
-		chromedp.Text(`h1`, &headline, chromedp.ByQuery, chromedp.FromNode(frame[0])),
-	); err != nil {
-		t.Fatalf("read iframe headline: %v", err)
-	}
-	if !strings.Contains(headline, name) {
-		t.Errorf("iframe headline = %q, want %q — the framed no-JS request must carry the session cookie", headline, name)
-	}
-}
-
 // TestSpineSelfTopicSync exercises step 5: two tabs of the SAME session (one
 // browser context → one cookie/group) are both open, then a greeting in tab A
 // updates tab B's headline live over the self-topic — no reload. This is the
@@ -338,74 +236,71 @@ func TestSpineSelfTopicSync(t *testing.T) {
 	}
 }
 
-// TestSpineCrossUserWall exercises step 6: the landing's greet-wall embeds are
-// independent sessions (embed-lvt isolates each mount), so they stand in for
-// different people. A greeting typed in one embed appears on another embed's
-// shared wall live — the cross-user proof. Headlines stay independent (that's
-// step 5's self-topic, which doesn't bridge separate sessions).
+// TestSpineCrossUserWall opens the guestbook in two separate browsers, which
+// are two sessions and stand in for two people. A greeting typed in one
+// appears on the other's shared wall without a reload. Headlines stay
+// independent: the self-topic does not bridge separate sessions.
 func TestSpineCrossUserWall(t *testing.T) {
-	ctx, cancel := newCtx(t)
-	defer cancel()
+	ctxA, cancelA := newCtx(t)
+	defer cancelA()
+	ctxB, cancelB := newCtx(t)
+	defer cancelB()
 
 	const name = "Crosby"
-	sel := `.tinkerdown-embed-lvt[data-embed-path="/apps/greet-wall/"]`
-	typeJS := `(() => {
-		const e = document.querySelectorAll('` + sel + `');
-		if (e.length < 2) return false;
-		const inp = e[0].querySelector('input[name=name]');
-		inp.value = '` + name + `';
-		inp.dispatchEvent(new Event('input', {bubbles:true}));
-		e[0].querySelector('button[name=greet]').click();
-		return true;
-	})()`
-	readJS := `(() => {
-		const e = document.querySelectorAll('` + sel + `');
-		return e.length > 1 ? ((e[1].querySelector('ul.wall')||{}).innerText || '') : '';
-	})()`
+	url := baseURL() + "/apps/greet-wall/"
+	for label, ctx := range map[string]context.Context{"A": ctxA, "B": ctxB} {
+		if err := chromedp.Run(ctx,
+			chromedp.Navigate(url),
+			chromedp.WaitVisible(`input[name="name"]`, chromedp.ByQuery),
+			chromedp.Sleep(1400*time.Millisecond), // WebSocket connects
+		); err != nil {
+			t.Fatalf("visitor %s connect: %v", label, err)
+		}
+	}
 
-	var clicked bool
-	var otherWall string
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/"),
-		chromedp.WaitVisible(sel, chromedp.ByQuery),
-		chromedp.Sleep(3*time.Second), // all wall embeds connect
-		chromedp.Evaluate(typeJS, &clicked),
-		chromedp.Sleep(2*time.Second), // let the cross-session broadcast land
-		chromedp.Evaluate(readJS, &otherWall),
+	if err := chromedp.Run(ctxA,
+		chromedp.SendKeys(`input[name="name"]`, name, chromedp.ByQuery),
+		chromedp.Click(`button[name="greet"]`, chromedp.ByQuery),
 	); err != nil {
-		t.Fatalf("cross-user run: %v", err)
+		t.Fatalf("visitor A greet: %v", err)
 	}
-	if !clicked {
-		t.Fatal("expected at least two greet-wall embeds on the landing")
+
+	wallJS := `(document.querySelector('ul.wall')||{}).innerText || ''`
+	var otherWall, otherHeadline string
+	if err := chromedp.Run(ctxB,
+		chromedp.Poll(`((document.querySelector('ul.wall')||{}).innerText || '').includes('`+name+`')`, nil,
+			chromedp.WithPollingTimeout(15*time.Second)),
+		chromedp.Evaluate(wallJS, &otherWall),
+		chromedp.Text(`h1`, &otherHeadline, chromedp.ByQuery),
+	); err != nil {
+		_ = chromedp.Run(ctxB, chromedp.Evaluate(wallJS, &otherWall))
+		t.Fatalf("visitor B wall = %q, want %q to arrive from visitor A (shared-topic broadcast): %v", otherWall, name, err)
 	}
-	if !strings.Contains(otherWall, name) {
-		t.Errorf("second embed wall = %q, want %q to cross from the first embed (shared-topic broadcast)", otherWall, name)
+	if strings.Contains(otherHeadline, name) {
+		t.Errorf("visitor B headline = %q, want it unchanged: the headline belongs to one session", otherHeadline)
 	}
 }
 
-// TestSpineServerPush exercises step 7, "the server speaks first", on the
-// LANDING embed — the exact surface the bug report showed. With NO user action,
-// the server's heartbeat populates an in-place ".from-server" slot inside the
-// embedded greet-wall, and crucially it does NOT append rows to the embed's
-// shared wall (the regression this change fixes; server lines used to pile up
-// and crowd out real greetings). The stack under test must run a fast heartbeat
+// TestSpineServerPush checks the guestbook's server push. With no user action,
+// the server's heartbeat fills an in-place ".from-server" slot, and it does
+// NOT append rows to the shared wall (server lines used to pile up and crowd
+// out real greetings). The stack under test must run a fast heartbeat
 // (GREET_WALL_SERVER_INTERVAL); the Makefile e2e targets and the CI docker run
 // set it so this never silently idles.
 func TestSpineServerPush(t *testing.T) {
 	ctx, cancel := newCtx(t)
 	defer cancel()
 
-	embed := `.tinkerdown-embed-lvt[data-embed-path="/apps/greet-wall/"]`
 	if err := chromedp.Run(ctx,
-		chromedp.Navigate(baseURL()+"/"),
-		chromedp.WaitVisible(embed+` input[name="name"]`, chromedp.ByQuery),
+		chromedp.Navigate(baseURL()+"/apps/greet-wall/"),
+		chromedp.WaitVisible(`input[name="name"]`, chromedp.ByQuery),
 		chromedp.Sleep(1400*time.Millisecond), // WS connect
 	); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 
-	// Poll the embed's in-place slot, with no user action of any kind.
-	serverJS := `((document.querySelector('` + embed + ` .from-server'))||{}).innerText || ''`
+	// Poll the in-place slot, with no user action of any kind.
+	serverJS := `((document.querySelector('.from-server'))||{}).innerText || ''`
 	deadline := time.Now().Add(serverPushTimeout())
 	var serverLine string
 	for time.Now().Before(deadline) {
@@ -418,19 +313,19 @@ func TestSpineServerPush(t *testing.T) {
 		time.Sleep(500 * time.Millisecond)
 	}
 	if !strings.Contains(serverLine, "the server said hi") {
-		t.Fatalf("landing embed server slot = %q, want a server-initiated 'the server said hi at …' within %v "+
+		t.Fatalf("server slot = %q, want a server-initiated 'the server said hi at …' within %v "+
 			"(is GREET_WALL_SERVER_INTERVAL set fast on the stack under test?)", serverLine, serverPushTimeout())
 	}
 
-	// The embed's wall must stay free of server rows — that's the whole point.
+	// The wall must stay free of server rows.
 	var wallText string
 	if err := chromedp.Run(ctx, chromedp.Evaluate(
-		`((document.querySelector('`+embed+` ul.wall'))||{}).innerText || ''`, &wallText),
+		`((document.querySelector('ul.wall'))||{}).innerText || ''`, &wallText),
 	); err != nil {
 		t.Fatalf("read wall: %v", err)
 	}
 	if strings.Contains(wallText, "the server") {
-		t.Errorf("landing embed wall contains a server line:\n%s\nserver pushes must replace the in-place slot, not append to the wall", wallText)
+		t.Errorf("wall contains a server line:\n%s\nserver pushes must replace the in-place slot, not append to the wall", wallText)
 	}
 }
 

@@ -22,9 +22,10 @@ reads. Where the two disagree, the YAML wins.
 
 ## Writing
 
-`VOICE.md` is how the prose here is written — the register, the vocabulary to
-avoid, and why. Read it before editing anything under `content/`.
-`scripts/voice-check.sh` checks the parts of it that can be checked.
+Write the pages under `content/` with the rules of the
+[Simple English skill](https://github.com/AminBlg/SimpleEnglish): short sentences, active voice, no contractions,
+and one word for one meaning. `scripts/voice-check.sh` counts the faults that
+a script can find.
 
 Every runnable demo cited by a recipe lives at `examples/<slug>/` —
 one folder per app, containing the Go package, template, chromedp

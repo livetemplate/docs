@@ -4,7 +4,7 @@ This repo is the source for the LiveTemplate documentation website. Every page i
 
 ## Where content lives
 
-- **`content/`**: every docs page. Edit it here and open a pull request. Read [`VOICE.md`](VOICE.md) first, and run `scripts/voice-check.sh`.
+- **`content/`**: every docs page. Edit it here and open a pull request. Write it with the rules of the [Simple English skill](https://github.com/AminBlg/SimpleEnglish), and run `scripts/voice-check.sh`.
 - **`content/changelog/{livetemplate,client,cli}.md`**: copied from each repo's `CHANGELOG.md` on every release. Don't edit them here; fix a changelog in its own repo. `content/_meta/source-of-truth.yaml` lists the three.
 - **`examples/<slug>/`**: the runnable apps the pages embed. `cmd/site` imports these packages and mounts them at `/apps/<slug>/`, and a page shows one with an `embed-lvt` block.
 - **`content/tinkerdown.yaml`**: the nav. A page is served only when the nav lists it. When you rename or remove a page, add its old path to `redirects:`.
@@ -33,11 +33,8 @@ Steps:
    that never existed, plus an undefined variable, for as long as it was
    hand-written. `include=` cannot drift that way.
 
-   **Read [`VOICE.md`](VOICE.md) before writing the prose.** The ten pages under
-   `content/recipes/apps/` were ported from example READMEs and carried that
-   register — Title Case headings, emoji, "The magic:" — until #137. The
-   `livetemplate/examples` repo that taught it is archived, so this file is now
-   the only place that guidance lives.
+   Write the prose with the rules of the [Simple English skill](https://github.com/AminBlg/SimpleEnglish). Use
+   sentence case for headings, and do not use emoji or exclamation marks.
 3. Wire `cmd/site/main.go`: import `"github.com/livetemplate/docs/examples/foo"` and add a `mux.Handle("/apps/foo/", ...)` line.
 4. `go build ./...` + `go test ./examples/foo` to confirm.
 
