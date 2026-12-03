@@ -88,7 +88,7 @@ func (c *AuthController) Signup(state AuthState, ctx *livetemplate.Context) (Aut
 }
 ```
 
-`BindAndValidate` fills the struct from the form and runs [validator](https://pkg.go.dev/github.com/go-playground/validator/v10) tags on it. It fills fields the way `encoding/json` does, so a `json` tag maps `phone_number` to `PhoneNumber`. Each failure becomes a field error keyed by the snake_case field name, `phone_number`, with a message such as "Phone Number is required". Use it when a rule is more than HTML can say, or when a template has several forms.
+`BindAndValidate` fills the struct from the form and runs [validator](https://pkg.go.dev/github.com/go-playground/validator/v10) tags on it. It matches fields by their `json` tag, so `phone_number` fills `PhoneNumber`, and it converts each value to the field's type. Each failure becomes a field error keyed by the snake_case field name, `phone_number`, with a message such as "Phone Number is required". Use it when a rule is more than HTML can say, or when a template has several forms.
 
 ## Errors an action returns
 

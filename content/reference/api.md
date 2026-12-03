@@ -142,7 +142,7 @@ Every lifecycle and action method gets a `*Context`. It embeds `context.Context`
 | `GetBool(key string) bool` | A field as a bool. Use it for checkboxes. |
 | `Has(key string) bool` | Whether the action sent the key. |
 | `Get(key string) interface{}` | The raw value. |
-| `Bind(v interface{}) error` | Copies the fields into a struct. |
+| `Bind(v interface{}) error` | Copies the fields into a struct, converting each value to its field's type: `9.50` fills a `float64`, and `90210` fills a `string` as typed. An empty number or boolean input leaves the field at zero. |
 | `BindAndValidate(v interface{}, validate *validator.Validate) error` | `Bind`, then the struct's `validate` tags. |
 | `ValidateForm() error` | Checks the fields against the form's HTML attributes (`required`, `pattern`, `min`). Returns a `MultiError` or `nil`. |
 
@@ -185,7 +185,7 @@ type UploadConfig struct {
     MaxEntries  int        // files per field, 0 for no limit
     MaxFileSize int64      // bytes per file, 0 for no limit
     AutoUpload  bool       // start when the user picks a file
-    ChunkSize   int        // WebSocket chunk size
+    ChunkSize   int        // bytes per WebSocket chunk; 256 KB if zero
     Mode        UploadMode // UploadModeVolume (default), Direct, Proxied or Preview
     External    Presigner  // required for UploadModeDirect
     Dir         string     // where UploadModeVolume keeps files; a temp dir if empty

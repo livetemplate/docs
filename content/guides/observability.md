@@ -26,7 +26,9 @@ mux.HandleFunc("/health/ready", health.Ready)
 
 ## Metrics
 
-<a id="metric-migration-v010x--v0110"></a>`handler.MetricsHandler()` answers a `GET` in the Prometheus text format. The numbers cover one handler in one process, and no metric has labels. With several instances, scrape each one.
+<a id="metric-migration-v010x--v0110"></a>`handler.MetricsHandler()` answers a `GET` in the Prometheus text format. The numbers cover one template in one process, and no metric has labels. With several instances, scrape each one.
+
+### Publishes and the WebSocket
 
 | Metric | Type | Counts |
 |---|---|---|
@@ -40,25 +42,31 @@ mux.HandleFunc("/health/ready", health.Ready)
 
 `livetemplate_publishes_sent_total` counts at the moment an action joins the queue. A slow client can still lose the update that follows.
 
-<details class="more">
-<summary>Metrics that stay at zero</summary>
+### Connections and actions
 
-The endpoint prints these names too. Nothing in the library updates them, so they read 0. Don't build a dashboard or an alert on them.
+| Metric | Type | Counts |
+|---|---|---|
+| `livetemplate_connections_active` | gauge | Open WebSocket connections |
+| `livetemplate_groups_active` | gauge | Session groups with at least one open WebSocket |
+| `livetemplate_actions_processed_total` | counter | Controller actions run, whether or not they return an error. It covers actions over the WebSocket and HTTP, a navigate, a delivered publish and an upload's completion |
+| `livetemplate_action_duration_seconds` | summary | How long each of those took |
+| `livetemplate_errors_total` | counter | Actions and navigates that returned an error, failed `Mount` calls and failed renders. A `FieldError`, a `MultiError` and an unknown action name don't count |
 
-| Metric | Type |
-|---|---|
-| `livetemplate_connections_active`, `livetemplate_groups_active` | gauge |
-| `livetemplate_actions_processed_total`, `livetemplate_errors_total` | counter |
-| `livetemplate_templates_executed_total`, `livetemplate_trees_built_total`, `livetemplate_trees_diffed_total` | counter |
-| `livetemplate_full_tree_sends_total`, `livetemplate_dynamics_only_sends_total`, `livetemplate_fingerprint_mismatches_total` | counter |
-| `livetemplate_template_duration_seconds`, `livetemplate_build_duration_seconds`, `livetemplate_diff_duration_seconds`, `livetemplate_action_duration_seconds` | summary |
-| `livetemplate_update_payload_bytes` | summary |
+### Rendering and updates
 
-Each summary prints the quantiles 0.5, 0.9, 0.95 and 0.99, and a `_sum` and `_count` that are always 0.
+| Metric | Type | Counts |
+|---|---|---|
+| `livetemplate_templates_executed_total`, `livetemplate_template_duration_seconds` | counter, summary | Template executions: one for each update, two for a full page load |
+| `livetemplate_trees_built_total`, `livetemplate_build_duration_seconds` | counter, summary | Update trees built from the rendered HTML |
+| `livetemplate_trees_diffed_total`, `livetemplate_diff_duration_seconds` | counter, summary | Diffs against the previous tree: every render after a session's first |
+| `livetemplate_fingerprint_mismatches_total` | counter | Diffs that found the page's structure changed |
+| `livetemplate_full_tree_sends_total` | counter | Updates sent with the static HTML included |
+| `livetemplate_dynamics_only_sends_total` | counter | Updates sent with only the changed values |
+| `livetemplate_update_payload_bytes` | summary | The size of each update sent, over the WebSocket or as HTTP JSON |
 
-For action counts and latency, wrap the handler in your own HTTP middleware, or time the work inside the action.
+Each summary prints the quantiles 0.5, 0.9, 0.95 and 0.99 over the last 1000 samples. Its `_sum` and `_count` cover the life of the process.
 
-</details>
+`WithMetricsDisabled()` turns recording off, and the endpoint then answers `404`.
 
 ## Logs
 
@@ -113,7 +121,7 @@ The library has no request-ID middleware, and its own log lines carry no request
 | Checker | Checks |
 |---|---|
 | `NewRedisHealthChecker(store)` | A `PING` on the Redis session store's client, with a one-second timeout |
-| `NewSessionStoreHealthChecker(store)` | Writes, reads and deletes the key `__livetemplate_health_check__`. Use it with the memory store. It reports the Redis store as unhealthy, because that store returns JSON bytes and the checker doesn't expect them |
+| `NewSessionStoreHealthChecker(store)` | Writes, reads and deletes the key `__livetemplate_health_check__`. It works with the memory store, the Redis store and a store of your own |
 | Your own | Any type with `Check(ctx context.Context) error`. Return within the handler's timeout |
 
 Register a checker for the database too, so an instance that can't reach it stops receiving traffic. `RegisterChecker` is safe to call while the server runs.

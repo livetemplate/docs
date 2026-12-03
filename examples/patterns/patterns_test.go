@@ -30,6 +30,13 @@ func TestMain(m *testing.M) {
 // setupTest starts the server and Docker Chrome, returning the chromedp context
 // and the server port. Cleanup is handled via t.Cleanup.
 func setupTest(t *testing.T) (context.Context, context.CancelFunc, int) {
+	return setupTestWithTimeout(t, 120*time.Second)
+}
+
+// setupTestWithTimeout is setupTest with the browser budget chosen by the
+// caller. The 10k-row test needs more than the default: it takes about 50s on
+// an 8-core machine and several times that on a CI runner.
+func setupTestWithTimeout(t *testing.T, budget time.Duration) (context.Context, context.CancelFunc, int) {
 	t.Helper()
 
 	serverPort, err := e2etest.GetFreePort()
@@ -56,7 +63,7 @@ func setupTest(t *testing.T) (context.Context, context.CancelFunc, int) {
 	ctx, cancel := chromedp.NewContext(allocCtx, chromedp.WithLogf(t.Logf))
 	t.Cleanup(cancel)
 
-	ctx, cancel = context.WithTimeout(ctx, 120*time.Second)
+	ctx, cancel = context.WithTimeout(ctx, budget)
 
 	return ctx, cancel, serverPort
 }
@@ -1617,7 +1624,7 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 
 	t.Setenv("LARGE_TABLE_SIZE", "10000")
 
-	ctx, cancel, serverPort := setupTest(t)
+	ctx, cancel, serverPort := setupTestWithTimeout(t, 5*time.Minute)
 	defer cancel()
 
 	url := e2etest.GetChromeTestURL(serverPort) + "/apps/ui-patterns/lists/large-table"
@@ -1627,11 +1634,13 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 	var targetedHits int
 	err := chromedp.Run(ctx,
 		chromedp.Navigate(url),
-		e2etest.WaitForWebSocketReady(15*time.Second),
+		// The page itself is several MB of HTML, and Chrome on a CI runner
+		// can take over a minute to parse it.
+		e2etest.WaitForWebSocketReady(2*time.Minute),
 		chromedp.WaitVisible(`#large-table-pattern`, chromedp.ByQuery),
 		// 10k-row initial render needs a generous wait — the WS frame is
 		// multiple MB and morphdom on initial load walks every row once.
-		e2etest.WaitForCount(`tbody tr[data-key]`, 10000, 60*time.Second),
+		e2etest.WaitForCount(`tbody tr[data-key]`, 10000, 2*time.Minute),
 		e2etest.WaitForText(`#large-table-count`, "Showing 10000 of 10000 rows.", 10*time.Second),
 		chromedp.Evaluate(`window.__lvtTargetedHits = 0`, nil),
 		// Bracket the click-to-DOM-removal interval. Wait specifically for

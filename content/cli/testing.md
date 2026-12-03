@@ -140,6 +140,21 @@ rows, err := crud.GetTableRows()
 
 `Create` fills each input by its `name`, then clicks the page's first `button[type="submit"]`. `VerifyExists` looks for the text anywhere on the page.
 
+### Edit and delete a record
+
+```go
+err = crud.Edit("42", lvttest.TextField("name", "Widget v2"))
+err = crud.Delete("42")
+```
+
+Both take the record's id and find its button by action and `data-id`: `button[name="edit"][data-id="42"]`, or an element with `lvt-on:click="edit"` and the same `data-id`.
+
+`Edit` waits for the update form to show that record, fills the fields inside `form[name="update"]`, submits, and returns when the form is gone. A form that stays open, after a validation error for example, is an error.
+
+`Delete` opens the record's edit form first when the delete button lives there, as it does in a generated resource. It accepts the `confirm()` prompt and returns when the record's buttons are gone.
+
+`Edit` needs the row's edit button, so it works with the default modal edit mode and not with `--edit-mode page`.
+
 ## Test a modal
 
 ```go
@@ -155,6 +170,17 @@ err = modal.FillForm(lvttest.TextField("name", "New name"))
 err = modal.ClickButton("Save")
 err = modal.WaitForClose(2 * time.Second)
 ```
+
+`OpenByAction` and `CloseByAction` click by action name in place of a selector. Each clicks the first `button[name="<action>"]` or element with `lvt-on:click="<action>"`:
+
+```go
+modal := lvttest.NewModalTester(test).WithModalSelector("#edit-modal")
+
+err := modal.OpenByAction("edit")
+err = modal.CloseByAction("cancel_edit")
+```
+
+A generated resource's Add button opens its dialog with the browser's own `command="show-modal"`, not an action. Use `WithOpenSelector` and `Open` for that one.
 
 ## Wait for the page
 
