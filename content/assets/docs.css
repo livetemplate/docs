@@ -637,3 +637,13 @@ details.more > :last-child { margin-bottom: 12px; }
 /* The padding is inside the demo's width, or a full-width demo is wider than
    a phone screen. */
 .content-wrapper .tinkerdown-embed-lvt { box-sizing: border-box; max-width: 100%; min-width: 0 }
+
+/* ══ Tap targets and heading rhythm ══════════════════════════════════════ */
+
+/* WCAG 2.2 asks for a target of at least 24 by 24 pixels. This link measured
+   13 pixels high. */
+.page-edit-link a { display: inline-block; padding: 6px 0 }
+
+/* A heading that follows a heading belongs to it. The full top margin left a
+   gap as wide as the one between two sections. */
+.content-wrapper h2 + h3 { margin-top: 12px !important }

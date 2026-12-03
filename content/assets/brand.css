@@ -12,7 +12,7 @@
 /* docs.css can't get its own <link>: styling.site_css is a single path and
    buildCustomCSSLink emits exactly one <link>. @import is the file split. It
    also loads on the landing, where none of its selectors match. */
-@import url("/assets/docs.css?v=7");
+@import url("/assets/docs.css?v=8");
 
 /* ── Go and Go Mono ──
    The typefaces that Bigelow & Holmes made for the Go project: a humanist
@@ -120,6 +120,22 @@ pre, pre code, code,
 code[class*="language-"], pre[class*="language-"] {
   font-family: 'Go Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+/* ── Keyboard focus ──
+   One ring for every focusable element, in the colour that marks the active
+   step elsewhere. It is solid and 2px wide: the theme's own ring is a 1.75px
+   shadow at half opacity, and the search button had none. :focus-visible, so
+   a mouse click does not draw it. !important, because the theme and Pico set
+   focus styles per element with higher specificity. */
+:root { --lt-focus: #CE3262 }
+[data-theme="dark"] { --lt-focus: #FF8FB1 }
+:focus-visible {
+  outline: 2px solid var(--lt-focus) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+/* On the dark code panel the ring needs the lighter pink in both themes. */
+pre:focus-visible, pre :focus-visible, .code-copy-btn:focus-visible { outline-color: #FF8FB1 !important }
 
 /* ── Prism, recoloured ──
    prism.css loads immediately before this file, so these win on source order

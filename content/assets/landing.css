@@ -533,7 +533,7 @@ footer.site { border-top: 1px solid var(--line); background: var(--bg-sunk) }
 .foot-brand { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--meta) }
 .foot-brand svg { display: block; flex: none }
 .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px }
-.foot-links a { color: var(--body-muted) }
+.foot-links a { color: var(--body-muted); padding: 5px 0 }   /* a 24px tap target */
 .foot-links a:hover { color: var(--ink) }
 .attrib {
   margin-left: auto;
