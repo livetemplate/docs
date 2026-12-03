@@ -7,7 +7,8 @@
 //
 //   - the page never scrolls sideways; a wide code block scrolls inside itself
 //   - no text below 11.5px
-//   - no text at or below 13px lighter than #6B6862
+//   - text at or below 13px has a contrast ratio of at least 4.5 against the
+//     surface it sits on (WCAG AA), light page or dark code panel alike
 //
 // The last two are measured, not eyeballed, because the shipped theme sizes
 // most chrome in rem against a root that tinkerdown pins to 87.5% — three
@@ -68,14 +69,25 @@ type calmReport struct {
 // chrome and reports the ones that break a rule, plus any <pre> wide enough to
 // overflow that is not set to scroll.
 const calmProbe = `(() => {
-  // WCAG relative luminance: "lighter" has to be measured, not compared as a
-  // hex string — #5C9169 looks darker than #6B6862 and is not.
+  // WCAG relative luminance, measured from the computed colour. Contrast is
+  // taken against the nearest ancestor that paints a background, so small
+  // text on the dark code panel is held to the same ratio as small text on
+  // the light page.
   const lum = c => {
     const m = c.match(/\d+(\.\d+)?/g); if (!m) return 1;
     const [r,g,b] = m.slice(0,3).map(v => { v = v/255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4) });
     return 0.2126*r + 0.7152*g + 0.0722*b;
   };
-  const FLOOR = lum('rgb(107, 104, 98)');   // #6B6862
+  const opaque = c => { const m = c.match(/\d+(\.\d+)?/g); return m && (m.length < 4 || parseFloat(m[3]) > 0.5) };
+  const surface = e => {
+    for (let n = e; n; n = n.parentElement) {
+      const bg = getComputedStyle(n).backgroundColor;
+      if (opaque(bg)) return bg;
+    }
+    return 'rgb(255, 255, 255)';
+  };
+  const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) };
+  const MIN_CONTRAST = 4.5;
   const tooSmall = [], tooLight = [];
   for (const sel of ` + calmScopes + `) {
     const root = document.querySelector(sel); if (!root) continue;
@@ -90,7 +102,7 @@ const calmProbe = `(() => {
       const cls = (e.className && typeof e.className === 'string') ? '.' + e.className.trim().split(/\s+/).join('.') : '';
       const id = e.tagName.toLowerCase() + cls;
       if (size < 11.5) tooSmall.push({ id, size, color: cs.color });
-      if (size <= 13 && lum(cs.color) > FLOOR + 1e-9) tooLight.push({ id, size, color: cs.color });
+      if (size <= 13 && contrast(cs.color, surface(e)) < MIN_CONTRAST) tooLight.push({ id, size, color: cs.color + ' on ' + surface(e) });
     }
   }
   const preOverflow = [...document.querySelectorAll('pre')].filter(p => {
@@ -120,7 +132,7 @@ func TestCalmThemeAcceptance(t *testing.T) {
 					chromedp.WaitReady("body", chromedp.ByQuery),
 					// The probe reads fonts, so wait for the site stylesheet and
 					// its web fonts before measuring.
-					waitFor(`getComputedStyle(document.body).fontFamily.includes('IBM Plex') && document.fonts.status === 'loaded'`),
+					waitFor(`getComputedStyle(document.body).fontFamily.includes('Go') && document.fonts.status === 'loaded'`),
 					// The landing's live embeds mount and grow after load; measuring
 					// before they settle reads a page that never existed.
 					chromedp.Sleep(2500*time.Millisecond),
@@ -148,8 +160,8 @@ func TestCalmThemeAcceptance(t *testing.T) {
 						"sizes chrome in rem against a 14px root, so a rem value that looks fine is not.", o.ID, o.Size)
 				}
 				for _, o := range r.TooLight {
-					t.Errorf("%s is %.2fpx in %s — text at or below 13px must be #6B6862 or darker. "+
-						"Do not lighten it back; the muted greys failed contrast at 12px in the first pass.", o.ID, o.Size, o.Color)
+					t.Errorf("%s is %.2fpx in %s — text at or below 13px needs a contrast ratio of 4.5 "+
+						"against its surface.", o.ID, o.Size, o.Color)
 				}
 				for _, p := range r.PreOverflow {
 					t.Errorf("<pre class=%q> is wider than its box but does not scroll — "+

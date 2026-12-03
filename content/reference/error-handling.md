@@ -21,7 +21,7 @@ Check a form on the server, show each error next to its field, and tell the user
 Type `admin` and press the button. `required` is one rule, and `ctx.ValidateForm()` checks it again on the server. Refusing `admin` is a rule HTML can't say, so the action returns it with `NewFieldError`. `ErrorTag` and `AriaInvalid` put the message by the input.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     send["Submit the name admin"] e1@--> check["ValidateForm passes"]
     check e2@--> err["Greet returns a field error"]
@@ -31,9 +31,9 @@ flowchart TD
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
-    classDef browser fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
-    classDef result fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    classDef browser fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
+    classDef result fill:#D5F3F0,stroke:#00A29C,stroke-width:2px,color:#0F1A2B
     class send browser
     class check,err,keep server
     class seen result

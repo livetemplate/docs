@@ -16,7 +16,7 @@ Sign in with any username and the password `secret`. About half a second after t
 ## From form to welcome message
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     submit["Submit the login form"] e1@--> login["Login sets the cookie"]
     login e2@--> redirect["303 to the dashboard"]
@@ -28,8 +28,8 @@ flowchart TD
     e3@{ animate: true }
     e4@{ animate: true }
     e5@{ animate: true }
-    classDef you fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef seen fill:#FFFFFF,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
+    classDef you fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef seen fill:#FFFFFF,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
     class submit you
     class welcome seen
 ```

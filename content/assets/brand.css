@@ -12,23 +12,26 @@
 /* docs.css can't get its own <link>: styling.site_css is a single path and
    buildCustomCSSLink emits exactly one <link>. @import is the file split. It
    also loads on the landing, where none of its selectors match. */
-@import url("/assets/docs.css?v=1");
+@import url("/assets/docs.css?v=4");
 
-/* ── IBM Plex Sans (display / body) ──
-   The family is selected by styling.font; these rules make it load. Latin
-   subset from @fontsource/ibm-plex-sans, self-hosted for CSP font-src 'self'. */
-@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/plexsans-400.woff2') format('woff2')}
-@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/plexsans-500.woff2') format('woff2')}
-@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/plexsans-600.woff2') format('woff2')}
+/* ── Go and Go Mono ──
+   The typefaces that Bigelow & Holmes made for the Go project: a humanist
+   sans for text and a slab-serif mono for code. The two are drawn to sit side
+   by side, and the slab serifs make code easy to tell from prose. The family
+   is selected by styling.font; these rules make it load. Converted to woff2
+   from golang.org/x/image/font/gofont/ttfs and self-hosted for CSP font-src
+   'self'. The license is in /assets/fonts/GO-FONTS-LICENSE.txt. */
+@font-face{font-family:'Go';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/go-400.woff2') format('woff2')}
+@font-face{font-family:'Go';font-style:italic;font-weight:400;font-display:swap;src:url('/assets/fonts/go-400-italic.woff2') format('woff2')}
+@font-face{font-family:'Go';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/go-500.woff2') format('woff2')}
+@font-face{font-family:'Go';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/go-700.woff2') format('woff2')}
+@font-face{font-family:'Go Mono';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/gomono-400.woff2') format('woff2')}
+@font-face{font-family:'Go Mono';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/gomono-700.woff2') format('woff2')}
 
-/* ── JetBrains Mono (code) ──
-   The design specifies IBM Plex Mono but does not depend on it; JBMono already
-   ships, so we don't add a fourth face for a difference nobody can name. */
-@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/jbmono-400.woff2') format('woff2')}
-@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/jbmono-500.woff2') format('woff2')}
-@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/jbmono-600.woff2') format('woff2')}
+/* ── Design tokens ──
+   The palette is the Go brand's: gopher blue, aqua, yellow and fuchsia over a
+   cool white page and navy ink. Each colour has one job, listed below.
 
-/* ── Calm design tokens ──
    These override tinkerdown's own semantic custom properties rather than
    hardcoding hexes into rules, so the shell's dark theme keeps working: its
    [data-theme="dark"] block drives the same variables.
@@ -40,50 +43,69 @@
    both correct. #theme-auto resolves in JS and stamps an explicit light|dark,
    so there is no third state to handle. */
 :root:not([data-theme="dark"]) {
-  --bg-primary:     #FBFAF8;
-  --bg-secondary:   #FBFAF8;   /* a flat value here is what kills the body gradient */
-  --text-primary:   #4A4842;
-  --text-secondary: #57544D;
-  --text-heading:   #1B1A17;
-  --border-color:   #E7E4DD;
+  --bg-primary:     #FBFCFD;
+  --bg-secondary:   #FBFCFD;   /* a flat value here is what kills the body gradient */
+  --text-primary:   #323A47;
+  --text-secondary: #4B5565;
+  --text-heading:   #0F1A2B;
+  --border-color:   #E1E6EC;
   --card-bg:        #FFFFFF;
-  --card-border:    #DCD8D0;
+  --card-border:    #CED6DF;
   --card-shadow:    transparent;
-  --code-bg:        #F1EFE9;   /* inline code */
-  --code-border:    #E7E4DD;
-  --pre-bg:         #F4F2ED;   /* code blocks */
-  --pre-text:       #33312C;
+  --code-bg:        #E3F4F9;   /* inline code: a gopher-blue tint */
+  --code-border:    #BFE6F2;
+  --lt-code-inline: #00566B;   /* inline code text */
 }
+[data-theme="dark"] { --lt-code-inline: #9FE3F5 }
 
 /* Tokens the design needs that tinkerdown has no equivalent for. Not scoped to
    light: they are referenced only by rules that already carry their own theme
    handling, and leaving them defined in both modes avoids silent unset vars. */
 :root {
-  --lt-line-soft:    #EDEAE3;  /* list + table row rules */
-  --lt-meta:         #6B6862;  /* 11.5-13px mono meta. The contrast floor: no
-                                  text at or below 13px may be lighter. */
-  --lt-bg-sunk:      #F7F5F1;  /* footer, note callouts */
-  --lt-danger:       #9A3B32;
-  --lt-ok:           #5C9169;  /* live-demo status dot — never used for text */
-  --lt-accent-hover: #1B3E60;
+  --lt-line-soft:    #EAEEF2;  /* list + table row rules */
+  --lt-meta:         #5A6472;  /* 11.5-13px meta text. The contrast floor on a
+                                  light surface: no small text may be lighter. */
+  --lt-bg-sunk:      #F2F5F8;  /* footer, note callouts */
+  --lt-danger:       #B3261E;
+  --lt-ok:           #00A29C;  /* live-demo status dot — never used for text */
+  --lt-accent-hover: #005A70;
 
-  /* Syntax highlighting, reduced to four hues over --pre-text: enough that
-     structure reads at a glance, not so much that a code block becomes a paint
-     chart. All four are darker than --lt-meta, because code blocks set
-     12.5-13px and that is inside the range the contrast floor governs. */
-  --lt-code-comment: #6B6862;
-  --lt-code-string:  #4A6B52;
-  --lt-code-keyword: #2F5D8A;
-  --lt-code-name:    #6B4A7A;  /* declared names: func names, HTML tags */
-  --lt-code-type:    #7D5226;  /* built-in types, numbers, booleans */
+  /* Role colours. Diagrams, the landing animation and the markup-to-Go maps
+     all use the same three, so a reader learns them once. */
+  --lt-browser-bg: #DDF4FB;  --lt-browser-line: #00ADD8;   /* in the browser */
+  --lt-server-bg:  #FFF4B8;  --lt-server-line:  #C79A00;   /* on the server */
+  --lt-result-bg:  #D5F3F0;  --lt-result-line:  #00A29C;   /* what comes back */
+  --lt-mark:       #CE3262;                                /* the active step */
+
+  /* Code blocks are dark in both themes: a navy panel is the one surface on a
+     page that can never be mistaken for prose. */
+  --pre-bg:   #101C2C;
+  --pre-text: #E6EDF3;
+
+  /* Syntax highlighting on that panel, in the Go palette. */
+  --lt-code-comment: #93A4B7;
+  --lt-code-string:  #7FE3D4;  /* aqua */
+  --lt-code-keyword: #6DD3EE;  /* gopher blue */
+  --lt-code-name:    #FBE27A;  /* declared names: func names, HTML tags */
+  --lt-code-type:    #FF9BBB;  /* built-in types, numbers, booleans */
 }
 
-/* ── Prism, neutralised ──
+/* Prism names a font stack of its own (Consolas, Monaco, …). Where none of
+   those is installed, code fell back to a proportional face. */
+pre, pre code, code,
+code[class*="language-"], pre[class*="language-"] {
+  font-family: 'Go Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ── Prism, recoloured ──
    prism.css loads immediately before this file, so these win on source order
-   at equal specificity. Everything not named below falls back to --pre-text;
-   the design renders code near-monochrome, not as a paint chart. */
+   at equal specificity. Everything not named below falls back to --pre-text. */
 code[class*="language-"],
-pre[class*="language-"] { color: var(--pre-text); text-shadow: none }
+pre[class*="language-"] { color: var(--pre-text); text-shadow: none; background: var(--pre-bg) }
+
+/* Prism paints a pale box behind operators and entities. On the dark panel it
+   shows as a grey block over the character. */
+.token { background: none !important }
 
 .token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--lt-code-comment) }
 /* What the code declares or invokes, and what an HTML element IS. */

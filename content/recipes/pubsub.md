@@ -10,7 +10,7 @@ Make one connection's action update other connections: the same user's other tab
 ## How an update reaches another tab
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FBFAF8", "primaryBorderColor": "#DCD8D0", "primaryTextColor": "#1B1A17", "lineColor": "#6B6862", "fontFamily": "IBM Plex Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     press["Tab A: click Save"] e1@--> save["Save runs on the server"]
     save e2@--> seenA["Tab A shows the new list"]
@@ -24,9 +24,9 @@ flowchart TD
     e4@{ animate: true }
     e5@{ animate: true }
     e6@{ animate: true }
-    classDef tabA fill:#E3EAF2,stroke:#2F5D8A,stroke-width:2px,color:#1B1A17
-    classDef server fill:#FBF1DC,stroke:#A8741A,stroke-width:2px,color:#1B1A17
-    classDef tabB fill:#E4F0E6,stroke:#3B7A4A,stroke-width:2px,color:#1B1A17
+    classDef tabA fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
+    classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
+    classDef tabB fill:#D5F3F0,stroke:#00A29C,stroke-width:2px,color:#0F1A2B
     class press,seenA tabA
     class save,pub,find,refresh server
     class seenB tabB

@@ -123,7 +123,7 @@ nav.page-nav {
   color: var(--text-heading) !important;
 }
 .content-wrapper h3:has(> code) {
-  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-family: 'Go Mono', ui-monospace, monospace !important;
   font-weight: 500 !important;
   letter-spacing: 0 !important;
 }
@@ -180,10 +180,11 @@ nav.page-nav {
 
 .content-wrapper pre {
   background: var(--pre-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 14px 16px;
-  font-size: 13px;
+  color: var(--pre-text);
+  border: 0;
+  border-radius: 8px;
+  padding: 16px 18px;
+  font-size: 13.5px;
   line-height: 1.65;
   overflow-x: auto;          /* the <pre> scrolls, never the page */
   box-shadow: none;
@@ -195,13 +196,13 @@ nav.page-nav {
 .content-wrapper .code-block-wrapper pre { padding-right: 46px }
 
 .content-wrapper :not(pre) > code {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 14.5px;
   background: var(--code-bg);
   border: 0;
   padding: 1px 5px;
   border-radius: 4px;
-  color: var(--text-primary);
+  color: var(--lt-code-inline);
 }
 
 /* ══ Tables → the definition grid (archetype C) ══════════════════════════ */
@@ -233,12 +234,12 @@ nav.page-nav {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--lt-meta);
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
 }
 /* First column reads as the term in a definition list — the 130px/1fr grid the
    design draws, expressed as a table because that is what markdown emits. */
 .content-wrapper td:first-child {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 13.5px;
   color: var(--text-heading);
   min-width: 130px;
@@ -340,7 +341,7 @@ nav.page-nav {
    label, which is the honest rendering. */
 .content-wrapper blockquote > p:first-child > strong:first-child {
   display: block;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 11.5px;
   font-weight: 400;
   letter-spacing: 0.08em;
@@ -360,7 +361,7 @@ nav.breadcrumbs a,
 nav.breadcrumbs .current,
 nav.breadcrumbs .crumb-label,
 nav.breadcrumbs .separator {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 12px;
   line-height: 1.5;
   color: var(--lt-meta);
@@ -419,7 +420,7 @@ nav.page-nav .page-nav-next {
   margin-left: 0;
 }
 nav.page-nav .arrow {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 11.5px;
   color: var(--lt-meta);
 }
@@ -429,7 +430,7 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
 
 .page-source-meta,
 .page-edit-link {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 11.5px;
   line-height: 1.7;
   color: var(--lt-meta);
@@ -453,7 +454,7 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
 }
 #tinkerdown-sidebar .nav-section-title,
 #tinkerdown-sidebar .nav-group-title {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 11.5px;      /* .nav-group-title measured 10.92px (0.78rem @ 14px) */
   font-weight: 400;
   letter-spacing: 0.08em;
@@ -498,7 +499,7 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
 #tinkerdown-sidebar .search-button:hover { border-color: var(--text-heading) }
 #tinkerdown-sidebar .search-button kbd {
   font-size: 11.5px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   border: 1px solid var(--border-color);
   border-radius: 3px;
   background: none;
@@ -521,7 +522,7 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
 .page-toc-list::before {
   content: "On this page";
   display: block;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 11.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -548,7 +549,7 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
    two-class specificity is what makes this stick. The design sets reference
    TOC entries in mono anyway. */
 .page-toc-level-3 .page-toc-link {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 12.5px;
   padding-left: 22px;
 }
@@ -577,7 +578,7 @@ nav.page-nav .label { font-size: 15px; font-weight: 500; color: var(--text-headi
 .content-wrapper .tinkerdown-lvt-demo::before,
 .content-wrapper .tinkerdown-lvt-demo .tinkerdown-interactive-block::before,
 .content-wrapper .tinkerdown-lvt-demo .tinkerdown-embed-lvt::before {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Go Mono', ui-monospace, monospace;
   font-size: 11.5px;
   letter-spacing: 0.08em;
   color: var(--lt-meta);
@@ -603,3 +604,17 @@ details.more > summary {
 }
 details.more[open] > summary { border-bottom: 1px solid var(--lt-line-soft); margin-bottom: 12px; }
 details.more > :last-child { margin-bottom: 12px; }
+
+/* The copy button sits on the dark code panel. */
+.content-wrapper .code-copy-btn {
+  background: #1F2D40;   /* opaque: a long line can scroll under the button */
+  border: 1px solid #3A4A60;
+  color: #E6EDF3;
+  box-shadow: none;
+}
+.content-wrapper .code-copy-btn:hover { background: #2A3B52; color: #FFFFFF }
+
+/* Diagram nodes keep their light fills in the dark theme, so their labels
+   must stay dark there too. */
+.content-wrapper svg .node .nodeLabel,
+.content-wrapper svg .node .nodeLabel p { color: #0F1A2B !important }
