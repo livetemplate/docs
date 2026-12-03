@@ -1627,7 +1627,10 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 	var targetedHits int
 	err := chromedp.Run(ctx,
 		chromedp.Navigate(url),
-		e2etest.WaitForWebSocketReady(15*time.Second),
+		// The page itself is several MB of HTML. On a loaded CI runner Chrome
+		// can take longer than 15s to parse it, so the readiness wait gets the
+		// same budget as the row count below.
+		e2etest.WaitForWebSocketReady(60*time.Second),
 		chromedp.WaitVisible(`#large-table-pattern`, chromedp.ByQuery),
 		// 10k-row initial render needs a generous wait — the WS frame is
 		// multiple MB and morphdom on initial load walks every row once.
