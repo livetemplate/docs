@@ -21,13 +21,14 @@
             <section>
                 <p>Welcome, <strong>{{.Username}}</strong>!</p>
                 <p>You are successfully logged in.</p>
-                {{if not .LoginTime.IsZero}}
-                <small>Logged in at: {{.LoginTime.Format "15:04:05"}}</small>
-                {{end}}
+                <small>Sign in as the same user in a second browser, then click Sign out everywhere here. The other browser signs out too.</small>
             </section>
+            {{/* >>> region:buttons */}}
             <form method="POST" lvt-form:no-intercept>
                 <button type="submit" name="logout" class="compact contrast">Logout</button>
+                <button type="submit" name="signOutEverywhere" class="compact secondary">Sign out everywhere</button>
             </form>
+            {{/* <<< region:buttons */}}
         </article>
         {{/* <<< region:dashboard */}}
         {{else}}

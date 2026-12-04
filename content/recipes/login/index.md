@@ -11,7 +11,7 @@ Build a login form that runs as a controller action: it sets a session cookie an
 
 **[Launch the login demo →](/apps/login/)**
 
-Sign in with any username and the password `secret`. About half a second after the dashboard loads, the server pushes a welcome message.
+Sign in with any username and the password `secret`. About half a second after the dashboard loads, the server pushes a welcome message. Sign in as the same user in a second browser, then click **Sign out everywhere** in one of them, and both return to the login form.
 
 ## From form to welcome message
 
@@ -41,7 +41,7 @@ The login and the redirect are ordinary HTTP. Everything after the dashboard loa
 ```go include="/examples/login/controller.go" region="state"
 ```
 
-The state holds what the template needs for either the login form or the dashboard. `IsLoggedIn` carries [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload), so the page load after the redirect still knows the user signed in. `ServerMessage` has no tag, because the server sets it again on every connection, and a persisted copy would show stale text.
+The state holds what the template needs for either the login form or the dashboard. It does not store the user: `Mount` reads the user from the cookie on every page load and every WebSocket connect, as [The signed-in user](#the-signed-in-user) shows.
 
 ## The login form
 
@@ -80,6 +80,25 @@ Mount the app under a pattern with a trailing slash (`/apps/login/`). Without it
 
 </details>
 
+## The signed-in user
+
+Each sign-in gets a random token, and a store maps the token to a username:
+
+```go include="/examples/login/tokens.go" region="tokens"
+```
+
+`NewCookieAuthenticator` reads the cookie and asks the store's `lookup` for the user. The authenticator treats a request with no cookie, or with a token the store does not know, as signed out:
+
+```go include="/examples/login/handler.go" region="authenticator"
+```
+
+`Mount` takes the user from `ctx.UserID()`. A signed-in page joins the user's topic, which [Sign out everywhere](#sign-out-everywhere) closes:
+
+```go include="/examples/login/controller.go" region="mount"
+```
+
+All browsers of one user share one session group, so they share state.
+
 ## The welcome message
 
 ```go include="/examples/login/controller.go" region="onconnect"
@@ -92,13 +111,26 @@ When the WebSocket connects, `OnConnect` starts a goroutine for a signed-in user
 ```go include="/examples/login/controller.go" region="logout"
 ```
 
-Logout is another `lvt-form:no-intercept` form and another action. `ctx.DeleteCookie` expires the cookie, and the redirect lands on the login form.
+Logout is another `lvt-form:no-intercept` form and another action. It removes this browser's token from the store, `ctx.DeleteCookie` expires the cookie, and the redirect lands on the login form. The user's other browsers stay signed in.
+
+## Sign out everywhere
+
+```html include="/examples/login/auth.html" region="buttons"
+```
+
+```go include="/examples/login/controller.go" region="everywhere"
+```
+
+`SignOutEverywhere` removes every token of the user from the store. Then `handler.Close` ends every connection on the user's topic with close code 4000 and the reason `signed out`.
+
+The order matters. The client reconnects as soon as its connection closes, and the reconnect sends the old cookie. Because the token is gone, the authenticator treats that browser as signed out, and the page shows the login form without a reload.
+
+`Close` needs the handler, which `tmpl.Handle` returns after the controller exists. So `Handler` stores it on the controller (`controller.live`).
 
 ## Before production
 
-- **Check the session on every request.** Nothing here verifies that `session_<username>_<timestamp>` came from a real login. Use the cookie as a key into a session store, and reject tokens it doesn't hold.
+- **Keep tokens in a database.** The demo's store is a map in memory, so a restart signs everyone out, and a second server instance does not see the tokens.
 - **Hash passwords.** Store bcrypt or argon2 hashes and compare with `subtle.ConstantTimeCompare`.
-- **Add an [authenticator](/guides/sessions#choosing-an-authenticator).** Have it look up the session store, so every action has a `ctx.UserID()`.
 
 ## Next steps
 

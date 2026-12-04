@@ -1,10 +1,9 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log/slog"
-	"net/http"
-	"os"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/livetemplate/livetemplate"
@@ -15,59 +14,37 @@ var templateFS embed.FS
 
 const authCookie = "pb_auth"
 
+// newHandler signs users in with the pb_auth cookie: a valid PocketBase token
+// gives the user's ID, and anything else is a signed-out browser.
 func newHandler(app core.App) (livetemplate.LiveHandler, error) {
-	opts := []livetemplate.Option{
+	tmpl, err := livetemplate.New("todos",
 		livetemplate.WithParseFS(templateFS, "todos.tmpl"),
-		livetemplate.WithAuthenticator(&pbAuthenticator{app: app}),
-	}
-	if os.Getenv("LVT_DEV_MODE") == "true" {
-		opts = append(opts, livetemplate.WithDevMode(true))
-	}
-	tmpl, err := livetemplate.New("todos", opts...)
+		livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator(authCookie,
+			func(_ context.Context, token string) (string, error) {
+				rec, err := app.FindAuthRecordByToken(token, core.TokenTypeAuth)
+				if err != nil {
+					return "", err
+				}
+				return rec.Id, nil
+			})),
+	)
 	if err != nil {
 		return nil, err
 	}
 	return tmpl.Handle(&Controller{app: app}, livetemplate.AsState(&State{})), nil
 }
 
-// pbAuthenticator maps the pb_auth cookie to a PocketBase user. A signed-in
-// user's session group is their user ID, shared by all their tabs and
-// devices; a signed-out browser gets the anonymous per-browser group.
-type pbAuthenticator struct {
-	app  core.App
-	anon livetemplate.AnonymousAuthenticator
-}
-
-func (a *pbAuthenticator) Identify(r *http.Request) (string, error) {
-	c, err := r.Cookie(authCookie)
-	if err != nil {
-		return "", nil
-	}
-	rec, err := a.app.FindAuthRecordByToken(c.Value, core.TokenTypeAuth)
-	if err != nil {
-		return "", nil
-	}
-	return rec.Id, nil
-}
-
-func (a *pbAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
-	if userID != "" {
-		return userID, nil
-	}
-	return a.anon.GetSessionGroup(r, userID)
-}
-
-// publishTodoChanges sends "refresh" to a todo owner's open pages whenever
+// remountOnTodoChange runs Mount again on a todo owner's open pages whenever
 // PocketBase commits a change to one of their todos, whichever path made it.
-func publishTodoChanges(app core.App, h livetemplate.LiveHandler) {
-	publish := func(e *core.RecordEvent) error {
+func remountOnTodoChange(app core.App, h livetemplate.LiveHandler) {
+	remount := func(e *core.RecordEvent) error {
 		owner := e.Record.GetString("owner")
-		if err := h.Publish(livetemplate.UserTopic(owner), "refresh", nil); err != nil {
-			slog.Error("publish failed", "owner", owner, "error", err)
+		if err := h.Remount(livetemplate.UserTopic(owner)); err != nil {
+			slog.Error("remount failed", "owner", owner, "error", err)
 		}
 		return e.Next()
 	}
-	app.OnRecordAfterCreateSuccess("todos").BindFunc(publish)
-	app.OnRecordAfterUpdateSuccess("todos").BindFunc(publish)
-	app.OnRecordAfterDeleteSuccess("todos").BindFunc(publish)
+	app.OnRecordAfterCreateSuccess("todos").BindFunc(remount)
+	app.OnRecordAfterUpdateSuccess("todos").BindFunc(remount)
+	app.OnRecordAfterDeleteSuccess("todos").BindFunc(remount)
 }

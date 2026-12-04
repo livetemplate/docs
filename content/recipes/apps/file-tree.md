@@ -28,7 +28,7 @@ A change deep in the tree stays small. Starring `query.go`, four levels down, se
 <details class="more">
 <summary>The depth limit</summary>
 
-Data that refers to itself would recurse forever, so invocation depth stops at 128 by default with an error instead of a stack overflow. Raise it with `WithMaxTemplateDepth(n)`, or `LVT_MAX_TEMPLATE_DEPTH` through `LoadEnvConfig`, only when the data is that deep. The [template support matrix](/reference/template-support-matrix#recursion-depth) covers the rest, including why a cap set too low can go unnoticed on first render.
+Data that refers to itself would recurse forever, so invocation depth stops at 128 by default with an error instead of a stack overflow. Raise it with `WithMaxTemplateDepth(n)`, or `LVT_MAX_TEMPLATE_DEPTH`, only when the data is that deep. The [template support matrix](/reference/template-support-matrix#recursion-depth) covers the rest, including why a cap set too low can go unnoticed on first render.
 
 </details>
 

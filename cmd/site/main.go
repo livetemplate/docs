@@ -38,9 +38,12 @@ import (
 	"github.com/livetemplate/docs/examples/patterns"
 	pe "github.com/livetemplate/docs/examples/progressive-enhancement"
 	readinglist "github.com/livetemplate/docs/examples/reading-list"
+	remountboard "github.com/livetemplate/docs/examples/remount-board"
 	seatpicker "github.com/livetemplate/docs/examples/seat-picker"
 	notepad "github.com/livetemplate/docs/examples/shared-notepad"
+	streamticker "github.com/livetemplate/docs/examples/stream-ticker"
 	"github.com/livetemplate/docs/examples/todos"
+	uploadlimits "github.com/livetemplate/docs/examples/upload-limits"
 )
 
 func main() {
@@ -129,6 +132,25 @@ func main() {
 	// registry. Anonymous auth + a single shared developer topic (authorized by
 	// WithTopicACL), so the inline docs embed works without an auth prompt.
 	mux.Handle("/apps/live-dashboard/", http.StripPrefix("/apps/live-dashboard", livedashboard.Handler(
+		livetemplate.WithAllowedOrigins(allowedOrigins),
+	)))
+
+	// stream-ticker feeds a channel of prices into each page with
+	// livetemplate.Stream; one goroutine publishes to the feed.
+	mux.Handle("/apps/stream-ticker/", http.StripPrefix("/apps/stream-ticker", streamticker.Handler(
+		livetemplate.WithAllowedOrigins(allowedOrigins),
+	)))
+
+	// remount-board: a plain admin form at /apps/remount-board/admin sets a
+	// service status and calls Remount on that board's topic. The form only
+	// picks from fixed values, so the public demo takes no free text.
+	mux.Handle("/apps/remount-board/", http.StripPrefix("/apps/remount-board", remountboard.Handler(
+		livetemplate.WithAllowedOrigins(allowedOrigins),
+	)))
+
+	// upload-limits: WithUploadResolver reads the limit an admin sets (10 or
+	// 100 KB) on each upload. Received files are deleted at once.
+	mux.Handle("/apps/upload-limits/", http.StripPrefix("/apps/upload-limits", uploadlimits.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 	)))
 

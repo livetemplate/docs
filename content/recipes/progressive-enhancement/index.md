@@ -111,7 +111,7 @@ It's on by default. Turn it off in code:
 tmpl, err := livetemplate.New("app", livetemplate.WithProgressiveEnhancement(false))
 ```
 
-`LVT_PROGRESSIVE_ENHANCEMENT=false` does the same in an app that builds its options with `LoadEnvConfig()` and `ToOptions()` ([Configuration](/reference/configuration)).
+`LVT_PROGRESSIVE_ENHANCEMENT=false` does the same, because `New` reads the `LVT_` variables ([Configuration](/reference/configuration)).
 
 With it off, a plain form POST gets the JSON update instead of a page.
 

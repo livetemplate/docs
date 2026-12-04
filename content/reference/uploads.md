@@ -163,6 +163,25 @@ type UploadConfig struct {
 | `External` | The presigner. Direct needs one | None |
 | `Dir` | Where Volume keeps the file | A temp directory |
 
+### `WithUploadResolver`
+
+```go
+func WithUploadResolver(resolver UploadResolver) Option
+
+type UploadResolver func(name string, declared UploadConfig) UploadConfig
+```
+
+The resolver changes the limits of a declared upload while the app runs, for example from a setting an admin edits. livetemplate calls it once per HTTP request and once per WebSocket connection that sets up uploads, so a new limit applies from the next upload request or page load. The app does not restart.
+
+```go include="/examples/upload-limits/handler.go" region="resolver"
+```
+
+- Declare the upload with `WithUpload` as well. Startup decisions, such as temp storage, depend on which uploads exist.
+- The resolver can change `Accept`, `MaxEntries`, `MaxFileSize`, `ChunkSize` and `AutoUpload`. livetemplate keeps the declared `Mode`, `External` and `Dir`.
+- If the resolver panics, or returns a negative `MaxFileSize`, `MaxEntries` or `ChunkSize`, livetemplate logs it and uses the declared config. A bad resolver never removes a limit.
+
+**[Launch the upload limits demo →](/apps/upload-limits/)** Upload a 20 KB file, set the limit to 10 KB, and upload it again. It needs livetemplate v0.29.0 or later.
+
 ### `UploadEntry`
 
 One file. An action gets entries from `ctx.GetCompletedUploads(name)`, and a template gets them from `.lvt.Uploads`.

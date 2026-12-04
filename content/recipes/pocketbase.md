@@ -59,38 +59,31 @@ func (c *Controller) Login(state State, ctx *livetemplate.Context) (State, error
 }
 ```
 
-Then an `Authenticator` reads the cookie on every request and on the upgrade:
+Then `NewCookieAuthenticator` reads the cookie on every request and on the upgrade. Its
+lookup turns the token into a user ID:
 
 ```go
-func (a *pbAuthenticator) Identify(r *http.Request) (string, error) {
-    c, err := r.Cookie("pb_auth")
-    if err != nil {
-        return "", nil
-    }
-    rec, err := a.app.FindAuthRecordByToken(c.Value, core.TokenTypeAuth)
-    if err != nil {
-        return "", nil
-    }
-    return rec.Id, nil
-}
-
-func (a *pbAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
-    if userID != "" {
-        return userID, nil // one session for all of the user's tabs and devices
-    }
-    return a.anon.GetSessionGroup(r, userID) // livetemplate.AnonymousAuthenticator
-}
+livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("pb_auth",
+    func(_ context.Context, token string) (string, error) {
+        rec, err := app.FindAuthRecordByToken(token, core.TokenTypeAuth)
+        if err != nil {
+            return "", err
+        }
+        return rec.Id, nil
+    }))
 ```
 
-Use livetemplate v0.27.2 or later. Earlier versions wrote a signed-in user's group into
-the browser's anonymous cookie, so after sign-out the browser kept the user's session.
+The authenticator treats a request with no cookie, or with a token that the lookup rejects, as signed out. All
+tabs and devices of one signed-in user share one session. Use livetemplate v0.29.0 or
+later.
 
 The authenticator checks the token when the page loads and when the WebSocket connects. An open page
 keeps working after the token expires. The next reload signs the user out.
 
-## Publish from record hooks
+## Reload open pages from record hooks
 
-Subscribe each connection to its user's topic in `Mount`:
+Subscribe each connection to its user's topic in `Mount`, and load the user's todos
+there:
 
 ```go
 if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
@@ -98,25 +91,39 @@ if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
 }
 ```
 
-Then publish from PocketBase's record hooks. They run after the write commits, for
-writes from your actions, the REST API and the dashboard alike:
+Then call `Remount` from PocketBase's record hooks. They run after the write commits,
+for writes from your actions, the REST API and the dashboard alike. `Remount` runs
+`Mount` again on each page of the todo's owner and sends the change:
 
 ```go
-publish := func(e *core.RecordEvent) error {
-    _ = h.Publish(livetemplate.UserTopic(e.Record.GetString("owner")), "refresh", nil)
+remount := func(e *core.RecordEvent) error {
+    _ = h.Remount(livetemplate.UserTopic(e.Record.GetString("owner")))
     return e.Next()
 }
-se.App.OnRecordAfterCreateSuccess("todos").BindFunc(publish)
-se.App.OnRecordAfterUpdateSuccess("todos").BindFunc(publish)
-se.App.OnRecordAfterDeleteSuccess("todos").BindFunc(publish)
+se.App.OnRecordAfterCreateSuccess("todos").BindFunc(remount)
+se.App.OnRecordAfterUpdateSuccess("todos").BindFunc(remount)
+se.App.OnRecordAfterDeleteSuccess("todos").BindFunc(remount)
 ```
 
-Let the hook do the reload. An action that saves a record returns its state unchanged,
-and the `refresh` the hook publishes reaches that connection too. Reload in the action
-as well and the page renders twice for one click.
+So `Mount` is the only code that loads todos. An action that saves a record returns
+its state unchanged, and the remount reaches that connection too. If the action also
+loads the todos, the page renders twice for one click.
 
-`refresh` only reads, so it can't trigger another hook. An action that writes from
-inside `refresh` would loop.
+`Mount` only reads, so a remount cannot trigger another hook. A `Mount` that writes a
+todo would loop.
+
+## Show PocketBase's validation errors
+
+Return the error from `app.Save` as it is:
+
+```go
+rec.Set("title", strings.TrimSpace(ctx.GetString("title")))
+return state, c.app.Save(rec)
+```
+
+PocketBase returns a map of field names to errors when a record fails its field rules.
+livetemplate shows each message under the input with that name, so a blank title shows
+"Cannot be blank." under the title input.
 
 ## Check ownership in your actions
 
@@ -142,5 +149,5 @@ and password only.
 ## Next steps
 
 - [Sessions](/guides/sessions) — session groups and authenticators, which the cookie sign-in builds on.
-- [Sync across tabs and users](/recipes/pubsub) — `Subscribe`, `Publish` and user topics.
+- [Sync across tabs and users](/recipes/pubsub) — `Subscribe`, `Publish`, `Remount` and user topics.
 - [Authentication](/reference/authentication) — cookies and redirects from an action.

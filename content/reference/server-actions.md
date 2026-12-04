@@ -142,6 +142,25 @@ Check the saved state, as above. `ctx.IsReconnect()` is also true on the first W
 
 </details>
 
+## Streams
+
+`livetemplate.Stream` feeds the events of a channel into one connection for as long as the connection stays open. Use it for a source outside livetemplate, such as a database change feed, a broker or a file watcher. [Server push and slow work](/recipes/server-push#a-channel-of-events-for-each-page) runs it live.
+
+```go
+func Stream[S, E any](ctx *Context, key string,
+    subscribe func(context.Context) (<-chan E, error),
+    apply func(S, E) (S, error))
+```
+
+Call it from `Mount` or an action. The context that `subscribe` gets ends when the page closes, so the source must unsubscribe and stop sending then.
+
+- `subscribe` runs in its own goroutine after the render that called `Stream` reaches the client. livetemplate reads the channel until the connection closes or the channel closes.
+- `apply` runs on the connection's event loop for each event, against the current state, and the connection renders again.
+- livetemplate reads the next event only when the event loop has room, so a running stream never drops an event. A slow page slows its own source.
+- Starting a key that is already running cancels the old stream first. So a `Mount` that runs again, on navigate or on `handler.Remount`, restarts its stream instead of adding a second one. livetemplate discards events that it read but did not apply, so load the current data in `Mount` as well.
+- On a plain HTTP request there is no connection, so `Stream` does nothing.
+- livetemplate logs an error from `apply` as `Stream apply failed`, and the state stays as it was.
+
 ## Next steps
 
 - [Server push and slow work](/recipes/server-push) — `Async`, a timer and a dashboard, running.

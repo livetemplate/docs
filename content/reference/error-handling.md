@@ -108,6 +108,14 @@ return state, fmt.Errorf("save failed: %w", err)
 
 A `FieldError` lands under its field. A `MultiError` lands one entry per field. Any other error lands under `_general`, so show it with `{{.lvt.ErrorTag "_general"}}`.
 
+An error whose type is a map from field name to error also lands one entry per field, sorted by field name. Validation libraries return this shape, for example `validation.Errors` from ozzo-validation, which the `app.Save` of PocketBase returns. So an action can return such an error as it is:
+
+```go
+return state, c.app.Save(rec) // a blank title shows under the title input
+```
+
+This works through `%w` wrapping and `errors.Join`, and in an `errors.Join` the first map wins. The field errors replace the whole error, so a wrapping message such as `save task:` goes to the debug log and not to the page. Each message is the `Error()` text of its entry, so a nested map gives one message for its top-level field. It applies to actions. An error from `Mount` works as before. It needs livetemplate v0.29.0 or later.
+
 The catch: when an action returns an error, the server drops the state it returns and the session keeps the state from before. So a half-finished change never sticks. A flash the action set before failing still shows.
 
 ## Showing errors

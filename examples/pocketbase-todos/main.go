@@ -2,8 +2,8 @@
 //
 // PocketBase owns the database, the users, and the admin dashboard at /_/
 // (pocketbase.go). LiveTemplate renders the app at / and keeps every open
-// page live: a record hook publishes to the owner's topic, so a change made
-// anywhere (this app, the REST API, the admin dashboard) re-renders that
+// page live: a record hook remounts the owner's topic, so a change made
+// anywhere (this app, the REST API, the admin dashboard) reloads that
 // user's open pages (livetemplate.go, controller.go).
 //
 // Environment:
@@ -49,7 +49,7 @@ func main() {
 		if os.Getenv("PB_GZIP") == "true" {
 			route.Bind(apis.Gzip())
 		}
-		publishTodoChanges(se.App, h)
+		remountOnTodoChange(se.App, h)
 
 		return se.Next()
 	})

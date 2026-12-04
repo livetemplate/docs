@@ -36,7 +36,7 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 
 ### Options for `New`
 
-[Configuration](/reference/configuration) has the default of each option and the environment variable that sets it. `LoadEnvConfig() (*EnvConfig, error)` reads those variables, and `(*EnvConfig).ToOptions() []Option` turns them into this list.
+[Configuration](/reference/configuration) has the default of each option and the environment variable that sets it. `New` reads those variables itself, before the options in code. `LoadEnvConfig() (*EnvConfig, error)` reads them for your own use.
 
 | Option | Sets |
 |---|---|
@@ -65,6 +65,7 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 | `WithLoadingDisabled()` | No loading indicator |
 | `WithProgressiveEnhancement(enabled bool)` | Form posts without JavaScript |
 | `WithUpload(name string, config UploadConfig)` | An [upload field](/reference/uploads) |
+| `WithUploadResolver(resolver UploadResolver)` | Upload limits that change while the app runs ([Uploads](/reference/uploads#withuploadresolver)) |
 | `WithTopicACL(fn TopicACLFunc)` | Who may subscribe to a named [topic](#topics) |
 | `WithOpenTopics()` | Any connection may subscribe to any topic |
 | `WithPubSubBroadcaster(broadcaster pubsub.Broadcaster)` | Delivery across [several instances](/guides/scaling) |
@@ -308,6 +309,16 @@ func Async[S any, R any](
 
 `{{.lvt.Pending}}` is `true` on the render that called `Async` and `false` on every other render. A render from another action while `work` is running sees `false`. Use a `Loading bool` field in the state when the indicator has to survive that.
 
+## Stream
+
+```go
+func Stream[S, E any](ctx *Context, key string,
+    subscribe func(context.Context) (<-chan E, error),
+    apply func(S, E) (S, error))
+```
+
+`Stream` feeds the events of a channel into one connection until the connection or the channel closes. [Server actions](/reference/server-actions#streams) has the full contract.
+
 ## LiveHandler
 
 ```go
@@ -316,6 +327,8 @@ type LiveHandler interface {
     Shutdown(ctx context.Context) error
     MetricsHandler() http.Handler
     Publish(topic, action string, data map[string]interface{}) error
+    Close(topic, reason string) error
+    Remount(topic string) error
     Func() http.HandlerFunc
 }
 ```
@@ -326,6 +339,8 @@ type LiveHandler interface {
 | `Shutdown` | Stops accepting connections, closes the open ones and waits until the context ends. |
 | `MetricsHandler` | Returns the Prometheus endpoint. [Observability](/guides/observability) lists the metrics. |
 | `Publish` | Publishes to a [topic](#topics) from outside an action: a cron job, a webhook. |
+| `Close` | Ends every connection on the topic with close code 4000 and `reason`, for example after a password change. |
+| `Remount` | Runs `Mount` again on every connection on the topic and sends each its diff, after data changed outside livetemplate ([Sync across tabs and users](/recipes/pubsub#reload-pages-after-an-outside-change)). |
 | `Func` | Returns `ServeHTTP` as an `http.HandlerFunc`. |
 
 `handler.Publish` follows the topic name rules above, with four differences. It sends at once. Every subscriber gets it. It has no cap of 100. And it skips the warning that `ctx.Publish` logs when the action name matches one a button already runs.
@@ -397,9 +412,10 @@ type Authenticator interface {
 }
 
 func NewBasicAuthenticator(validateFunc func(username, password string) (bool, error)) *BasicAuthenticator
+func NewCookieAuthenticator(cookieName string, lookup func(ctx context.Context, token string) (string, error)) *CookieAuthenticator
 ```
 
-`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. [Authentication](/reference/authentication) covers both and how to write one.
+`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie that your sign-in sets. [Authentication](/reference/authentication) covers each one and how to write your own.
 
 ```go
 type SessionStore interface {
@@ -460,6 +476,7 @@ func ValidationToMultiError(err error) MultiError
 | `ErrMethodNotFound` | No controller method matches the action name. |
 | `ErrTopicForbidden` | The ACL refused a `Subscribe`. |
 | `ErrNoRequestContext` | The `Cause` when an action started by `Publish` or `TriggerAction` subscribes to a named topic. The ACL needs a request and there is none. |
+| `ErrAuthUnavailable` | What a `CookieAuthenticator` lookup returns when it cannot check the token. The request fails with 401. |
 | `ErrSessionDisconnected` | `TriggerAction` found no connection in the group, and no broadcaster is set. |
 | `ErrUploadTooLarge` | A streamed upload went past `MaxFileSize`. |
 

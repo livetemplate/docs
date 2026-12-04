@@ -40,20 +40,10 @@ func (c *PreviewController) Submit(state PreviewState, ctx *livetemplate.Context
 func main() {
 	log.Println("LiveTemplate Live Preview Server starting...")
 
-	envConfig, err := livetemplate.LoadEnvConfig()
-	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
-	}
-
-	if err := envConfig.Validate(); err != nil {
-		log.Fatalf("Invalid configuration: %v", err)
-	}
-
 	controller := &PreviewController{}
 	initialState := &PreviewState{Preview: preview("")}
 
-	opts := envConfig.ToOptions()
-	tmpl := livetemplate.Must(livetemplate.New("preview", opts...))
+	tmpl := livetemplate.Must(livetemplate.New("preview"))
 	http.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
 
 	port := os.Getenv("PORT")

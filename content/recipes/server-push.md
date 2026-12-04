@@ -101,6 +101,25 @@ Open the dashboard in two tabs, and both advance together. Every connection subs
 
 `handler` is the value `tmpl.Handle` returns. Its `Publish` needs no `Context`, is safe to call from any goroutine, and reaches every subscriber, since there is no sender to skip. The topic needs an [ACL entry](/recipes/pubsub#allowing-a-named-topic) like any named topic.
 
+## A channel of events for each page
+
+```embed-lvt path="/apps/stream-ticker/" upstream="http://localhost:9091" height="360px"
+```
+
+Each page reads its own channel of prices. The feed gives every page a channel and removes it when the page closes:
+
+```go include="/examples/stream-ticker/feed.go" region="feed"
+```
+
+`livetemplate.Stream` connects the channel to the page. Call it in `Mount`:
+
+```go include="/examples/stream-ticker/handler.go" region="mount"
+```
+
+livetemplate calls `Subscribe` when the WebSocket connects. Then it runs `apply` for each event and sends the page its diff. It stops when the page closes, which ends the context that `Subscribe` got, or when the channel closes. If `Mount` runs again with the same key, the new stream replaces the old one. On a plain HTTP request, `Stream` does nothing.
+
+Use a stream when each page has its own source, such as a filter or an account. When every page gets the same update, a topic and `handler.Publish` are less code.
+
 ## Which call to use
 
 | Who starts the work | Use |
@@ -110,6 +129,8 @@ Open the dashboard in two tabs, and both advance together. Every connection subs
 | `Mount`, `OnConnect`, a timer or a webhook, for one session | `session.TriggerAction` from a goroutine |
 | A click, with progress reported more than once | `session.TriggerAction` from a goroutine, once per step |
 | Background work for many sessions | `Subscribe` to a topic in `Mount`, `handler.Publish` from the goroutine |
+| A source of events for each page, such as a channel | `livetemplate.Stream` in `Mount` |
+| Data that `Mount` loads changed outside livetemplate | `Subscribe` in `Mount`, `handler.Remount(topic)` ([Reload pages after an outside change](/recipes/pubsub#reload-pages-after-an-outside-change)) |
 | An action, for the user's other tabs or other users | `ctx.Publish` ([Sync across tabs and users](/recipes/pubsub)) |
 
 ## Next steps
@@ -126,4 +147,4 @@ Open the dashboard in two tabs, and both advance together. Every connection subs
 ## Reference
 
 - [Async](/reference/api#async) — the `Async` signature and its rules.
-- [Server Actions](/reference/server-actions) — `Session`, `TriggerAction`, and what happens on disconnect.
+- [Server Actions](/reference/server-actions) — `Session`, `TriggerAction`, `Stream`, and what happens on disconnect.
