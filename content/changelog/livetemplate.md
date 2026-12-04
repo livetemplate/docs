@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/livetemplate"
 source_path: "CHANGELOG.md"
-source_ref: "v0.28.0"
-source_commit: "811e296dfe1c29ac650112db91cbc134c632a4ed"
+source_ref: "v0.29.1"
+source_commit: "eaa7b38d697211ddfe812ff2c2c0574b0dc1848e"
 ---
 
 # Changelog
@@ -12,6 +12,54 @@ All notable changes to LiveTemplate will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.29.1] - 2026-12-04
+
+### Fixed
+
+- **`Remount` works with `WithTopicACL`.** The re-run `Mount` had no HTTP
+  request, so a topic ACL refused its `Subscribe` to a developer topic, and
+  the remount failed with only a warning in the log. The ACL now gets the
+  connection's WebSocket upgrade request, as on connect.
+
+## [v0.29.0] - 2026-12-04
+
+### Added
+
+- **`NewCookieAuthenticator(name, lookup)`** identifies users by a token cookie
+  that the app's own sign-in sets. A signed-in user's group is `user:` plus
+  their ID; a signed-out request, or a token `lookup` rejects, gets the
+  anonymous group. A `lookup` error wrapping the new `ErrAuthUnavailable` fails
+  the request with 401 instead.
+- **`LiveHandler.Remount(topic)`** runs `Mount` again on every connection
+  subscribed to `topic` and sends the diff, so an app whose data changes
+  outside livetemplate loads it in `Mount` alone. The connection keeps its
+  query params. A full dispatch queue never drops a remount.
+- **`LiveHandler.Close(topic, reason)`** ends every connection subscribed to
+  `topic` with close code `WSCloseByServer` (4000), and closes the socket
+  itself if the client ignores the frame. It never goes through the dispatch
+  queue, so a busy page cannot miss it.
+- **`livetemplate.Stream(ctx, key, subscribe, apply)`** feeds the events of a
+  channel into one connection until it closes. livetemplate runs the read
+  loop, waits for room instead of dropping events, and a restarted key
+  replaces the old stream.
+- **`WithUploadResolver`** changes a declared upload's limits while the app
+  runs, from the next page load.
+
+### Changed
+
+- **`New` reads the `LVT_*` environment variables** before the options passed
+  in code. A variable that is not set changes nothing; an invalid one makes
+  `New` return an error.
+- **`LoadEnvConfig` defaults `ShutdownTimeout` to 0**, the same as `New`, not
+  30 seconds. Set `LVT_SHUTDOWN_TIMEOUT` to cap `Shutdown`.
+- **The `LiveHandler` interface gains `Remount` and `Close`.** A type that
+  implements or mocks `LiveHandler` must add both.
+- **`Publish` and `ctx.Publish` reject the reserved actions** `__remount__`
+  and `__close__`; use `Remount` and `Close`.
+- **An action error of type `map[string]error`** becomes field errors, one per
+  key, through wrapping too. ozzo-validation's `validation.Errors`, which
+  PocketBase returns, is such a type.
 
 ## [v0.28.0] - 2026-12-03
 
@@ -57,7 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   summaries are recorded from the connect, dispatch, render and send paths. The
   summaries report real `_sum` and `_count` values, and durations under a
   millisecond no longer read as zero. See
-  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
+  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.29.1/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
 - **`IsNewConnect()` and `IsReconnect()` answer inside a `__navigate__`
   re-mount.** Both were false there. They now report how the WebSocket
   connected, as the godoc says. `IsInitialMount()` stays false.
@@ -768,7 +816,7 @@ headline feature as unsupported.
 
 There is no dual-emit period. Operators must update dashboards, recording rules, and alert
 configurations in lockstep with the deploy. See the
-[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
+[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.29.1/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
 for the sed one-liners.
 
 ### Terminology cleanup
