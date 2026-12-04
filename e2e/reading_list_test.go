@@ -1,6 +1,8 @@
 package e2e
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -44,7 +46,22 @@ func TestReadingListStandalone(t *testing.T) {
 		network.Enable(),
 		chromedp.Navigate(baseURL()+"/apps/reading-list/"),
 		chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
-		chromedp.Sleep(1500*time.Millisecond), // WebSocket connects
+		// The first received frame means the WebSocket is open. Before that,
+		// the form posts over HTTP and the page reloads under the test.
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			deadline := time.Now().Add(15 * time.Second)
+			for time.Now().Before(deadline) {
+				if _, r := frames(); len(r) > 0 {
+					return nil
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(50 * time.Millisecond):
+				}
+			}
+			return fmt.Errorf("no WebSocket frame arrived in 15s")
+		}),
 		chromedp.SendKeys(`input[name="title"]`, title, chromedp.ByQuery),
 		chromedp.Click(`button[name="add"]`, chromedp.ByQuery),
 		chromedp.Poll(`document.querySelectorAll('ul.books li').length === 5`, nil, chromedp.WithPollingTimeout(10*time.Second)),
