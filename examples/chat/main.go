@@ -179,21 +179,13 @@ func (c *ChatController) copyMessages() []Message {
 func main() {
 	log.Println("chat starting...")
 
-	envConfig, err := livetemplate.LoadEnvConfig()
-	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
-	}
-	if err := envConfig.Validate(); err != nil {
-		log.Fatalf("Invalid configuration: %v", err)
-	}
-
 	controller := &ChatController{
 		users: make(map[string]bool),
 	}
 
 	initialState := &ChatState{}
 
-	tmpl := livetemplate.Must(livetemplate.New("chat", envConfig.ToOptions()...))
+	tmpl := livetemplate.Must(livetemplate.New("chat"))
 
 	http.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
 

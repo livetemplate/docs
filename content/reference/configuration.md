@@ -8,17 +8,21 @@ Every option that `livetemplate.New` and `Handle` accept, and every `LVT_` envir
 
 ## Loading from the environment
 
+`New` reads the `LVT_` variables itself, before the options you pass in code. So an option in code always wins over the environment. A variable that is not set changes nothing, and a value that `New` cannot parse makes it return an error. This needs livetemplate v0.29.0 or later.
+
+```go
+// LVT_ALLOWED_ORIGINS applies, but this WithDevMode wins over LVT_DEV_MODE.
+tmpl, err := livetemplate.New("app", livetemplate.WithDevMode(false))
+```
+
+To read the values yourself, for example to log them or to install a `slog` handler, call `LoadEnvConfig`:
+
 ```go
 envConfig, err := livetemplate.LoadEnvConfig()
 if err != nil {
     log.Fatal(err)
 }
-tmpl, err := livetemplate.New("app", envConfig.ToOptions()...)
 ```
-
-`New` doesn't read the environment itself. A variable takes effect only when the app calls `LoadEnvConfig` and passes `ToOptions()` to `New`.
-
-`New` applies options in the order it receives them, so a later option replaces an earlier one. To let code win over the environment, append your options after `envConfig.ToOptions()`.
 
 ## Environment variables
 
@@ -35,7 +39,7 @@ tmpl, err := livetemplate.New("app", envConfig.ToOptions()...)
 | `LVT_LOADING_DISABLED` | boolean | `false` | `WithLoadingDisabled` |
 | `LVT_TEMPLATE_BASE_DIR` | path | empty | `WithTemplateBaseDir` |
 | `LVT_MAX_TEMPLATE_DEPTH` | integer, 1 or more | `128` | `WithMaxTemplateDepth` |
-| `LVT_SHUTDOWN_TIMEOUT` | Go duration, such as `30s` or `1m30s`. `0` means no limit | `30s` | `WithShutdownTimeout` |
+| `LVT_SHUTDOWN_TIMEOUT` | Go duration, such as `30s` or `1m30s`. `0` means no limit | `0`, no limit | `WithShutdownTimeout` |
 | `LVT_LOG_LEVEL` | `debug`, `info`, `warn` or `error`, in any case | `info` | None. See [the log level](#the-log-level). |
 | `LVT_METRICS_ENABLED` | boolean | `true` | `WithMetricsDisabled`, when `false` |
 
@@ -47,7 +51,7 @@ A boolean is `true`, `1`, `yes` or `on`, or `false`, `0`, `no` or `off`, in any 
 
 ### The log level
 
-`ToOptions` produces no option for `LVT_LOG_LEVEL`, because the app installs the `slog` handler, not the library. Pass `envConfig.SlogLevel()` to the handler you install:
+`New` does nothing with `LVT_LOG_LEVEL`, because the app installs the `slog` handler, not the library. Pass `envConfig.SlogLevel()` to the handler you install:
 
 ```go
 slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{

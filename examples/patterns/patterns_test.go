@@ -1629,7 +1629,10 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 
 	url := e2etest.GetChromeTestURL(serverPort) + "/apps/ui-patterns/lists/large-table"
 
-	const ceilingMs = 3500
+	// targetedHits below is the exact gate for the fast path. The wall-clock
+	// ceiling only catches a gross slowdown: on CI runners the same code
+	// measured from 1.1 s to 3.6 s, so a tight ceiling fails on runner load.
+	const ceilingMs = 10000
 	var elapsedMs float64
 	var targetedHits int
 	err := chromedp.Run(ctx,

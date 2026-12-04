@@ -111,26 +111,14 @@ func (c *FlashController) Mount(state FlashState, ctx *livetemplate.Context) (Fl
 func main() {
 	log.Println("LiveTemplate Flash Messages Example starting...")
 
-	// Load configuration from environment variables
-	envConfig, err := livetemplate.LoadEnvConfig()
-	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
-	}
-
-	// Validate configuration
-	if err := envConfig.Validate(); err != nil {
-		log.Fatalf("Invalid configuration: %v", err)
-	}
-
 	// Create controller (singleton)
 	controller := &FlashController{}
 
 	// Create initial state (pure data, cloned per session)
 	initialState := &FlashState{}
 
-	// Create template with environment-based configuration
-	opts := envConfig.ToOptions()
-	tmpl := livetemplate.Must(livetemplate.New("flash", opts...))
+	// New reads the LVT_* environment variables itself.
+	tmpl := livetemplate.Must(livetemplate.New("flash"))
 
 	// Mount handler
 	http.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))

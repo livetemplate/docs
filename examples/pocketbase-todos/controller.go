@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -31,7 +30,8 @@ type Todo struct {
 }
 
 // Mount loads the signed-in user's todos and subscribes the connection to
-// the user's topic, which the record hooks publish to.
+// the user's topic. The record hooks remount that topic, which runs Mount
+// again, so Mount is the only place that loads todos.
 func (c *Controller) Mount(state State, ctx *livetemplate.Context) (State, error) {
 	if ctx.UserID() == "" {
 		return State{LoginEmail: state.LoginEmail}, nil
@@ -82,23 +82,20 @@ func (c *Controller) Logout(state State, ctx *livetemplate.Context) (State, erro
 }
 
 // Add saves through PocketBase. It does not reload the list itself: the
-// after-create hook publishes "refresh" to the owner's topic, which reaches
-// this connection too.
+// after-create hook remounts the owner's topic, which reaches this connection
+// too. A blank title fails PocketBase's validation, and livetemplate shows its
+// field errors under the matching inputs.
 func (c *Controller) Add(state State, ctx *livetemplate.Context) (State, error) {
 	uid := ctx.UserID()
 	if uid == "" {
 		return state, errors.New("sign in first")
-	}
-	title := strings.TrimSpace(ctx.GetString("title"))
-	if title == "" {
-		return state, livetemplate.NewFieldError("title", errors.New("title is required"))
 	}
 	col, err := c.app.FindCachedCollectionByNameOrId("todos")
 	if err != nil {
 		return state, err
 	}
 	rec := core.NewRecord(col)
-	rec.Set("title", title)
+	rec.Set("title", strings.TrimSpace(ctx.GetString("title")))
 	rec.Set("owner", uid)
 	return state, c.app.Save(rec)
 }
@@ -118,15 +115,6 @@ func (c *Controller) Delete(state State, ctx *livetemplate.Context) (State, erro
 		return state, err
 	}
 	return state, c.app.Delete(rec)
-}
-
-// Refresh is published by the record hooks. It only reads, so it cannot
-// trigger another hook. The log line is counted by TestPocketBase_NoPublishLoop.
-func (c *Controller) Refresh(state State, ctx *livetemplate.Context) (State, error) {
-	slog.Info("refresh ran", "user", ctx.UserID())
-	todos, err := c.todos(ctx.UserID())
-	state.Todos = todos
-	return state, err
 }
 
 func (c *Controller) ownTodo(ctx *livetemplate.Context) (*core.Record, error) {

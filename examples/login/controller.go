@@ -14,6 +14,11 @@ import (
 // AuthController holds shared state and dependencies.
 // This is a singleton that persists across sessions.
 type AuthController struct {
+	tokens *tokenStore
+	// live is the handler this controller runs in. Handler sets it after
+	// tmpl.Handle returns, and SignOutEverywhere closes connections with it.
+	live livetemplate.LiveHandler
+
 	// For server-initiated updates (per-session)
 	sessions map[string]livetemplate.Session
 	mu       sync.Mutex
@@ -22,13 +27,28 @@ type AuthController struct {
 // AuthState is pure data, cloned per session.
 // Contains only serializable fields for the auth UI.
 type AuthState struct {
-	Username      string `lvt:"persist"`
-	IsLoggedIn    bool   `lvt:"persist"`
+	Username      string
+	IsLoggedIn    bool
 	ServerMessage string
-	LoginTime     time.Time `lvt:"persist"`
 }
 
 // <<< region:state
+
+// >>> region:mount
+// Mount reads who is signed in from the cookie authenticator, so the state
+// never stores it. A signed-in connection joins the user's topic, which
+// SignOutEverywhere closes.
+func (c *AuthController) Mount(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
+	state.Username = ctx.UserID()
+	state.IsLoggedIn = state.Username != ""
+	if !state.IsLoggedIn {
+		state.ServerMessage = ""
+		return state, nil
+	}
+	return state, ctx.Subscribe(ctx.SelfTopic())
+}
+
+// <<< region:mount
 
 // >>> region:login
 // Login handles the "login" action.
@@ -49,15 +69,14 @@ func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (Auth
 		ctx.SetFlash("error", "Invalid credentials")
 		return state, nil
 	}
-	state.Username = username
-	state.IsLoggedIn = true
-	state.LoginTime = time.Now()
-	state.ServerMessage = "" // Will be set when WebSocket connects
 
-	// Set HttpOnly session cookie
-	err := ctx.SetCookie(&http.Cookie{
-		Name:     "session_token",
-		Value:    fmt.Sprintf("session_%s_%d", username, time.Now().Unix()),
+	token, err := c.tokens.issue(username)
+	if err != nil {
+		return state, err
+	}
+	err = ctx.SetCookie(&http.Cookie{
+		Name:     sessionCookie,
+		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   false, // Set to true in production with HTTPS
@@ -71,24 +90,20 @@ func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (Auth
 	// Reload self (POST-Redirect-GET). The empty target is emitted as a
 	// relative reference the browser resolves against the un-stripped
 	// request URL, so this works at any mount without the recipe knowing
-	// its own prefix. The new GET re-renders the template; IsLoggedIn=true
-	// is now persisted, so the dashboard branch renders and the WebSocket
-	// then connects.
+	// its own prefix. The new GET carries the cookie, so Mount sees the
+	// user and the dashboard renders.
 	return state, ctx.Redirect("", http.StatusSeeOther)
 }
 
 // <<< region:login
 
 // >>> region:logout
-// Logout handles the "logout" action.
+// Logout signs out this browser: it forgets the token and deletes the cookie.
 func (c *AuthController) Logout(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
-	state.Username = ""
-	state.IsLoggedIn = false
-	state.ServerMessage = ""
-
-	// Delete session cookie
-	err := ctx.DeleteCookie("session_token")
-	if err != nil {
+	if cookie, err := ctx.GetCookie(sessionCookie); err == nil {
+		c.tokens.revoke(cookie.Value)
+	}
+	if err := ctx.DeleteCookie(sessionCookie); err != nil {
 		return state, fmt.Errorf("failed to delete cookie: %w", err)
 	}
 
@@ -97,6 +112,24 @@ func (c *AuthController) Logout(state AuthState, ctx *livetemplate.Context) (Aut
 }
 
 // <<< region:logout
+
+// >>> region:everywhere
+// SignOutEverywhere signs the user out on every browser. It revokes the
+// tokens first, so a closed page that reconnects arrives signed out, and
+// then closes every connection on the user's topic.
+func (c *AuthController) SignOutEverywhere(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
+	username := ctx.UserID()
+	c.tokens.revokeUser(username)
+	if err := ctx.DeleteCookie(sessionCookie); err != nil {
+		return state, fmt.Errorf("failed to delete cookie: %w", err)
+	}
+	if err := c.live.Close(livetemplate.UserTopic(username), "signed out"); err != nil {
+		return state, err
+	}
+	return state, ctx.Redirect("", http.StatusSeeOther)
+}
+
+// <<< region:everywhere
 
 // ServerWelcome handles the "serverWelcome" action (server-initiated welcome messages).
 // This is triggered by TriggerAction from sendWelcomeMessage.

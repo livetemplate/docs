@@ -115,6 +115,29 @@ The function runs once per `Subscribe` and gets the user's ID (`""` for anonymou
 
 </details>
 
+## Reload pages after an outside change
+
+```embed-lvt path="/apps/remount-board/" upstream="http://localhost:9091" height="300px"
+```
+
+Open the [admin page](/apps/remount-board/admin) in another tab and set the status of `api`. The board above updates. A page of the [web board](/apps/remount-board/?board=web) gets nothing.
+
+The admin page is a plain `net/http` form, outside livetemplate. After it saves, it calls `Remount` on the board's topic:
+
+```go include="/examples/remount-board/handler.go" region="admin"
+```
+
+`Remount` runs `Mount` again on every page subscribed to the topic and sends each page its diff. So `Mount` is the only code that loads the board, and the app needs no refresh action:
+
+```go include="/examples/remount-board/handler.go" region="mount"
+```
+
+A remount keeps the page's query params, so `ctx.GetString("board")` still returns the board. A full dispatch queue never drops a remount. Use livetemplate v0.29.1 or later when a topic ACL guards the topic.
+
+## Close every page of a user
+
+`handler.Close(topic, reason)` ends every connection on the topic with WebSocket close code 4000 and your reason. Use it after a password change or a revoked session. Revoke the session first: the client reconnects at once, and the reconnect must arrive signed out. [Login](/recipes/login/#sign-out-everywhere) has a "Sign out everywhere" button that does this.
+
 ## Pubsub or server push
 
 | Need | Use |
@@ -122,6 +145,8 @@ The function runs once per `Subscribe` and gets the user's ID (`""` for anonymou
 | An action should update the user's other tabs | `Subscribe(ctx.SelfTopic())` in `Mount`, `Publish` from the action |
 | An action should reach other sessions | `Subscribe` to a named topic the ACL admits, `Publish` to it |
 | The action should update only its own connection | Return the new state |
+| Data that `Mount` loads changed outside livetemplate | `Subscribe` in `Mount`, `handler.Remount(topic)` |
+| Every page of a user must close | `Subscribe(ctx.SelfTopic())` in `Mount`, `handler.Close(livetemplate.UserTopic(id), reason)` |
 | The update comes from work the server starts: a timer, a job, a slow call | [Server push and slow work](/recipes/server-push#which-call-to-use) |
 
 ## A shared message log

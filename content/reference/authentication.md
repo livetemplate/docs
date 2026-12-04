@@ -48,6 +48,24 @@ A new anonymous group ID is `anon-` followed by 32 bytes from `crypto/rand`, bas
 
 `BasicAuthenticator` sends the password in base64 on every request and has no limit on attempts. Serve it over HTTPS, and limit attempts in a middleware in front of the handler.
 
+### `CookieAuthenticator`
+
+`NewCookieAuthenticator(name, lookup)` identifies users by a token cookie that your own sign-in action sets, such as a session token or a PocketBase token. `lookup` turns the token into a user ID:
+
+```go
+livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("session_token",
+    func(ctx context.Context, token string) (string, error) {
+        return sessions.UserFor(ctx, token) // your session store
+    }))
+```
+
+- A signed-in user's group is `user:` plus the user ID, so all tabs and devices of the user share one session.
+- A request with no cookie, or with a token that `lookup` rejects, counts as signed out and gets the anonymous group. So a stale cookie never locks anyone out of the sign-in page.
+- If `lookup` returns an error that wraps `livetemplate.ErrAuthUnavailable`, the request fails with 401 and an error log. Return it when the session store is down, so that an outage does not show signed-in users the signed-out page. Any other error signs the request out.
+- `lookup` runs on every HTTP request and WebSocket connect. If it queries a database, cache the result for a short time.
+
+[Login](/recipes/login/#the-signed-in-user) and [PocketBase](/recipes/pocketbase#sign-users-in-with-a-cookie) use it. It needs livetemplate v0.29.0 or later.
+
 ## The session cookie
 
 The handler sets this cookie on a response where the request's cookie doesn't already hold the group ID. It skips a signed-in request unless the group is an anonymous one, so a user's group never reaches the cookie.
@@ -154,7 +172,7 @@ These checks cover the `livetemplate-id` cookie. A cookie you set yourself needs
 
 ## Custom authenticator patterns
 
-Each of these falls back to the anonymous group for a visitor who isn't signed in:
+For a token in a cookie, use [`CookieAuthenticator`](#cookieauthenticator). Write your own authenticator when the user comes from somewhere else. Each of these falls back to the anonymous group for a visitor who isn't signed in:
 
 ```go
 var anonymous livetemplate.AnonymousAuthenticator
@@ -171,28 +189,19 @@ This needs livetemplate v0.27.2 or later. Earlier versions wrote a signed-in use
 
 ### JWT in a cookie
 
+A JWT is a token in a cookie, so `CookieAuthenticator` reads it. The lookup checks the signature and returns the subject:
+
 ```go
-type JWTAuthenticator struct {
-    SecretKey []byte
-}
-
-func (a *JWTAuthenticator) Identify(r *http.Request) (string, error) {
-    cookie, err := r.Cookie("token")
-    if err != nil {
-        return "", nil // anonymous
-    }
-    token, err := jwt.Parse(cookie.Value, func(t *jwt.Token) (interface{}, error) {
-        return a.SecretKey, nil
-    }, jwt.WithValidMethods([]string{"HS256"}))
-    if err != nil {
-        return "", fmt.Errorf("invalid token: %w", err)
-    }
-    return token.Claims.GetSubject()
-}
-
-func (a *JWTAuthenticator) GetSessionGroup(r *http.Request, userID string) (string, error) {
-    return groupFor(r, userID)
-}
+livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("token",
+    func(_ context.Context, raw string) (string, error) {
+        token, err := jwt.Parse(raw, func(t *jwt.Token) (interface{}, error) {
+            return secretKey, nil
+        }, jwt.WithValidMethods([]string{"HS256"}))
+        if err != nil {
+            return "", err // signed out
+        }
+        return token.Claims.GetSubject()
+    }))
 ```
 
 The token travels in a cookie because a browser can't add an `Authorization` header to a WebSocket handshake.

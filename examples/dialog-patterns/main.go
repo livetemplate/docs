@@ -64,27 +64,15 @@ func (c *DialogController) Delete(state DialogState, ctx *livetemplate.Context) 
 }
 
 func main() {
+	// New applies the LVT_* variables itself; this app reads the log level
+	// and shutdown timeout from them for its own logger and server.
 	envConfig, err := livetemplate.LoadEnvConfig()
 	if err != nil {
 		slog.Error("Failed to load configuration", "error", err)
 		os.Exit(1)
 	}
-	if err := envConfig.Validate(); err != nil {
-		slog.Error("Invalid configuration", "error", err)
-		os.Exit(1)
-	}
 
-	var level slog.Level
-	switch envConfig.LogLevel {
-	case "debug":
-		level = slog.LevelDebug
-	case "warn":
-		level = slog.LevelWarn
-	case "error":
-		level = slog.LevelError
-	default:
-		level = slog.LevelInfo
-	}
+	level := envConfig.SlogLevel()
 
 	var handler slog.Handler
 	if os.Getenv("ENV") == "production" {
@@ -97,8 +85,7 @@ func main() {
 	controller := &DialogController{}
 	initialState := &DialogState{}
 
-	opts := envConfig.ToOptions()
-	tmpl := livetemplate.Must(livetemplate.New("dialog-patterns", opts...))
+	tmpl := livetemplate.Must(livetemplate.New("dialog-patterns"))
 	liveHandler := tmpl.Handle(controller, livetemplate.AsState(initialState))
 
 	mux := http.NewServeMux()

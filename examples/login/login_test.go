@@ -2,10 +2,11 @@
 // Test shape matches the progressive-enhancement suite: startServer
 // runs the recipe with e2etest.StartServer.
 //
-// Two test functions:
+// Test functions:
 //
 //	TestLogin_E2E      — chromedp browser flow through every controller
 //	                     action (Login, Logout, OnConnect server-push).
+//	TestLogin_SignOutEverywhere — closes every browser of one user
 //	TestLogin_HTTPCookie — raw HTTP exercising the 303 + Set-Cookie path
 //	                       without a browser (verifies the cookie shape
 //	                       and the logout-deletes-cookie shape).
@@ -327,7 +328,7 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 
 // TestLogin_HTTPCookie covers the raw HTTP shape of the login flow
 // without a browser:
-//   - POST login → 303 + Set-Cookie: session_token=session_<user>_<unix>
+//   - POST login → 303 + Set-Cookie: session_token=<random token>
 //     with HttpOnly + SameSite=Strict
 //   - POST logout → Set-Cookie: session_token= with MaxAge=-1 or 0
 func TestLogin_HTTPCookie(t *testing.T) {
@@ -369,8 +370,8 @@ func TestLogin_HTTPCookie(t *testing.T) {
 	if !sessionCookie.HttpOnly {
 		t.Error("session_token cookie should be HttpOnly")
 	}
-	if !strings.HasPrefix(sessionCookie.Value, "session_testuser_") {
-		t.Errorf("session_token value unexpected: %s", sessionCookie.Value)
+	if len(sessionCookie.Value) != 64 {
+		t.Errorf("session_token = %q, want a random 64-character token", sessionCookie.Value)
 	}
 
 	// Logout.

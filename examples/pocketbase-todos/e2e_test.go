@@ -379,7 +379,8 @@ func TestPocketBase_AdminEditPushesUpdate(t *testing.T) {
 }
 
 // TestPocketBase_NoPublishLoop checks that an action which saves a record
-// runs refresh once per connection and then stops (A4, R2).
+// remounts each connection once and then stops (A4, R2). Mount only reads,
+// so the remount cannot fire another hook.
 func TestPocketBase_NoPublishLoop(t *testing.T) {
 	if testing.Short() {
 		t.Skip("e2e")
@@ -395,8 +396,8 @@ func TestPocketBase_NoPublishLoop(t *testing.T) {
 		t.Fatalf("tab2: %v", err)
 	}
 
-	before := strings.Count(s.log.String(), "refresh ran")
-	framesBefore := b.framesReceived("tab1")
+	tab2Before := b.framesReceived("tab2")
+	tab1Before := b.framesReceived("tab1")
 	if err := addTodo(b.ctx, "one save"); err != nil {
 		t.Fatalf("add: %v", err)
 	}
@@ -405,10 +406,39 @@ func TestPocketBase_NoPublishLoop(t *testing.T) {
 	}
 	time.Sleep(time.Second)
 
-	if got := strings.Count(s.log.String(), "refresh ran") - before; got != 2 {
-		t.Errorf("refresh ran %d times, want 2 (one per connection)", got)
+	if got := b.framesReceived("tab2") - tab2Before; got != 1 {
+		t.Errorf("second tab received %d frames for one add, want 1 remount", got)
 	}
-	t.Logf("originating tab received %d frames for one add", b.framesReceived("tab1")-framesBefore)
+	t.Logf("originating tab received %d frames for one add", b.framesReceived("tab1")-tab1Before)
+}
+
+// TestPocketBase_SaveErrorShowsFieldError adds a todo whose title is only
+// spaces. Add returns the error from app.Save as it is, and livetemplate
+// shows PocketBase's validation error for "title" under the title input.
+func TestPocketBase_SaveErrorShowsFieldError(t *testing.T) {
+	if testing.Short() {
+		t.Skip("e2e")
+	}
+	alloc := startChrome(t)
+	s := startServer(t)
+	b := newBrowser(t, alloc)
+	if err := login(b.ctx, s, alice, alicePw); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.SendKeys(`#title`, "   ", chromedp.ByQuery),
+		chromedp.Click(`form[name="add"] button[type="submit"]`, chromedp.ByQuery),
+		e2etest.WaitFor(`document.querySelector('#title')?.getAttribute('aria-invalid') === 'true'`, 10*time.Second),
+	); err != nil {
+		t.Fatalf("no field error for a blank title: %v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	html := bodyHTML(t, b.ctx)
+	if !strings.Contains(strings.ToLower(html), "cannot be blank") {
+		t.Errorf("PocketBase's message is missing under the title input:\n%s", html)
+	}
+	if strings.Contains(html, "<li") {
+		t.Errorf("a blank todo was saved:\n%s", html)
+	}
 }
 
 func superuserToken(t *testing.T, s *server) string {

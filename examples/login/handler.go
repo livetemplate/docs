@@ -45,6 +45,9 @@ import (
 //go:embed auth.html
 var templateFS embed.FS
 
+// sessionCookie holds the sign-in token that tokenStore issues.
+const sessionCookie = "session_token"
+
 var (
 	tmplPath string
 	tmplOnce sync.Once
@@ -78,19 +81,25 @@ func extractTemplate() string {
 // callers run in dev mode (WithDevMode(true)), which relaxes the origin
 // check so random test ports work.
 func Handler(opts ...livetemplate.Option) http.Handler {
+	tokens := newTokenStore()
 	controller := &AuthController{
+		tokens:   tokens,
 		sessions: make(map[string]livetemplate.Session),
 	}
 	initialState := &AuthState{}
 
+	// >>> region:authenticator
 	baseOpts := []livetemplate.Option{
 		livetemplate.WithParseFiles(extractTemplate()),
+		livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator(sessionCookie, tokens.lookup)),
 	}
+	// <<< region:authenticator
 	baseOpts = append(baseOpts, opts...)
 
 	tmpl := livetemplate.Must(livetemplate.New("auth", baseOpts...))
+	controller.live = tmpl.Handle(controller, livetemplate.AsState(initialState))
 
 	mux := http.NewServeMux()
-	mux.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
+	mux.Handle("/", controller.live)
 	return mux
 }
