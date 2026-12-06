@@ -1,153 +1,168 @@
 ---
 title: "PocketBase"
-description: "Run a LiveTemplate app inside PocketBase: PocketBase owns the database, the users and the admin dashboard, and record hooks keep every open page live."
+description: "Start a live app on PocketBase with lvt: PocketBase owns the database, the users and the admin dashboard, and its collection rules decide what every page shows."
 ---
 
 # PocketBase
 
-[PocketBase](https://pocketbase.io/) gives you a SQLite database, user accounts and an
-admin dashboard in one Go binary. LiveTemplate gives you the pages. Put the two in one
-process and an edit made anywhere (your app, the REST API, the dashboard) shows up in
-every open page of the user it belongs to.
+[PocketBase](https://pocketbase.io/) is one Go binary with a SQLite database, user accounts and an admin dashboard. `lvt new --pocketbase` starts an app that adds live pages to it. The pages are HTML that the server renders, and they update in the browser when any record changes.
 
-The whole app is in
-[`examples/pocketbase-todos`](https://github.com/livetemplate/docs/tree/main/examples/pocketbase-todos).
-It has its own `go.mod`, because PocketBase v0.42 needs Go 1.27.
+PocketBase's collection rules decide what each user can read and write. A collection rule is a filter that PocketBase stores with the collection. The same rules guard the pages, the REST API and the dashboard, so a page never shows a user a row that the REST API would refuse them. You write the rules once.
 
-## Mount the handler on PocketBase's router
+| | PocketBase with its JS SDK | lvt on PocketBase |
+| --- | :-: | :-: |
+| one binary with a database, accounts and a dashboard | ✓ | ✓ |
+| pages rendered on the server, no JavaScript build | | ✓ |
+| forms that work with JavaScript off | | ✓ |
+| dashboard edits that appear in open pages | ✓ | ✓ |
+| collection rules that guard the UI | ✓ | ✓ |
+| sign-in and sign-up pages included | | ✓ |
 
-A LiveTemplate handler is a plain `http.Handler`. Page loads, form posts and the
-WebSocket all use one path, so one route covers them:
+The finished app is in [`examples/pocketbase-todos`](https://github.com/livetemplate/docs/tree/main/examples/pocketbase-todos). Its browser tests check each step on this page.
 
-```go
-app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-    h, err := newHandler(se.App)
-    if err != nil {
-        return err
-    }
-    se.Router.Any("/{$}", apis.WrapStdHandler(h))
-    return se.Next()
-})
+## Start an app
+
+You need lvt v0.5.1 or later and Go 1.27. With `GOTOOLCHAIN=auto`, the default, Go downloads Go 1.27 for you.
+
+```sh
+lvt new todos --pocketbase
+cd todos
+go run . superuser upsert admin@example.com YOUR-PASSWORD
+go run . serve
 ```
 
-The WebSocket upgrade works through PocketBase's router. Its response writer forwards
-`Hijack`, and so does its gzip middleware if you bind it to the route.
+The app runs at `http://127.0.0.1:8090`, and the dashboard at `http://127.0.0.1:8090/_/`. The app has these files:
 
-Keep the app off `/api/` and `/_/`. Those belong to PocketBase.
+- `main.go` starts PocketBase and calls `lvtpb.Register`.
+- `pages/` holds the page templates. `pages/tasks.tmpl` serves `/tasks`.
+- `pb_migrations/` holds the schema as Go migrations. Commit it.
+- `AGENTS.md` tells a coding agent how to work on the app.
 
-## Sign users in with a cookie
+## Add a collection
 
-PocketBase expects its token in an `Authorization` header. A browser can't put a header
-on a WebSocket, so store the token in an `HttpOnly` cookie when the user signs in:
+Make a `tasks` collection in the dashboard. Under `go run`, each change in the dashboard writes a migration into `pb_migrations/` by itself. You can also write the migration yourself. This one makes each task belong to the user who adds it:
 
 ```go
-func (c *Controller) Login(state State, ctx *livetemplate.Context) (State, error) {
-    rec, err := c.app.FindAuthRecordByEmail("users", ctx.GetString("email"))
-    if err != nil || !rec.ValidatePassword(ctx.GetString("password")) {
-        ctx.SetFlash("error", "Wrong email or password")
-        return state, nil
-    }
-    token, err := rec.NewAuthToken()
-    if err != nil {
-        return state, err
-    }
-    if err := ctx.SetCookie(&http.Cookie{Name: "pb_auth", Value: token, Path: "/",
-        HttpOnly: true, SameSite: http.SameSiteLaxMode}); err != nil {
-        return state, err
-    }
-    return state, ctx.Redirect("", http.StatusSeeOther)
-}
+tasks := core.NewBaseCollection("tasks")
+owner := types.Pointer("owner = @request.auth.id")
+tasks.ListRule, tasks.ViewRule, tasks.DeleteRule = owner, owner, owner
+tasks.CreateRule = types.Pointer("@request.auth.id != '' && owner = @request.auth.id")
+tasks.UpdateRule = types.Pointer("owner = @request.auth.id && (@request.body.owner:isset = false || @request.body.owner = @request.auth.id)")
+tasks.Fields.Add(
+    &core.TextField{Name: "title", Required: true},
+    &core.BoolField{Name: "done"},
+    &core.RelationField{Name: "owner", CollectionId: users.Id, MaxSelect: 1, Required: true, CascadeDelete: true},
+    &core.AutodateField{Name: "created", OnCreate: true},
+)
 ```
 
-Then `NewCookieAuthenticator` reads the cookie on every request and on the upgrade. Its
-lookup turns the token into a user ID:
+The whole file is in the app's `AGENTS.md`. With no page file, `/tasks` already shows the collection as a live table.
+
+## Make a page for it
+
+```sh
+lvt gen page tasks
+```
+
+The command writes `pages/tasks.tmpl`: a form that adds a task, and a live list whose rows save as the user edits them. Each field gets an input for its type. The `owner` relation is left out, because the create action fills it with the signed-in user. Change the file as you like. Here is the list part of it:
+
+```html
+<ul id="tasks">
+  {{range $row := .Live.tasks}}
+  <li data-key="{{$row.id}}">
+    <form method="post" lvt-on:change="update">
+      <input type="hidden" name="id" value="{{$row.id}}">
+      <input name="title" value="{{$row.title}}">
+      <input type="hidden" name="done" value="false">
+      <label><input type="checkbox" name="done" {{if $row.done}}checked{{end}}> done</label>
+      <time>{{$row.created}}</time>
+      <button name="update">Save</button>
+      <button name="delete">Delete</button>
+    </form>
+  </li>
+  {{end}}
+</ul>
+```
+
+- `.Live.tasks` holds the rows that the list rule lets the signed-in user see. It updates live.
+- A page named after a collection gets `create`, `update` and `delete` actions. They go through PocketBase's own record routes, so the write rules, field validation and request hooks apply as they do for the REST API.
+- `{{.lvt.ErrorTag "title"}}` in the add form shows PocketBase's error for that field, such as "Cannot be blank.".
+- Each form posts to its own page, so it also works with JavaScript off.
+
+## Let people sign up and sign in
+
+The app has `/signup`, `/signin`, `/signout` and `/forgot-password` for the `users` collection. You write nothing for them. To change one, add a file with the same name to `pages/`, for example `pages/signin.tmpl`. The same works for the layout, `pages/layout.tmpl`.
+
+The pages keep PocketBase's token in an `HttpOnly` cookie. A password change ends every session of that account and closes its open pages.
+
+## Decide who sees what
+
+The rules on a collection decide what every user can read and write, on pages and everywhere else:
+
+| Rule | Applies to | In the migration above |
+| --- | --- | --- |
+| list and view | the rows a page shows | `owner = @request.auth.id` |
+| create | the create action | the user can add tasks only for themselves |
+| update | the update action | the owner can edit, but not give the task to another user |
+| delete | the delete action | `owner = @request.auth.id` |
+
+An update rule sees the record as it is before the change. So `owner = @request.auth.id` alone lets the owner set `owner` to another user. Guard a field that users must not set with `@request.body.<field>`, as the update rule above does.
+
+A page has no HTTP request of its own. So lvtpb refuses to list a collection whose list rule reads `@request.headers`, `@request.query` or `@request.body`. It also refuses a write when the write rule reads `@request.headers` or `@request.query`.
+
+## See changes from anywhere
+
+A page updates when a record changes through the app, the REST API or the dashboard. PocketBase checks the list rule of each open page for each change, so a user sees only the changes to their own rows. A Go job that calls `app.Save` reaches the pages too. Raw SQL through `app.DB()` does not, because it fires no hooks.
+
+## Add a Go action
+
+A button whose name matches no built-in action calls a Go method on the page's controller. `<button name="clear-done">` calls `ClearDone`. Its reads and writes go through the collection rules as the signed-in user:
 
 ```go
-livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("pb_auth",
-    func(_ context.Context, token string) (string, error) {
-        rec, err := app.FindAuthRecordByToken(token, core.TokenTypeAuth)
-        if err != nil {
-            return "", err
+type tasksController struct{ lvtpb.Page }
+
+func (c *tasksController) ClearDone(s lvtpb.State, ctx *livetemplate.Context) (lvtpb.State, error) {
+    recs := c.As(ctx)
+    done, err := recs.Find("tasks", "done = true")
+    if err != nil {
+        return s, err
+    }
+    for _, r := range done {
+        if err := recs.Delete("tasks", r["id"].(string)); err != nil {
+            return s, err
         }
-        return rec.Id, nil
-    }))
-```
-
-The authenticator treats a request with no cookie, or with a token that the lookup rejects, as signed out. All
-tabs and devices of one signed-in user share one session. Use livetemplate v0.29.0 or
-later.
-
-The authenticator checks the token when the page loads and when the WebSocket connects. An open page
-keeps working after the token expires. The next reload signs the user out.
-
-## Reload open pages from record hooks
-
-Subscribe each connection to its user's topic in `Mount`, and load the user's todos
-there:
-
-```go
-if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
-    return state, err
+    }
+    ctx.SetFlash("success", fmt.Sprintf("Cleared %d tasks", len(done)))
+    return s, nil
 }
 ```
 
-Then call `Remount` from PocketBase's record hooks. They run after the write commits,
-for writes from your actions, the REST API and the dashboard alike. `Remount` runs
-`Mount` again on each page of the todo's owner and sends the change:
+Register it by page name: `lvtpb.Config{Pages: pages, Controllers: map[string]any{"tasks": &tasksController{}}}`. The action does not change `s.Live`, because the page updates by itself after a write. An `app.Save` in your own code skips the rules, so use `c.As(ctx)` in an action.
 
-```go
-remount := func(e *core.RecordEvent) error {
-    _ = h.Remount(livetemplate.UserTopic(e.Record.GetString("owner")))
-    return e.Next()
-}
-se.App.OnRecordAfterCreateSuccess("todos").BindFunc(remount)
-se.App.OnRecordAfterUpdateSuccess("todos").BindFunc(remount)
-se.App.OnRecordAfterDeleteSuccess("todos").BindFunc(remount)
+## Ship it
+
+```sh
+go build
+./todos serve --http=0.0.0.0:8090
 ```
 
-So `Mount` is the only code that loads todos. An action that saves a record returns
-its state unchanged, and the remount reaches that connection too. If the action also
-loads the todos, the page renders twice for one click.
+The binary holds the pages and the migrations. Copy only the binary. It makes `pb_data/` beside itself and runs the migrations at start. Before production, set the app URL in the dashboard settings to the `https://` address, so the sign-in cookie gets the Secure flag.
 
-`Mount` only reads, so a remount cannot trigger another hook. A `Mount` that writes a
-todo would loop.
+## Hand the app to an agent
 
-## Show PocketBase's validation errors
+The app's `AGENTS.md` covers each step on this page with commands to copy, including the migration. A coding agent built the tasks app from that file alone, with no dashboard.
 
-Return the error from `app.Save` as it is:
+## Where it stops
 
-```go
-rec.Set("title", strings.TrimSpace(ctx.GetString("title")))
-return state, c.app.Save(rec)
-```
+- A live list holds at most 500 rows, the oldest first. `Config.MaxRows` changes the limit. There is no paging yet.
+- Page writes reach PocketBase with no client IP or headers, so a collection rate limit such as `tasks:create` counts all page users as one client.
+- The sign-in page signs in with an email and a password only. It has no OAuth2 yet.
+- PocketBase runs on one server with SQLite. It is pre-1.0, with no promise of backward compatibility, and one volunteer maintains it. lvtpb pins an exact version.
 
-PocketBase returns a map of field names to errors when a record fails its field rules.
-livetemplate shows each message under the input with that name, so a blank title shows
-"Cannot be blank." under the title input.
-
-## Check ownership in your actions
-
-PocketBase's collection rules, such as `owner = @request.auth.id`, guard the REST API
-and the dashboard. Your actions call `app.Save` and `app.FindRecordById` directly, and
-those skip the rules. So each action that touches a record checks the owner itself:
-
-```go
-rec, err := c.app.FindRecordById("todos", ctx.GetString("id"))
-if err != nil || rec.GetString("owner") != ctx.UserID() {
-    return nil, fmt.Errorf("todo not found")
-}
-```
-
-## Where PocketBase stops
-
-PocketBase runs on one server with SQLite. It's pre-1.0, with no promise of backward
-compatibility, and one volunteer maintains it. Pin an exact version.
-
-Its OAuth2 sign-in is built around its JavaScript SDK. The example signs in with email
-and password only.
+The full reference is `go doc -all github.com/livetemplate/lvt/lvtpb`.
 
 ## Next steps
 
-- [Sessions](/guides/sessions) — session groups and authenticators, which the cookie sign-in builds on.
-- [Sync across tabs and users](/recipes/pubsub) — `Subscribe`, `Publish`, `Remount` and user topics.
-- [Authentication](/reference/authentication) — cookies and redirects from an action.
+- [Sessions](/guides/sessions) — how livetemplate groups the tabs of one user.
+- [Sync across tabs and users](/recipes/pubsub) — topics and peer updates without PocketBase.
+- [Uploads](/reference/uploads) — file inputs, which PocketBase file fields use.
