@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
@@ -23,10 +24,6 @@ import (
 )
 
 const (
-	alice    = "alice@example.com"
-	alicePw  = "alice-password"
-	bob      = "bob@example.com"
-	bobPw    = "bob-password1"
 	admin    = "admin@example.com"
 	adminPw  = "admin-password"
 	hintText = "does not implement http.Hijacker"
@@ -63,24 +60,21 @@ func (s *server) url(path string) string {
 	return fmt.Sprintf("http://localhost:%d%s", s.port, path)
 }
 
-// startServer runs the example against a fresh data dir.
-func startServer(t *testing.T, env ...string) *server {
+// startServer runs the built app as a user would: a superuser made with
+// `superuser upsert`, then `serve`, against a fresh data dir.
+func startServer(t *testing.T) *server {
 	t.Helper()
+	data := t.TempDir()
+	if out, err := exec.Command(appBinary, "superuser", "upsert", admin, adminPw, "--dir="+data).CombinedOutput(); err != nil {
+		t.Fatalf("superuser upsert: %v\n%s", err, out)
+	}
 	port, err := e2etest.GetFreePort()
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := &server{port: port, log: e2etest.NewSafeBuffer()}
-
-	cmd := exec.Command(appBinary)
-	cmd.Env = append(os.Environ(),
-		fmt.Sprintf("PORT=%d", port),
-		"PB_DATA="+t.TempDir(),
-		"LVT_DEV_MODE=true",
-		"SEED_USERS="+alice+":"+alicePw+","+bob+":"+bobPw,
-		"SEED_SUPERUSER="+admin+":"+adminPw,
-	)
-	cmd.Env = append(cmd.Env, env...)
+	cmd := exec.Command(appBinary, "serve", fmt.Sprintf("--http=0.0.0.0:%d", port), "--dir="+data)
+	cmd.Env = append(os.Environ(), "LVT_DEV_MODE=true")
 	cmd.Stdout, cmd.Stderr = s.log, s.log
 	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Start(); err != nil {
@@ -93,29 +87,26 @@ func startServer(t *testing.T, env ...string) *server {
 			t.Logf("--- server log ---\n%s\n--- end server log ---", s.log.String())
 		}
 	})
-
 	client := &http.Client{Timeout: time.Second}
-	deadline := time.Now().Add(30 * time.Second)
-	for time.Now().Before(deadline) {
-		if resp, err := client.Get(s.url("/")); err == nil {
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+		if resp, err := client.Get(s.url("/signin")); err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				return s
 			}
 		}
-		time.Sleep(250 * time.Millisecond)
 	}
 	t.Fatalf("server did not start on port %d", port)
 	return nil
 }
 
 // browser is one isolated browser profile (its own cookies), with console
-// output and WebSocket frames recorded for every tab opened from it.
+// output and WebSocket frames recorded.
 type browser struct {
 	t      *testing.T
 	ctx    context.Context
 	mu     sync.Mutex
-	recv   map[string]int
+	recv   []string
 	events []string
 }
 
@@ -138,8 +129,24 @@ func newBrowser(t *testing.T, alloc context.Context) *browser {
 	t.Cleanup(cancel)
 	ctx, cancelT := context.WithTimeout(ctx, 90*time.Second)
 	t.Cleanup(cancelT)
-	b := &browser{t: t, ctx: ctx, recv: map[string]int{}}
-	b.listen(ctx, "tab1")
+	b := &browser{t: t, ctx: ctx}
+	chromedp.ListenTarget(ctx, func(ev interface{}) {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		switch e := ev.(type) {
+		case *runtime.EventConsoleAPICalled:
+			var parts []string
+			for _, a := range e.Args {
+				parts = append(parts, string(a.Value))
+			}
+			b.events = append(b.events, fmt.Sprintf("[console.%s] %s", e.Type, strings.Join(parts, " ")))
+		case *network.EventWebSocketFrameReceived:
+			b.recv = append(b.recv, e.Response.PayloadData)
+			b.events = append(b.events, "[ws recv] "+e.Response.PayloadData)
+		case *network.EventWebSocketFrameSent:
+			b.events = append(b.events, "[ws sent] "+e.Response.PayloadData)
+		}
+	})
 	if err := chromedp.Run(ctx, network.Enable()); err != nil {
 		t.Fatal(err)
 	}
@@ -153,70 +160,61 @@ func newBrowser(t *testing.T, alloc context.Context) *browser {
 	return b
 }
 
-// newTab opens a second tab in the same profile, so it shares cookies.
-func (b *browser) newTab(name string) context.Context {
-	ctx, cancel := chromedp.NewContext(b.ctx)
-	b.t.Cleanup(cancel)
-	b.listen(ctx, name)
-	if err := chromedp.Run(ctx, network.Enable()); err != nil {
-		b.t.Fatal(err)
-	}
-	return ctx
-}
-
-func (b *browser) listen(ctx context.Context, tab string) {
-	chromedp.ListenTarget(ctx, func(ev interface{}) {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		switch e := ev.(type) {
-		case *runtime.EventConsoleAPICalled:
-			var parts []string
-			for _, a := range e.Args {
-				parts = append(parts, string(a.Value))
-			}
-			b.events = append(b.events, fmt.Sprintf("[%s console.%s] %s", tab, e.Type, strings.Join(parts, " ")))
-		case *network.EventWebSocketFrameReceived:
-			b.recv[tab]++
-			b.events = append(b.events, fmt.Sprintf("[%s ws recv] %s", tab, e.Response.PayloadData))
-		case *network.EventWebSocketFrameSent:
-			b.events = append(b.events, fmt.Sprintf("[%s ws sent] %s", tab, e.Response.PayloadData))
-		}
-	})
-}
-
-func (b *browser) framesReceived(tab string) int {
+// assertNoFrame fails if any WebSocket frame the browser received contains needle.
+func (b *browser) assertNoFrame(needle string) {
+	b.t.Helper()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.recv[tab]
+	for _, f := range b.recv {
+		if strings.Contains(f, needle) {
+			b.t.Errorf("a frame carries %q: %s", needle, f)
+		}
+	}
+}
+
+func (b *browser) frames() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.recv)
+}
+
+func chromeURL(s *server, path string) string {
+	return strings.TrimSuffix(e2etest.GetChromeTestURL(s.port), "/") + path
 }
 
 func waitReady() chromedp.Action {
 	return e2etest.WaitForWebSocketReady(15 * time.Second)
 }
 
-func login(ctx context.Context, s *server, email, password string) error {
-	return chromedp.Run(ctx,
-		chromedp.Navigate(chromeURL(s, "/")),
-		chromedp.WaitVisible(`#login-email`, chromedp.ByQuery),
-		waitReady(),
-		chromedp.SendKeys(`#login-email`, email, chromedp.ByQuery),
-		chromedp.SendKeys(`#password`, password, chromedp.ByQuery),
-		chromedp.Click(`button[name="login"]`, chromedp.ByQuery),
-		chromedp.WaitVisible(`#email`, chromedp.ByQuery),
-		waitReady(),
-	)
+// signUp creates an account on the built-in /signup page; it signs the browser in.
+func signUp(s *server, email string) chromedp.Tasks {
+	return chromedp.Tasks{
+		chromedp.Navigate(chromeURL(s, "/signup")),
+		chromedp.WaitVisible(`input[name="email"]`, chromedp.ByQuery),
+		chromedp.SendKeys(`input[name="email"]`, email, chromedp.ByQuery),
+		chromedp.SendKeys(`input[name="password"]`, "password-123", chromedp.ByQuery),
+		chromedp.SendKeys(`input[name="passwordConfirm"]`, "password-123", chromedp.ByQuery),
+		chromedp.Click(`button[name="sign-up"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`[data-testid="auth-email"]`, chromedp.ByQuery),
+	}
 }
 
-func addTodo(ctx context.Context, title string) error {
-	return chromedp.Run(ctx,
-		chromedp.SendKeys(`#title`, title, chromedp.ByQuery),
-		chromedp.Click(`form[name="add"] button[type="submit"]`, chromedp.ByQuery),
-		e2etest.WaitForText(`#todos`, title, 10*time.Second),
-	)
+// openTasks opens /tasks and waits for the live connection.
+func openTasks(s *server) chromedp.Tasks {
+	return chromedp.Tasks{
+		chromedp.Navigate(chromeURL(s, "/tasks")),
+		chromedp.WaitVisible(`#tasks`, chromedp.ByQuery),
+		waitReady(),
+	}
 }
 
-func chromeURL(s *server, path string) string {
-	return strings.TrimSuffix(e2etest.GetChromeTestURL(s.port), "/") + path
+// addTask fills the add form of the generated page and waits for the row.
+func addTask(title string) chromedp.Tasks {
+	return chromedp.Tasks{
+		chromedp.SendKeys(`#add input[name="title"]`, title, chromedp.ByQuery),
+		chromedp.Click(`#add button[name="create"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(fmt.Sprintf(`#tasks input[value=%q]`, title), chromedp.ByQuery),
+	}
 }
 
 func bodyHTML(t *testing.T, ctx context.Context) string {
@@ -228,237 +226,16 @@ func bodyHTML(t *testing.T, ctx context.Context) string {
 	return html
 }
 
-// TestPocketBase_WSUpgradeThroughRouter checks that livetemplate's WebSocket
-// upgrade works through PocketBase's router and default middlewares, with
-// and without PocketBase's gzip middleware on the route (A1).
-func TestPocketBase_WSUpgradeThroughRouter(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
-	for _, gzip := range []string{"false", "true"} {
-		t.Run("gzip="+gzip, func(t *testing.T) {
-			s := startServer(t, "PB_GZIP="+gzip)
-			b := newBrowser(t, alloc)
-			if err := login(b.ctx, s, alice, alicePw); err != nil {
-				t.Fatalf("login: %v", err)
-			}
-			if err := addTodo(b.ctx, "through the router"); err != nil {
-				t.Fatalf("add over WebSocket: %v\n%s", err, bodyHTML(t, b.ctx))
-			}
-			if n := b.framesReceived("tab1"); n == 0 {
-				t.Fatal("no WebSocket frames received")
-			}
-			log := s.log.String()
-			for _, bad := range []string{hintText, "WebSocket upgrade failed"} {
-				if strings.Contains(log, bad) {
-					t.Errorf("server log contains %q", bad)
-				}
-			}
-		})
-	}
-}
-
-// TestPocketBase_CookieLogin checks that the pb_auth cookie identifies the
-// user and that each user sees only their own todos.
-func TestPocketBase_CookieLogin(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
-	s := startServer(t)
-
-	a := newBrowser(t, alloc)
-	if err := login(a.ctx, s, alice, alicePw); err != nil {
-		t.Fatalf("alice login: %v", err)
-	}
-	if err := addTodo(a.ctx, "alice only"); err != nil {
-		t.Fatalf("alice add: %v", err)
-	}
-
-	b := newBrowser(t, alloc)
-	if err := login(b.ctx, s, bob, bobPw); err != nil {
-		t.Fatalf("bob login: %v", err)
-	}
-	if html := bodyHTML(t, b.ctx); strings.Contains(html, "alice only") {
-		t.Error("bob sees alice's todo")
-	}
-
-	var cookies []*network.Cookie
-	if err := chromedp.Run(a.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
-		var err error
-		cookies, err = network.GetCookies().Do(ctx)
-		return err
-	})); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, c := range cookies {
-		if c.Name == "pb_auth" {
-			found = true
-			if !c.HTTPOnly {
-				t.Error("pb_auth cookie is not HttpOnly")
-			}
-		}
-	}
-	if !found {
-		t.Error("pb_auth cookie not set")
-	}
-
-	if err := chromedp.Run(a.ctx,
-		chromedp.Click(`button[name="logout"]`, chromedp.ByQuery),
-		chromedp.WaitVisible(`#login-email`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("logout: %v", err)
-	}
-	if html := bodyHTML(t, a.ctx); strings.Contains(html, "alice only") {
-		t.Error("signed-out page still shows alice's todo")
-	}
-}
-
-// TestPocketBase_TokenExpiresWhileConnected records what happens when the
-// PocketBase token expires while the WebSocket stays open: identity is
-// checked on connect, so the open page keeps working; a reload signs out.
-func TestPocketBase_TokenExpiresWhileConnected(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
-	s := startServer(t, "PB_TOKEN_DURATION=10")
-	b := newBrowser(t, alloc)
-	if err := login(b.ctx, s, alice, alicePw); err != nil {
-		t.Fatalf("login: %v", err)
-	}
-	time.Sleep(12 * time.Second)
-
-	if err := addTodo(b.ctx, "after expiry"); err != nil {
-		t.Fatalf("open page stopped working after token expiry: %v", err)
-	}
-	if err := chromedp.Run(b.ctx,
-		chromedp.Reload(),
-		chromedp.WaitVisible(`#login-email`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("reload with an expired token should show sign-in: %v", err)
-	}
-}
-
-// TestPocketBase_AdminEditPushesUpdate changes a record through PocketBase's
-// REST API as a superuser, which is what the admin dashboard calls, and
-// checks the open page updates without a reload (A3).
-func TestPocketBase_AdminEditPushesUpdate(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
-	s := startServer(t)
-	b := newBrowser(t, alloc)
-	if err := login(b.ctx, s, alice, alicePw); err != nil {
-		t.Fatalf("login: %v", err)
-	}
-	if err := addTodo(b.ctx, "from the browser"); err != nil {
-		t.Fatalf("add: %v", err)
-	}
-
-	token := superuserToken(t, s)
-	var list struct {
-		Items []struct {
-			ID string `json:"id"`
-		} `json:"items"`
-	}
-	filter := url.QueryEscape(`title="from the browser"`)
-	apiJSON(t, http.MethodGet, s.url("/api/collections/todos/records?filter="+filter), token, nil, &list)
-	if len(list.Items) != 1 {
-		t.Fatalf("want 1 record, got %d", len(list.Items))
-	}
-	apiJSON(t, http.MethodPatch, s.url("/api/collections/todos/records/"+list.Items[0].ID), token,
-		map[string]any{"title": "edited by admin"}, nil)
-
-	if err := chromedp.Run(b.ctx, e2etest.WaitForText(`#todos`, "edited by admin", 10*time.Second)); err != nil {
-		t.Fatalf("admin edit did not reach the open page: %v\n%s", err, bodyHTML(t, b.ctx))
-	}
-}
-
-// TestPocketBase_NoPublishLoop checks that an action which saves a record
-// remounts each connection once and then stops (A4, R2). Mount only reads,
-// so the remount cannot fire another hook.
-func TestPocketBase_NoPublishLoop(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
-	s := startServer(t)
-	b := newBrowser(t, alloc)
-	if err := login(b.ctx, s, alice, alicePw); err != nil {
-		t.Fatalf("login: %v", err)
-	}
-	tab2 := b.newTab("tab2")
-	if err := chromedp.Run(tab2, chromedp.Navigate(chromeURL(s, "/")), chromedp.WaitVisible(`#email`, chromedp.ByQuery), waitReady()); err != nil {
-		t.Fatalf("tab2: %v", err)
-	}
-
-	tab2Before := b.framesReceived("tab2")
-	tab1Before := b.framesReceived("tab1")
-	if err := addTodo(b.ctx, "one save"); err != nil {
-		t.Fatalf("add: %v", err)
-	}
-	if err := chromedp.Run(tab2, e2etest.WaitForText(`#todos`, "one save", 10*time.Second)); err != nil {
-		t.Fatalf("second tab did not update: %v", err)
-	}
-	time.Sleep(time.Second)
-
-	if got := b.framesReceived("tab2") - tab2Before; got != 1 {
-		t.Errorf("second tab received %d frames for one add, want 1 remount", got)
-	}
-	t.Logf("originating tab received %d frames for one add", b.framesReceived("tab1")-tab1Before)
-}
-
-// TestPocketBase_SaveErrorShowsFieldError adds a todo whose title is only
-// spaces. Add returns the error from app.Save as it is, and livetemplate
-// shows PocketBase's validation error for "title" under the title input.
-func TestPocketBase_SaveErrorShowsFieldError(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
-	s := startServer(t)
-	b := newBrowser(t, alloc)
-	if err := login(b.ctx, s, alice, alicePw); err != nil {
-		t.Fatalf("login: %v", err)
-	}
-	if err := chromedp.Run(b.ctx,
-		chromedp.SendKeys(`#title`, "   ", chromedp.ByQuery),
-		chromedp.Click(`form[name="add"] button[type="submit"]`, chromedp.ByQuery),
-		e2etest.WaitFor(`document.querySelector('#title')?.getAttribute('aria-invalid') === 'true'`, 10*time.Second),
-	); err != nil {
-		t.Fatalf("no field error for a blank title: %v\n%s", err, bodyHTML(t, b.ctx))
-	}
-	html := bodyHTML(t, b.ctx)
-	if !strings.Contains(strings.ToLower(html), "cannot be blank") {
-		t.Errorf("PocketBase's message is missing under the title input:\n%s", html)
-	}
-	if strings.Contains(html, "<li") {
-		t.Errorf("a blank todo was saved:\n%s", html)
-	}
-}
-
-func superuserToken(t *testing.T, s *server) string {
-	t.Helper()
-	var out struct {
-		Token string `json:"token"`
-	}
-	apiJSON(t, http.MethodPost, s.url("/api/collections/_superusers/auth-with-password"), "",
-		map[string]any{"identity": admin, "password": adminPw}, &out)
-	return out.Token
-}
-
-func apiJSON(t *testing.T, method, u, token string, body, out any) {
+// api calls PocketBase's REST API, as the dashboard does, and returns the
+// status and the decoded body.
+func (s *server) api(t *testing.T, method, path, token string, body any) (int, map[string]any) {
 	t.Helper()
 	var r io.Reader
 	if body != nil {
 		data, _ := json.Marshal(body)
 		r = bytes.NewReader(data)
 	}
-	req, err := http.NewRequest(method, u, r)
+	req, err := http.NewRequest(method, s.url(path), r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,76 +248,183 @@ func apiJSON(t *testing.T, method, u, token string, body, out any) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 300 {
-		t.Fatalf("%s %s: %d %s", method, u, resp.StatusCode, data)
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out
+}
+
+func (s *server) token(t *testing.T, collection, email, password string) (token, id string) {
+	t.Helper()
+	code, res := s.api(t, http.MethodPost, "/api/collections/"+collection+"/auth-with-password", "",
+		map[string]any{"identity": email, "password": password})
+	if code != http.StatusOK {
+		t.Fatalf("sign in %s: %d %v", email, code, res)
 	}
-	if out != nil {
-		if err := json.Unmarshal(data, out); err != nil {
-			t.Fatalf("decode %s: %v", data, err)
+	return res["token"].(string), res["record"].(map[string]any)["id"].(string)
+}
+
+// tasks lists the tasks that match filter, as a superuser.
+func (s *server) tasks(t *testing.T, filter string) []any {
+	t.Helper()
+	tok, _ := s.token(t, "_superusers", admin, adminPw)
+	code, res := s.api(t, http.MethodGet, "/api/collections/tasks/records?filter="+url.QueryEscape(filter), tok, nil)
+	if code != http.StatusOK {
+		t.Fatalf("list tasks: %d %v", code, res)
+	}
+	items, _ := res["items"].([]any)
+	return items
+}
+
+// refused reports whether a REST write came back as a client error.
+func refused(code int) bool { return code >= 400 && code < 500 }
+
+// TestTasks_SignUpAndAdd: a new user signs up on the built-in page and adds a
+// task on the generated page. The WebSocket upgrade works through
+// PocketBase's router, and the server logs no lvtpb warning (S1, S3, S4).
+func TestTasks_SignUpAndAdd(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("buy milk")); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	if b.frames() == 0 {
+		t.Error("no WebSocket frame arrived")
+	}
+	if got := s.tasks(t, "title = 'buy milk'"); len(got) != 1 {
+		t.Errorf("tasks saved: %v", got)
+	}
+	log := s.log.String()
+	for _, bad := range []string{"lvtpb:", hintText} {
+		if strings.Contains(log, bad) {
+			t.Errorf("the server log has %q:\n%s", bad, log)
 		}
 	}
 }
 
-// TestPocketBase_CheckboxAndDeleteIcon ticks a todo's checkbox, then deletes
-// it with the row's icon button.
-func TestPocketBase_CheckboxAndDeleteIcon(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
+// TestTasks_EachUserSeesOnlyTheirOwn: the list rule scopes each live page to
+// its user, on load and in every WebSocket frame (S5).
+func TestTasks_EachUserSeesOnlyTheirOwn(t *testing.T) {
 	s := startServer(t)
-	b := newBrowser(t, alloc)
-	if err := login(b.ctx, s, alice, alicePw); err != nil {
-		t.Fatalf("login: %v", err)
+	alloc := startChrome(t)
+	ann, ben := newBrowser(t, alloc), newBrowser(t, alloc)
+	if err := chromedp.Run(ann.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("ann-task")); err != nil {
+		t.Fatal(err)
 	}
-	if err := addTodo(b.ctx, "tick me"); err != nil {
-		t.Fatalf("add: %v", err)
+	if err := chromedp.Run(ben.ctx, signUp(s, "ben@example.com"), openTasks(s), addTask("ben-task")); err != nil {
+		t.Fatal(err)
+	}
+	if err := chromedp.Run(ann.ctx, addTask("ann-later")); err != nil {
+		t.Fatal(err)
+	}
+	if html := bodyHTML(t, ann.ctx); strings.Contains(html, "ben-task") {
+		t.Errorf("ann's page shows ben's task:\n%s", html)
+	}
+	if html := bodyHTML(t, ben.ctx); strings.Contains(html, "ann-") {
+		t.Errorf("ben's page shows ann's tasks:\n%s", html)
+	}
+	ben.assertNoFrame("ann-")
+}
+
+// TestTasks_DashboardEditPushes: a change through PocketBase's REST API as a
+// superuser, which is what the dashboard calls, reaches the open page (S6).
+func TestTasks_DashboardEditPushes(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("draft")); err != nil {
+		t.Fatal(err)
+	}
+	id := s.tasks(t, "title = 'draft'")[0].(map[string]any)["id"].(string)
+	tok, _ := s.token(t, "_superusers", admin, adminPw)
+	if code, res := s.api(t, http.MethodPatch, "/api/collections/tasks/records/"+id, tok, map[string]any{"title": "edited in the dashboard"}); code != http.StatusOK {
+		t.Fatalf("PATCH: %d %v", code, res)
 	}
 	if err := chromedp.Run(b.ctx,
-		chromedp.Click(`#todos li input[type="checkbox"]`, chromedp.ByQuery),
-		e2etest.WaitFor(`document.querySelector('#todos li')?.dataset.done === 'true'`, 10*time.Second),
+		chromedp.WaitVisible(`#tasks input[value="edited in the dashboard"]`, chromedp.ByQuery),
 	); err != nil {
-		t.Fatalf("checkbox did not mark the todo done: %v\n%s", err, bodyHTML(t, b.ctx))
-	}
-	if err := chromedp.Run(b.ctx,
-		chromedp.Click(`#todos li button[name="delete"]`, chromedp.ByQuery),
-		e2etest.WaitFor(`document.querySelectorAll('#todos li').length === 0`, 10*time.Second),
-	); err != nil {
-		t.Fatalf("delete icon did not remove the todo: %v\n%s", err, bodyHTML(t, b.ctx))
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
 	}
 }
 
-// TestPocketBase_WrongPasswordShowsError submits a wrong password and checks
-// the sign-in page comes back with the error and the email still filled in.
-func TestPocketBase_WrongPasswordShowsError(t *testing.T) {
-	if testing.Short() {
-		t.Skip("e2e")
-	}
-	alloc := startChrome(t)
+// TestTasks_RulesRefuseWrites: the write rules apply to every writer. An
+// owner cannot give a task away, and another user cannot change it (S7).
+func TestTasks_RulesRefuseWrites(t *testing.T) {
 	s := startServer(t)
-	b := newBrowser(t, alloc)
-	if err := chromedp.Run(b.ctx,
-		chromedp.Navigate(chromeURL(s, "/")),
-		chromedp.WaitVisible(`#login-email`, chromedp.ByQuery),
-		waitReady(),
-		chromedp.SendKeys(`#login-email`, alice, chromedp.ByQuery),
-		chromedp.SendKeys(`#password`, "not-the-password", chromedp.ByQuery),
-		chromedp.Click(`button[name="login"]`, chromedp.ByQuery),
-		e2etest.WaitForText(`main`, "Wrong email or password", 10*time.Second),
-		waitReady(),
-		chromedp.Sleep(time.Second),
-	); err != nil {
-		t.Fatalf("no error after a wrong password: %v\n%s", err, bodyHTML(t, b.ctx))
-	}
-	if html := bodyHTML(t, b.ctx); !strings.Contains(html, "Wrong email or password") {
-		t.Errorf("error gone once the WebSocket connected:\n%s", html)
-	}
-	var email string
-	if err := chromedp.Run(b.ctx, chromedp.Value(`#login-email`, &email, chromedp.ByQuery)); err != nil {
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("mine")); err != nil {
 		t.Fatal(err)
 	}
-	if email != alice {
-		t.Errorf("email field = %q after the error, want %q kept", email, alice)
+	if code, res := s.api(t, http.MethodPost, "/api/collections/users/records", "",
+		map[string]any{"email": "ben@example.com", "password": "password-123", "passwordConfirm": "password-123"}); code != http.StatusOK {
+		t.Fatalf("create ben: %d %v", code, res)
+	}
+	annTok, _ := s.token(t, "users", "ann@example.com", "password-123")
+	benTok, benID := s.token(t, "users", "ben@example.com", "password-123")
+	id := s.tasks(t, "title = 'mine'")[0].(map[string]any)["id"].(string)
+	path := "/api/collections/tasks/records/" + id
+
+	if code, _ := s.api(t, http.MethodPatch, path, annTok, map[string]any{"owner": benID}); !refused(code) {
+		t.Errorf("ann gave her task away: status %d", code)
+	}
+	if code, _ := s.api(t, http.MethodPatch, path, benTok, map[string]any{"title": "ben was here"}); !refused(code) {
+		t.Errorf("ben changed ann's task: status %d", code)
+	}
+	if code, _ := s.api(t, http.MethodDelete, path, benTok, nil); !refused(code) {
+		t.Errorf("ben deleted ann's task: status %d", code)
+	}
+	if got := s.tasks(t, "title = 'mine'"); len(got) != 1 || got[0].(map[string]any)["owner"] == benID {
+		t.Errorf("ann's task after the refused writes: %v", got)
+	}
+}
+
+// TestTasks_FieldErrorWithJavaScriptOff: with scripts disabled, the form
+// posts to its page, and PocketBase's field error shows beside the field.
+func TestTasks_FieldErrorWithJavaScriptOff(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	if err := chromedp.Run(b.ctx,
+		emulation.SetScriptExecutionDisabled(true),
+		chromedp.Navigate(chromeURL(s, "/tasks")),
+		chromedp.WaitVisible(`#add`, chromedp.ByQuery),
+		// The generated input is required; remove that so the browser posts the blank title.
+		chromedp.Evaluate(`document.querySelector('#add input[name="title"]').removeAttribute('required')`, nil),
+		chromedp.Click(`#add button[name="create"]`, chromedp.ByQuery),
+		e2etest.WaitForText(`#add`, "Cannot be blank.", 10*time.Second),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	if got := s.tasks(t, "title = ''"); len(got) != 0 {
+		t.Errorf("a blank task was saved: %v", got)
+	}
+}
+
+// TestTasks_ClearDone: ticking a box saves it, and the Go action deletes the
+// user's done tasks only, under the delete rule.
+func TestTasks_ClearDone(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("done one"), addTask("still open")); err != nil {
+		t.Fatal(err)
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.Click(`//li[.//input[@value="done one"]]//input[@type="checkbox"]`, chromedp.BySearch),
+	); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); len(s.tasks(t, "done = true")) != 1; time.Sleep(200 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the ticked box was not saved\n%s", bodyHTML(t, b.ctx))
+		}
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.Click(`button[name="clear-done"]`, chromedp.ByQuery),
+		e2etest.WaitForText(`body`, "Cleared 1 tasks", 10*time.Second),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	if html := bodyHTML(t, b.ctx); strings.Contains(html, `value="done one"`) || !strings.Contains(html, `value="still open"`) {
+		t.Errorf("after Clear done:\n%s", html)
 	}
 }

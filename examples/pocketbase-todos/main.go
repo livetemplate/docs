@@ -1,68 +1,65 @@
-// Command pocketbase-todos runs a LiveTemplate app inside PocketBase.
+// Command pocketbase-todos is a PocketBase app with live pages from lvtpb.
 //
-// PocketBase owns the database, the users, and the admin dashboard at /_/
-// (pocketbase.go). LiveTemplate renders the app at / and keeps every open
-// page live: a record hook remounts the owner's topic, so a change made
-// anywhere (this app, the REST API, the admin dashboard) reloads that
-// user's open pages (livetemplate.go, controller.go).
-//
-// Environment:
-//
-//	PORT               listen port (default 8090)
-//	PB_DATA            PocketBase data directory (default ./pb_data)
-//	LVT_DEV_MODE=true  relax origin checks for localhost development
-//
-// Test knobs, used by e2e_test.go:
-//
-//	SEED_USERS         "email:password,..." users created on start if missing
-//	SEED_SUPERUSER     "email:password" superuser created on start if missing
-//	PB_TOKEN_DURATION  auth token lifetime in seconds for the users collection
-//	PB_GZIP=true       bind PocketBase's gzip middleware to the app route
+//	go run . serve        start the app on http://127.0.0.1:8090
+//	open /_/              PocketBase's dashboard, to add collections
+//	pages/<name>.tmpl     a page at /<name>; a collection called <name> is .Live.<name>
 package main
 
 import (
+	"embed"
+	"fmt"
+	"io/fs"
 	"log"
-	"os"
 
 	"ganigeorgiev.com/pocketbase/pocketbase"
-	"ganigeorgiev.com/pocketbase/pocketbase/apis"
-	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/osutils"
+	"github.com/livetemplate/livetemplate"
+	"github.com/livetemplate/lvt/lvtpb"
+
+	_ "github.com/livetemplate/docs/examples/pocketbase-todos/pb_migrations"
 )
 
+//go:embed pages
+var embedded embed.FS
+
 func main() {
-	port := envOr("PORT", "8090")
-	app := pocketbase.NewWithConfig(pocketbase.Config{
-		DefaultDataDir:  envOr("PB_DATA", "pb_data"),
-		HideStartBanner: true,
+	pages, err := fs.Sub(embedded, "pages")
+	if err != nil {
+		log.Fatal(err)
+	}
+	app := pocketbase.New()
+	// Under go run, each dashboard change to a collection writes a migration
+	// into pb_migrations/. Commit them: they rebuild the schema anywhere.
+	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{
+		Dir:         "pb_migrations",
+		Automigrate: osutils.IsProbablyGoRun(),
 	})
-
-	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		if err := setup(se.App); err != nil {
-			return err
-		}
-
-		h, err := newHandler(se.App)
-		if err != nil {
-			return err
-		}
-		route := se.Router.Any("/{$}", apis.WrapStdHandler(h))
-		if os.Getenv("PB_GZIP") == "true" {
-			route.Bind(apis.Gzip())
-		}
-		remountOnTodoChange(se.App, h)
-
-		return se.Next()
+	lvtpb.Register(app, lvtpb.Config{
+		Pages:       pages,
+		Controllers: map[string]any{"tasks": &tasksController{}},
 	})
-
-	app.RootCmd.SetArgs([]string{"serve", "--http=0.0.0.0:" + port})
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+// tasksController adds a Go action to the tasks page. Its reads and writes
+// go through the collection rules as the signed-in user.
+type tasksController struct{ lvtpb.Page }
+
+// ClearDone deletes the signed-in user's done tasks.
+func (c *tasksController) ClearDone(s lvtpb.State, ctx *livetemplate.Context) (lvtpb.State, error) {
+	recs := c.As(ctx)
+	done, err := recs.Find("tasks", "done = true")
+	if err != nil {
+		return s, err
 	}
-	return def
+	for _, r := range done {
+		if err := recs.Delete("tasks", r["id"].(string)); err != nil {
+			return s, err
+		}
+	}
+	ctx.SetFlash("success", fmt.Sprintf("Cleared %d tasks", len(done)))
+	return s, nil
 }

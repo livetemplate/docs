@@ -137,9 +137,10 @@ jobs:
 
   # PocketBase example browser e2e. The example is its own module because
   # PocketBase v0.42 needs Go 1.27, so the root `go test ./...` never reaches
-  # it. It boots PocketBase + LiveTemplate in one process and checks the
-  # WebSocket upgrade through PocketBase's router, cookie sign-in, and record
-  # hooks pushing admin edits to open pages.
+  # it. The example is the `lvt new --pocketbase` starter with a tasks
+  # collection and `lvt gen page tasks`; its tests run the built binary and
+  # check sign-up, the collection rules, dashboard edits reaching open pages,
+  # a field error with JavaScript off, and a Go action.
   pocketbase-e2e:
     runs-on: ubuntu-latest
     steps:
