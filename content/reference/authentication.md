@@ -64,7 +64,7 @@ livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("session_toke
 - If `lookup` returns an error that wraps `livetemplate.ErrAuthUnavailable`, the request fails with 401 and an error log. Return it when the session store is down, so that an outage does not show signed-in users the signed-out page. Any other error signs the request out.
 - `lookup` runs on every HTTP request and WebSocket connect. If it queries a database, cache the result for a short time.
 
-[Login](/recipes/login/#the-signed-in-user) and [PocketBase](/recipes/pocketbase#sign-users-in-with-a-cookie) use it. It needs livetemplate v0.29.0 or later.
+[Login](/recipes/login/#the-signed-in-user) and [PocketBase](/recipes/pocketbase#let-people-sign-up-and-sign-in) (through lvtpb) use it. It needs livetemplate v0.29.0 or later.
 
 ## The session cookie
 
