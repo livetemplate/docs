@@ -166,6 +166,7 @@ section { scroll-margin-top: 72px }
   max-width: 19ch;
 }
 .hero .sub { font-size: 18px; line-height: 1.6; color: var(--body); margin: 0; max-width: 56ch }
+.hero .sub + .sub { margin-top: 12px }
 .step { padding: 56px 0; border-top: 1px solid var(--line-soft) }
 .cta {
   padding: 56px 0;
