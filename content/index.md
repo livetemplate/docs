@@ -32,6 +32,7 @@ layout: landing
     <div class="eyebrow">Alpha · a Go library for server-rendered apps</div>
     <h1>Build reactive web apps in Go with plain HTML.</h1>
     <p class="sub">You write the page in plain HTML and the logic in Go methods. For behavior that HTML cannot express, for example a debounce, you use custom HTML attributes (<code>lvt-*</code>).</p>
+    <p class="sub">Like Phoenix LiveView, the server sends only what changed.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="/getting-started/install">Get started →</a>
       <code class="get">go get github.com/livetemplate/livetemplate</code>
