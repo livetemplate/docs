@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/client"
 source_path: "CHANGELOG.md"
-source_ref: "v0.27.1"
-source_commit: "8c8cab3d08aafea34208724522f9bc0ad319b782"
+source_ref: "v0.30.0"
+source_commit: "603369cac702939201e803a3a9dc912419690da6"
 ---
 
 # Changelog
@@ -12,6 +12,39 @@ All notable changes to @livetemplate/client will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.30.0] - 2026-12-08
+
+### Changes
+
+- feat: warn in debug mode when two elements share a key (c4f8fc6)
+- fix: an unknown lvt-fx:animate mode no longer blocks a later correction (#184) (d0a1f98)
+
+
+
+## [v0.29.3] - 2026-12-07
+
+### Changes
+
+- fix: a form with a control named reset no longer stays locked (#183) (41a2d36)
+
+
+
+## [v0.29.2] - 2026-12-06
+
+### Changes
+
+- fix: keep the submit lock on when a render lands mid-request (#182) (23ebf5c)
+
+
+
+## [v0.29.1] - 2026-12-04
+
+### Changes
+
+- lvt-guard, and a range insert that adopts an existing row (#180) (c45ccf9)
+
+
 
 ## [v0.27.1] - 2026-12-03
 
