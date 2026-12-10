@@ -50,13 +50,15 @@ A new anonymous group ID is `anon-` followed by 32 bytes from `crypto/rand`, bas
 
 ### `CookieAuthenticator`
 
-`NewCookieAuthenticator(name, lookup)` identifies users by a token cookie that your own sign-in action sets, such as a session token or a PocketBase token. `lookup` turns the token into a user ID:
+`NewCookieAuthenticator(name, lookup)` identifies users by a token cookie, such as a session token or a PocketBase token. `lookup` turns the token into a user ID:
 
 ```go
-livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("session_token",
+auth := livetemplate.NewCookieAuthenticator("session_token",
     func(ctx context.Context, token string) (string, error) {
         return sessions.UserFor(ctx, token) // your session store
-    }))
+    })
+tmpl := livetemplate.Must(livetemplate.New("app",
+    livetemplate.WithAuthenticator(auth)))
 ```
 
 - A signed-in user's group is `user:` plus the user ID, so all tabs and devices of the user share one session.
@@ -65,6 +67,41 @@ livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("session_toke
 - `lookup` runs on every HTTP request and WebSocket connect. If it queries a database, cache the result for a short time.
 
 [Login](/recipes/login/#the-signed-in-user) and [PocketBase](/recipes/pocketbase#let-people-sign-up-and-sign-in) (through lvtpb) use it. It needs livetemplate v0.29.0 or later.
+
+#### Signing in and out
+
+The same authenticator writes and removes the cookie, so the cookie name appears once:
+
+```go
+// Login action
+if err := auth.SignIn(ctx, token); err != nil {
+    return state, err
+}
+return state, ctx.Redirect("", http.StatusSeeOther)
+
+// Logout action
+if err := auth.SignOut(ctx); err != nil {
+    return state, err
+}
+```
+
+`SignIn` picks the cookie attributes:
+
+| Attribute | Value |
+|---|---|
+| `Path` | `/` |
+| `HttpOnly` | Always on, so page scripts cannot read the token |
+| `SameSite` | `Lax` |
+| `Secure` | On when the request arrived over HTTPS, so the browser never sends the token over plain HTTP |
+| `Max-Age` | Absent, so the browser drops the cookie when it closes. `WithAuthCookieMaxAge(d)` on the constructor sets a lifetime. |
+
+- A request counts as HTTPS when it arrived over TLS. It also counts when the template trusts forwarded headers and `X-Forwarded-Proto` says `https`. A forged header cannot turn `Secure` off on a TLS request.
+- If the app runs behind a proxy with `WithTrustForwardedHeaders(false)`, `SignIn` leaves `Secure` off. Set the cookie with `ctx.SetCookie` there.
+- `SignIn` returns `ErrEmptyAuthToken` for an empty token.
+- Both methods return `ErrNoHTTPContext` on a WebSocket action, as the [cookie methods](#cookie-operations) do.
+- `SignOut` calls `ctx.DeleteCookie` with the cookie name.
+
+An app that needs other attributes sets the cookie with `ctx.SetCookie`.
 
 ## The session cookie
 
@@ -83,6 +120,8 @@ The handler sets this cookie on a response where the request's cookie doesn't al
 The handler sets it for every authenticator, not only the anonymous one. With `BasicAuthenticator` the cookie holds the username.
 
 ## Cookie operations
+
+These methods set any cookie with the attributes you choose. For the sign-in cookie of a `CookieAuthenticator`, [`SignIn` and `SignOut`](#signing-in-and-out) do it in one call.
 
 ```go
 func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (AuthState, error) {

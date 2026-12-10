@@ -412,10 +412,14 @@ type Authenticator interface {
 }
 
 func NewBasicAuthenticator(validateFunc func(username, password string) (bool, error)) *BasicAuthenticator
-func NewCookieAuthenticator(cookieName string, lookup func(ctx context.Context, token string) (string, error)) *CookieAuthenticator
+func NewCookieAuthenticator(cookieName string, lookup func(ctx context.Context, token string) (string, error), opts ...CookieAuthOption) *CookieAuthenticator
+func WithAuthCookieMaxAge(d time.Duration) CookieAuthOption
+
+func (a *CookieAuthenticator) SignIn(ctx *Context, token string) error
+func (a *CookieAuthenticator) SignOut(ctx *Context) error
 ```
 
-`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie that your sign-in sets. [Authentication](/reference/authentication) covers each one and how to write your own.
+`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie, and its `SignIn` and `SignOut` set and remove that cookie. [Authentication](/reference/authentication) covers each one and how to write your own.
 
 ```go
 type SessionStore interface {

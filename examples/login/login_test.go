@@ -329,7 +329,7 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 // TestLogin_HTTPCookie covers the raw HTTP shape of the login flow
 // without a browser:
 //   - POST login → 303 + Set-Cookie: session_token=<random token>
-//     with HttpOnly + SameSite=Strict
+//     with HttpOnly + SameSite=Lax
 //   - POST logout → Set-Cookie: session_token= with MaxAge=-1 or 0
 func TestLogin_HTTPCookie(t *testing.T) {
 	port, cleanup := startServer(t)
