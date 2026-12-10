@@ -428,3 +428,34 @@ func TestTasks_ClearDone(t *testing.T) {
 		t.Errorf("after Clear done:\n%s", html)
 	}
 }
+
+// TestTasks_BoardShowsOwner: the board's named query expands each task's
+// owner, so a row shows its owner's name, and a rename reaches the open
+// page.
+func TestTasks_BoardShowsOwner(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("water plants")); err != nil {
+		t.Fatal(err)
+	}
+	tok, _ := s.token(t, "_superusers", admin, adminPw)
+	owner := s.tasks(t, "title = 'water plants'")[0].(map[string]any)["owner"].(string)
+	rename := func(name string) {
+		t.Helper()
+		if code, res := s.api(t, http.MethodPatch, "/api/collections/users/records/"+owner, tok, map[string]any{"name": name}); code != http.StatusOK {
+			t.Fatalf("PATCH user: %d %v", code, res)
+		}
+	}
+	rename("Ann Lee")
+	if err := chromedp.Run(b.ctx,
+		chromedp.Navigate(chromeURL(s, "/board")),
+		waitReady(),
+		e2etest.WaitForText(`#board`, "water plants · Ann Lee", 10*time.Second),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	rename("Ann Park")
+	if err := chromedp.Run(b.ctx, e2etest.WaitForText(`#board`, "water plants · Ann Park", 10*time.Second)); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}
