@@ -96,10 +96,10 @@ if err := auth.SignOut(ctx); err != nil {
 | `Max-Age` | Absent, so the browser drops the cookie when it closes. `WithAuthCookieMaxAge(d)` on the constructor sets a lifetime. |
 
 - A request counts as HTTPS when it arrived over TLS. It also counts when the template trusts forwarded headers and `X-Forwarded-Proto` says `https`. A forged header cannot turn `Secure` off on a TLS request.
-- If the app runs behind a proxy with `WithTrustForwardedHeaders(false)`, `SignIn` leaves `Secure` off. Set the cookie with `ctx.SetCookie` there.
+- If the app runs behind a proxy with `WithTrustForwardedHeaders(false)`, `SignIn` and `SignOut` leave `Secure` off. Set and remove the cookie with `ctx.SetCookie` there.
 - `SignIn` returns `ErrEmptyAuthToken` for an empty token.
 - Both methods return `ErrNoHTTPContext` on a WebSocket action, as the [cookie methods](#cookie-operations) do.
-- `SignOut` calls `ctx.DeleteCookie` with the cookie name.
+- `SignOut` expires the cookie with the same `Path`, `HttpOnly`, `SameSite` and `Secure` values. A browser removes a cookie whose name starts with `__Host-` or `__Secure-` only when the expired cookie has `Secure`.
 
 An app that needs other attributes sets the cookie with `ctx.SetCookie`.
 
