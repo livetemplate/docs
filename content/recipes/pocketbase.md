@@ -87,7 +87,7 @@ The command writes `pages/tasks.tmpl`: a form that adds a task, and a live list 
 ```
 
 - `.Live.tasks` holds the rows that the list rule lets the signed-in user see. It updates live.
-- A page named after a collection gets `create`, `update` and `delete` actions. They go through PocketBase's own record routes, so the write rules, field validation and request hooks apply as they do for the REST API.
+- A page named after a collection gets `create`, `update` and `delete` actions. They go through PocketBase's own record routes as the visitor, so the write rules, field validation, rate limits and request hooks apply as they do for the REST API.
 - `{{.lvt.ErrorTag "title"}}` in the add form shows PocketBase's error for that field, such as "Cannot be blank.".
 - Each form posts to its own page, so it also works with JavaScript off.
 
@@ -144,6 +144,22 @@ lvtpb.Register(app, lvtpb.Config{
 
 A related record shows only to users that its collection's view rule lets see it. The view rule of `users` lets each user view only themselves, so other users see a task without its owner until you loosen that rule. When a related record changes, such as a user's new name, the rows that point at it update in every open page.
 
+## Show a long list a page at a time
+
+`PageSize` makes a named query show a page of rows, and a "Show more" form shows the next page. The example's `/board` shows 10 tasks at a time, newest first:
+
+```go
+Live: lvtpb.Queries{"board": lvtpb.Query("tasks").Expand("owner").Sort("-created").PageSize(10)},
+```
+
+```html
+{{if index .More "board"}}<form method="post"><input type="hidden" name="list" value="board"><button name="show-more">Show more</button></form>{{end}}
+```
+
+The form posts the list's name in the `list` field. `.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up.
+
+A page can also show a view collection as `.Live.<name>`. It updates when a record changes in a collection that the view's query reads.
+
 ## Add a Go action
 
 A button whose name matches no built-in action calls a Go method on the page's controller. `<button name="clear-done">` calls `ClearDone`. Its reads and writes go through the collection rules as the signed-in user:
@@ -184,8 +200,8 @@ The app's `AGENTS.md` covers each step on this page with commands to copy, inclu
 
 ## Where it stops
 
-- A live list holds at most 500 rows, the oldest first. `Config.MaxRows` changes the limit. There is no paging yet.
-- A page write over the WebSocket reaches PocketBase with no client IP or headers, so a collection rate limit such as `tasks:create` counts all those writes as one client. A write that arrives as an HTTP post carries the visitor's IP.
+- A live list holds at most 500 rows, also when it shows them a page at a time. `Config.MaxRows` changes the limit.
+- "Show more" needs JavaScript. Without it, the page reloads at its first page.
 - Each open page that expands a relation costs one more database query for each change.
 - PocketBase runs on one server with SQLite. It is pre-1.0, with no promise of backward compatibility, and one volunteer maintains it. lvtpb pins an exact version.
 

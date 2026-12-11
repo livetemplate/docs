@@ -459,3 +459,33 @@ func TestTasks_BoardShowsOwner(t *testing.T) {
 		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
 	}
 }
+
+// TestTasks_BoardShowsMore: the board shows 10 of 12 tasks, and "Show
+// more" shows the other 2 and removes the button.
+func TestTasks_BoardShowsMore(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	tok, id := s.token(t, "users", "ann@example.com", "password-123")
+	for i := 1; i <= 12; i++ {
+		if code, res := s.api(t, http.MethodPost, "/api/collections/tasks/records", tok,
+			map[string]any{"title": fmt.Sprintf("task %02d", i), "owner": id}); code != http.StatusOK {
+			t.Fatalf("create: %d %v", code, res)
+		}
+	}
+	count := func(n int) chromedp.Action {
+		return chromedp.Poll(fmt.Sprintf(`document.querySelectorAll("#board li").length === %d`, n), nil, chromedp.WithPollingTimeout(10*time.Second))
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.Navigate(chromeURL(s, "/board")),
+		waitReady(),
+		count(10),
+		chromedp.Click(`button[name="show-more"]`, chromedp.ByQuery),
+		count(12),
+		chromedp.Poll(`!document.querySelector('button[name="show-more"]')`, nil, chromedp.WithPollingTimeout(10*time.Second)),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}

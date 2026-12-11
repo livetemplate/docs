@@ -38,8 +38,9 @@ func main() {
 	lvtpb.Register(app, lvtpb.Config{
 		Pages:       pages,
 		Controllers: map[string]any{"tasks": &tasksController{}},
-		// /board lists the tasks with their owner, as ?expand=owner does.
-		Live: lvtpb.Queries{"board": lvtpb.Query("tasks").Expand("owner")},
+		// /board lists the tasks with their owner, as ?expand=owner does,
+		// newest first and 10 at a time.
+		Live: lvtpb.Queries{"board": lvtpb.Query("tasks").Expand("owner").Sort("-created").PageSize(10)},
 	})
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
