@@ -156,7 +156,7 @@ Live: lvtpb.Queries{"board": lvtpb.Query("tasks").Expand("owner").Sort("-created
 {{if index .More "board"}}<form method="post"><input type="hidden" name="list" value="board"><button name="show-more">Show more</button></form>{{end}}
 ```
 
-The form posts the list's name in the `list` field. `.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up.
+The form posts the list's name in the `list` field. `.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up. The session keeps the number of rows shown, so the form also works with JavaScript off, and a reload keeps the rows already shown.
 
 A page can also show a view collection as `.Live.<name>`. It updates when a record changes in a collection that the view's query reads.
 
@@ -201,7 +201,6 @@ The app's `AGENTS.md` covers each step on this page with commands to copy, inclu
 ## Where it stops
 
 - A live list holds at most 500 rows, also when it shows them a page at a time. `Config.MaxRows` changes the limit.
-- "Show more" needs JavaScript. Without it, the page reloads at its first page.
 - Each open page that expands a relation costs one more database query for each change.
 - PocketBase runs on one server with SQLite. It is pre-1.0, with no promise of backward compatibility, and one volunteer maintains it. lvtpb pins an exact version.
 

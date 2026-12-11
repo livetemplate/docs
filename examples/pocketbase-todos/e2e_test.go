@@ -489,3 +489,39 @@ func TestTasks_BoardShowsMore(t *testing.T) {
 		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
 	}
 }
+
+// TestTasks_BoardShowsMoreWithJavaScriptOff: with JavaScript off, "Show
+// more" is a plain form post, and the page it lands on shows all 12 tasks,
+// as does a reload.
+func TestTasks_BoardShowsMoreWithJavaScriptOff(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	tok, id := s.token(t, "users", "ann@example.com", "password-123")
+	for i := 1; i <= 12; i++ {
+		if code, res := s.api(t, http.MethodPost, "/api/collections/tasks/records", tok,
+			map[string]any{"title": fmt.Sprintf("task %02d", i), "owner": id}); code != http.StatusOK {
+			t.Fatalf("create: %d %v", code, res)
+		}
+	}
+	count := func(n int) chromedp.Action {
+		return chromedp.Poll(fmt.Sprintf(`document.querySelectorAll("#board li").length === %d`, n), nil, chromedp.WithPollingTimeout(10*time.Second))
+	}
+	if err := chromedp.Run(b.ctx,
+		emulation.SetScriptExecutionDisabled(true),
+		chromedp.Navigate(chromeURL(s, "/board")),
+		count(10),
+		// The post navigates, so wait for the row rather than poll mid-load.
+		chromedp.Click(`button[name="show-more"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#board li:nth-child(12)`, chromedp.ByQuery),
+		count(12),
+		// A fresh load, as a reload: Navigate waits for it, so the count
+		// never runs on the old page or mid-navigation.
+		chromedp.Navigate(chromeURL(s, "/board")),
+		count(12),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}
