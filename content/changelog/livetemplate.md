@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/livetemplate"
 source_path: "CHANGELOG.md"
-source_ref: "v0.28.0"
-source_commit: "811e296dfe1c29ac650112db91cbc134c632a4ed"
+source_ref: "v0.32.0"
+source_commit: "b6802b266b14951ecdb3e5e2c62e068715e6cbf3"
 ---
 
 # Changelog
@@ -12,6 +12,151 @@ All notable changes to LiveTemplate will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.32.0] - 2026-12-11
+
+### Changed
+
+- **`Close(UserTopic(id), reason)` ends every page of that user.** It used
+  to reach only pages that called `ctx.Subscribe(ctx.SelfTopic())`, so a
+  page that forgot the subscribe stayed open after a sign-out. With a
+  broadcaster, each signed-in connection now listens on its user topic's
+  channel, so a `Close` on one instance reaches the user's pages on the
+  others. Each instance holds one Redis channel for each signed-in user
+  it serves. `Publish` and `Remount` on a user topic still reach only
+  the pages that subscribed (#588).
+
+### Fixed
+
+- **A normal WebSocket close no longer logs a warning.** The socket was
+  closed twice: once when the connection was unregistered, and again by
+  the handler, which then logged `use of closed network connection`. The
+  handler now closes it only when it returns before registering (#586).
+- **"Client disconnected" logs the right count.** It is logged after the
+  connection is unregistered, so `remaining_connections` leaves out the
+  connection that closed (#585).
+
+## [v0.31.0] - 2026-12-10
+
+### Added
+
+- **`ctx.ConnectRequest()` returns the request that opened the page.** On
+  an HTTP request it is that GET or post. Over the WebSocket it is the
+  connection's upgrade request, for Mount on connect, every action, a
+  remount and a peer action on that connection. It gives the client's
+  address, headers and cookies where `ctx.Request()` is `nil`. Its body is
+  always empty, so reading it cannot take a form post from the action
+  (#587).
+
+### Fixed
+
+- **A full page's trailing `<script>` tags no longer reach live updates.**
+  The page wrapper ends before the `<script>` tags at the end of `<body>`,
+  but the first WebSocket update included them. The client then added a
+  second copy of each tag inside the wrapper. Live updates now stop where
+  the wrapper stops (#595).
+
+## [v0.30.2] - 2026-12-10
+
+### Added
+
+- **`SetFlashCookie(w, messages)` gives a page a flash message from a plain
+  `http.Handler`.** The handler calls it before it redirects to the page,
+  as an action calls `ctx.SetFlash` before `ctx.Redirect`. An OAuth2 return
+  route, for example, is a plain handler.
+
+## [v0.30.1] - 2026-12-09
+
+### Fixed
+
+- **A form post's field errors stay on the page when the client connects.**
+  A plain form post (for example with `lvt-form:no-intercept`) that failed
+  validation re-rendered the page with the errors inline. The page's
+  WebSocket then connected and rendered without them, so with JavaScript on
+  the errors vanished moments after they appeared. The connect now keeps
+  them, as it already kept the flash of a redirect.
+- **`ClientScriptURL` serves client v0.30.0**, which warns in debug mode
+  when two elements share a key, and no longer lets an unknown
+  `lvt-fx:animate` mode block a later correction.
+
+## [v0.30.0] - 2026-12-07
+
+### Added
+
+- **`Context.Request()`** returns the request of an action that arrived as an
+  HTTP POST, for the client's address and headers. It is nil on a WebSocket
+  action and in `Mount`.
+
+### Fixed
+
+- **A flash set before `ctx.Redirect` shows on the next page** (#589). It was
+  lost.
+- **`ClientScriptURL` serves client v0.29.3**, which keeps a form's submit
+  button locked when a render arrives while the request is still running,
+  and unlocks a form that has a control named `reset` (client v0.29.2 left
+  such a form locked after its first submit).
+
+## [v0.29.2] - 2026-12-06
+
+### Fixed
+
+- **`ClientScriptURL` serves client v0.29.1.** The pin was still on v0.27.1,
+  so pages on the documented `<script>` path missed client v0.29.1:
+  `lvt-guard`, and a range insert that adopts a keyed row the page already
+  made instead of showing it twice.
+- **A plain form post runs its button's action beside an empty input.** With
+  JavaScript off, a `<button name="add">` arrives as `add=`. When an input of
+  the form was also empty, core could not tell which field was the button, so
+  no action ran and the post redirected with no error. Of the empty fields,
+  the one that names an action of the controller is now the button.
+
+## [v0.29.1] - 2026-12-04
+
+### Fixed
+
+- **`Remount` works with `WithTopicACL`.** The re-run `Mount` had no HTTP
+  request, so a topic ACL refused its `Subscribe` to a developer topic, and
+  the remount failed with only a warning in the log. The ACL now gets the
+  connection's WebSocket upgrade request, as on connect.
+
+## [v0.29.0] - 2026-12-04
+
+### Added
+
+- **`NewCookieAuthenticator(name, lookup)`** identifies users by a token cookie
+  that the app's own sign-in sets. A signed-in user's group is `user:` plus
+  their ID; a signed-out request, or a token `lookup` rejects, gets the
+  anonymous group. A `lookup` error wrapping the new `ErrAuthUnavailable` fails
+  the request with 401 instead.
+- **`LiveHandler.Remount(topic)`** runs `Mount` again on every connection
+  subscribed to `topic` and sends the diff, so an app whose data changes
+  outside livetemplate loads it in `Mount` alone. The connection keeps its
+  query params. A full dispatch queue never drops a remount.
+- **`LiveHandler.Close(topic, reason)`** ends every connection subscribed to
+  `topic` with close code `WSCloseByServer` (4000), and closes the socket
+  itself if the client ignores the frame. It never goes through the dispatch
+  queue, so a busy page cannot miss it.
+- **`livetemplate.Stream(ctx, key, subscribe, apply)`** feeds the events of a
+  channel into one connection until it closes. livetemplate runs the read
+  loop, waits for room instead of dropping events, and a restarted key
+  replaces the old stream.
+- **`WithUploadResolver`** changes a declared upload's limits while the app
+  runs, from the next page load.
+
+### Changed
+
+- **`New` reads the `LVT_*` environment variables** before the options passed
+  in code. A variable that is not set changes nothing; an invalid one makes
+  `New` return an error.
+- **`LoadEnvConfig` defaults `ShutdownTimeout` to 0**, the same as `New`, not
+  30 seconds. Set `LVT_SHUTDOWN_TIMEOUT` to cap `Shutdown`.
+- **The `LiveHandler` interface gains `Remount` and `Close`.** A type that
+  implements or mocks `LiveHandler` must add both.
+- **`Publish` and `ctx.Publish` reject the reserved actions** `__remount__`
+  and `__close__`; use `Remount` and `Close`.
+- **An action error of type `map[string]error`** becomes field errors, one per
+  key, through wrapping too. ozzo-validation's `validation.Errors`, which
+  PocketBase returns, is such a type.
 
 ## [v0.28.0] - 2026-12-03
 
@@ -57,7 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   summaries are recorded from the connect, dispatch, render and send paths. The
   summaries report real `_sum` and `_count` values, and durations under a
   millisecond no longer read as zero. See
-  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
+  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.32.0/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
 - **`IsNewConnect()` and `IsReconnect()` answer inside a `__navigate__`
   re-mount.** Both were false there. They now report how the WebSocket
   connected, as the godoc says. `IsInitialMount()` stays false.
@@ -768,7 +913,7 @@ headline feature as unsupported.
 
 There is no dual-emit period. Operators must update dashboards, recording rules, and alert
 configurations in lockstep with the deploy. See the
-[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
+[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.32.0/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
 for the sed one-liners.
 
 ### Terminology cleanup
