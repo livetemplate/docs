@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/lvt"
 source_path: "CHANGELOG.md"
-source_ref: "v0.3.4"
-source_commit: "73d6fe3b654eafd02209b70b7b569ec048c1aeed"
+source_ref: "v0.7.2"
+source_commit: "7768b22f9cbaa1b7a60522c5bf1baed58b7a0092"
 ---
 
 # Changelog
@@ -12,6 +12,92 @@ All notable changes to the LVT CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.7.2] - 2026-12-11
+
+### Changes
+
+- chore(deps): livetemplate v0.32.0; lvtpb pages no longer subscribe to be signed out (#389) (82bb7a8)
+
+
+
+## [v0.7.1] - 2026-12-11
+
+### Changes
+
+- fix(lvtpb): "Show more" works with JavaScript off (#388) (cb3565d)
+
+
+
+## [v0.7.0] - 2026-12-11
+
+### Changes
+
+- docs(lvtpb): starter guide for paged lists and live views (#387) (837db63)
+- feat(lvtpb): keep view collections live (#386) (ed7d129)
+- feat(lvtpb): page writes over the WebSocket carry the visitor (#385) (a3e5c47)
+- feat(lvtpb): page long lists with Query(...).PageSize(n) (#383) (53a05ae)
+- chore(deps): livetemplate v0.31.0; browser test for trailing scripts (#384) (9fceb94)
+
+
+
+## [v0.6.0] - 2026-12-10
+
+### Changes
+
+- feat(lvtpb): verify before the first sign-in; starter guide for accounts (#382) (8765134)
+- feat(lvtpb): sign in with another site through OAuth2 (#381) (a8699f4)
+- feat(lvtpb): Expand related records on live queries (#380) (c368fc1)
+- feat(lvtpb): account pages through PocketBase's own routes (M3 Phase 1) (#379) (973f82e)
+- test: browser test for the client's duplicate key warning (5c702b2)
+- test: check the committed go.mod for replace lines, not the working copy (#377) (1c43f8d)
+- fix: lvt version after go install; say that views do not update live (#376) (2118aa7)
+
+
+
+## [v0.5.2] - 2026-12-06
+
+### Changes
+
+- fix: go install github.com/livetemplate/lvt works again (#375) (8445533)
+
+
+
+## [v0.5.1] - 2026-12-06
+
+### Changes
+
+- fix(lvtpb): a generated row's checkbox can be clicked (#374) (75d137d)
+
+
+
+## [v0.5.0] - 2026-12-06
+
+### Changes
+
+- fix(lvtpb): require livetemplate v0.29.2, so field errors show with JavaScript off (#373) (bfd6502)
+- fix(testing): WaitForWebSocketReady waits inside its own timeout (#372) (c93c93d)
+- feat(lvtpb): starter AGENTS.md that an agent can build the app from (M2 Phase 3) (#371) (4c91c90)
+- feat(lvtpb): file fields and lvt gen page (M2 Phase 2b) (#370) (6e1b8d3)
+- feat(lvtpb): page writes under the collection rules, Go actions, named queries (M2 Phase 2a) (#369) (858a16b)
+
+
+
+## [v0.4.0] - 2026-12-05
+
+### Changes
+
+- feat(lvtpb): live PocketBase pages, sign-in and lvt new --pocketbase (M2 Phase 1) (#368) (50c74a7)
+
+
+
+## [v0.3.5] - 2026-12-03
+
+### Changes
+
+- fix(authz): keep forged livetemplate-id cookies out of users' session groups (#366) (e3f77f5)
+
+
 
 ## [v0.3.4] - 2026-12-03
 
