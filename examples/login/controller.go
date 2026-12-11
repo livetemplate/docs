@@ -36,16 +36,14 @@ type AuthState struct {
 
 // >>> region:mount
 // Mount reads who is signed in from the cookie authenticator, so the state
-// never stores it. A signed-in connection joins the user's topic, which
-// SignOutEverywhere closes.
+// never stores it.
 func (c *AuthController) Mount(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
 	state.Username = ctx.UserID()
 	state.IsLoggedIn = state.Username != ""
 	if !state.IsLoggedIn {
 		state.ServerMessage = ""
-		return state, nil
 	}
-	return state, ctx.Subscribe(ctx.SelfTopic())
+	return state, nil
 }
 
 // <<< region:mount
