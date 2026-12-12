@@ -475,6 +475,7 @@ func ValidationToMultiError(err error) MultiError
 | `MultiError` | Several field errors. Return it from an action. |
 | `ValidationToMultiError` | Converts `go-playground/validator` errors to a `MultiError`. |
 | `ErrNoHTTPContext` | A cookie or redirect call in a WebSocket action. |
+| `ErrEmptyAuthToken` | `SignIn` with an empty token. |
 | `ErrInvalidRedirectCode` | A `Redirect` code outside 3xx. |
 | `ErrInvalidRedirectURL` | A `Redirect` target with a scheme or a host. |
 | `ErrMethodNotFound` | No controller method matches the action name. |

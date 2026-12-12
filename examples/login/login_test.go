@@ -7,6 +7,8 @@
 //	TestLogin_E2E      — chromedp browser flow through every controller
 //	                     action (Login, Logout, OnConnect server-push).
 //	TestLogin_SignOutEverywhere — closes every browser of one user
+//	TestLogin_SecureCookie — signs in over HTTPS in Chrome: scripts cannot
+//	                         read the cookie, and plain HTTP never gets it
 //	TestLogin_HTTPCookie — raw HTTP exercising the 303 + Set-Cookie path
 //	                       without a browser (verifies the cookie shape
 //	                       and the logout-deletes-cookie shape).
