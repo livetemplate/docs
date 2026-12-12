@@ -412,10 +412,14 @@ type Authenticator interface {
 }
 
 func NewBasicAuthenticator(validateFunc func(username, password string) (bool, error)) *BasicAuthenticator
-func NewCookieAuthenticator(cookieName string, lookup func(ctx context.Context, token string) (string, error)) *CookieAuthenticator
+func NewCookieAuthenticator(cookieName string, lookup func(ctx context.Context, token string) (string, error), opts ...CookieAuthOption) *CookieAuthenticator
+func WithAuthCookieMaxAge(d time.Duration) CookieAuthOption
+
+func (a *CookieAuthenticator) SignIn(ctx *Context, token string) error
+func (a *CookieAuthenticator) SignOut(ctx *Context) error
 ```
 
-`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie that your sign-in sets. [Authentication](/reference/authentication) covers each one and how to write your own.
+`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie, and its `SignIn` and `SignOut` set and remove that cookie. [Authentication](/reference/authentication) covers each one and how to write your own.
 
 ```go
 type SessionStore interface {
@@ -471,6 +475,7 @@ func ValidationToMultiError(err error) MultiError
 | `MultiError` | Several field errors. Return it from an action. |
 | `ValidationToMultiError` | Converts `go-playground/validator` errors to a `MultiError`. |
 | `ErrNoHTTPContext` | A cookie or redirect call in a WebSocket action. |
+| `ErrEmptyAuthToken` | `SignIn` with an empty token. |
 | `ErrInvalidRedirectCode` | A `Redirect` code outside 3xx. |
 | `ErrInvalidRedirectURL` | A `Redirect` target with a scheme or a host. |
 | `ErrMethodNotFound` | No controller method matches the action name. |

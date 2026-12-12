@@ -2,12 +2,12 @@
 // recipe demonstrates LiveTemplate's form-based session-auth shape:
 //
 //   - HTTP POST login (lvt-form:no-intercept) that issues an HttpOnly
-//     session cookie via ctx.SetCookie, then 303-redirects.
+//     session cookie via CookieAuthenticator.SignIn, then 303-redirects.
 //   - OnConnect server-side lifecycle hook that fires a goroutine to
 //     push a welcome message back over the WebSocket via
 //     session.TriggerAction (no client poll, no second request).
 //   - Symmetric logout: HTTP POST logout (lvt-form:no-intercept) that
-//     deletes the cookie via ctx.DeleteCookie and 303-redirects.
+//     removes the cookie via CookieAuthenticator.SignOut and 303-redirects.
 //
 // There is no main() here. Production runs via the docs single-binary
 // container, mounted by cmd/site at /apps/login/. The example is also
@@ -38,6 +38,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/livetemplate/livetemplate"
 )
@@ -82,16 +83,19 @@ func extractTemplate() string {
 // check so random test ports work.
 func Handler(opts ...livetemplate.Option) http.Handler {
 	tokens := newTokenStore()
+	// >>> region:authenticator
+	auth := livetemplate.NewCookieAuthenticator(sessionCookie, tokens.lookup,
+		livetemplate.WithAuthCookieMaxAge(time.Hour))
 	controller := &AuthController{
 		tokens:   tokens,
+		auth:     auth,
 		sessions: make(map[string]livetemplate.Session),
 	}
 	initialState := &AuthState{}
 
-	// >>> region:authenticator
 	baseOpts := []livetemplate.Option{
 		livetemplate.WithParseFiles(extractTemplate()),
-		livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator(sessionCookie, tokens.lookup)),
+		livetemplate.WithAuthenticator(auth),
 	}
 	// <<< region:authenticator
 	baseOpts = append(baseOpts, opts...)

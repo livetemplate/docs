@@ -1,6 +1,6 @@
 ---
 title: "Login"
-description: "Form login as a controller action: a POST sets an HttpOnly cookie with ctx.SetCookie and redirects to the dashboard, and a second POST deletes the cookie and logs out."
+description: "Form login as a controller action: a POST sets an HttpOnly cookie with CookieAuthenticator.SignIn and redirects to the dashboard, and a second POST calls SignOut to delete the cookie."
 ---
 
 # Login
@@ -57,7 +57,7 @@ So the form works the same with JavaScript on or off, and the `Set-Cookie` heade
 ```go include="/examples/login/controller.go" region="login"
 ```
 
-- **`ctx.SetCookie(&http.Cookie{...})`** sets the cookie from the action. The `Set-Cookie` header goes out on the redirect, so the browser stores it before the WebSocket connects.
+- **`c.auth.SignIn(ctx, token)`** sets the cookie from the action. `c.auth` is the [cookie authenticator](#the-signed-in-user), which holds the cookie name. The `Set-Cookie` header goes out on the redirect, so the browser stores it before the WebSocket connects.
 - **`return state, ctx.Redirect("", http.StatusSeeOther)`** returns the new state, and the response is a 303. The browser follows it, and the next GET renders the dashboard.
 
 An empty field returns a [field error](/reference/error-handling#showing-errors), and a wrong password sets a flash. Neither sets the cookie.
@@ -74,9 +74,15 @@ Mount the app under a pattern with a trailing slash (`/apps/login/`). Without it
 </details>
 
 <details class="more">
-<summary>Cookie settings for production</summary>
+<summary>The cookie that SignIn sets</summary>
 
-`HttpOnly`, `SameSite=Strict` and a one-hour `MaxAge` suit a session token. Under HTTPS, also set `Secure: true`.
+`SignIn` picks the cookie attributes, so the action sets none:
+
+- `HttpOnly` is always on, so page scripts cannot read the token.
+- `SameSite` is `Lax` and `Path` is `/`.
+- `Secure` is on when the request arrived over HTTPS, so the browser never sends the token over plain HTTP.
+
+The [authentication reference](/reference/authentication#signing-in-and-out) gives the rule for an app behind a proxy.
 
 </details>
 
@@ -87,10 +93,14 @@ Each sign-in gets a random token, and a store maps the token to a username:
 ```go include="/examples/login/tokens.go" region="tokens"
 ```
 
-`NewCookieAuthenticator` reads the cookie and asks the store's `lookup` for the user. The authenticator treats a request with no cookie, or with a token the store does not know, as signed out:
-
 ```go include="/examples/login/handler.go" region="authenticator"
 ```
+
+`NewCookieAuthenticator` reads the cookie and asks the store's `lookup` for the user. The authenticator treats a request with no cookie, or with a token the store does not know, as signed out.
+
+`WithAuthCookieMaxAge(time.Hour)` makes the cookie last one hour. Without it, `SignIn` sets a cookie that the browser drops when it closes.
+
+The handler passes the same authenticator to `WithAuthenticator` and to the controller, so the cookie name appears once.
 
 `Mount` takes the user from `ctx.UserID()`:
 
@@ -111,7 +121,7 @@ When the WebSocket connects, `OnConnect` starts a goroutine for a signed-in user
 ```go include="/examples/login/controller.go" region="logout"
 ```
 
-Logout is another `lvt-form:no-intercept` form and another action. It removes this browser's token from the store, `ctx.DeleteCookie` expires the cookie, and the redirect lands on the login form. The user's other browsers stay signed in.
+Logout is another `lvt-form:no-intercept` form and another action. It removes this browser's token from the store, `c.auth.SignOut(ctx)` expires the cookie, and the redirect lands on the login form. The user's other browsers stay signed in.
 
 ## Sign out everywhere
 

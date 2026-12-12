@@ -7,6 +7,8 @@
 //	TestLogin_E2E      — chromedp browser flow through every controller
 //	                     action (Login, Logout, OnConnect server-push).
 //	TestLogin_SignOutEverywhere — closes every browser of one user
+//	TestLogin_SecureCookie — signs in over HTTPS in Chrome: scripts cannot
+//	                         read the cookie, and plain HTTP never gets it
 //	TestLogin_HTTPCookie — raw HTTP exercising the 303 + Set-Cookie path
 //	                       without a browser (verifies the cookie shape
 //	                       and the logout-deletes-cookie shape).
@@ -329,7 +331,7 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 // TestLogin_HTTPCookie covers the raw HTTP shape of the login flow
 // without a browser:
 //   - POST login → 303 + Set-Cookie: session_token=<random token>
-//     with HttpOnly + SameSite=Strict
+//     with HttpOnly + SameSite=Lax
 //   - POST logout → Set-Cookie: session_token= with MaxAge=-1 or 0
 func TestLogin_HTTPCookie(t *testing.T) {
 	port, cleanup := startServer(t)
