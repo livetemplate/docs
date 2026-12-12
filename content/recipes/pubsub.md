@@ -136,7 +136,7 @@ A remount keeps the page's query params, so `ctx.GetString("board")` still retur
 
 ## Close every page of a user
 
-`handler.Close(topic, reason)` ends every connection on the topic with WebSocket close code 4000 and your reason. Use it after a password change or a revoked session. Revoke the session first: the client reconnects at once, and the reconnect must arrive signed out. [Login](/recipes/login/#sign-out-everywhere) has a "Sign out everywhere" button that does this.
+`handler.Close(topic, reason)` ends every connection on the topic with WebSocket close code 4000 and your reason. For `livetemplate.UserTopic(id)`, that is every page signed in as the user, whether or not it subscribed. Use it after a password change or a revoked session. Revoke the session first: the client reconnects at once, and the reconnect must arrive signed out. [Login](/recipes/login/#sign-out-everywhere) has a "Sign out everywhere" button that does this.
 
 ## Pubsub or server push
 
@@ -146,7 +146,7 @@ A remount keeps the page's query params, so `ctx.GetString("board")` still retur
 | An action should reach other sessions | `Subscribe` to a named topic the ACL admits, `Publish` to it |
 | The action should update only its own connection | Return the new state |
 | Data that `Mount` loads changed outside livetemplate | `Subscribe` in `Mount`, `handler.Remount(topic)` |
-| Every page of a user must close | `Subscribe(ctx.SelfTopic())` in `Mount`, `handler.Close(livetemplate.UserTopic(id), reason)` |
+| Every page of a user must close | `handler.Close(livetemplate.UserTopic(id), reason)`, with no `Subscribe` |
 | The update comes from work the server starts: a timer, a job, a slow call | [Server push and slow work](/recipes/server-push#which-call-to-use) |
 
 ## A shared message log

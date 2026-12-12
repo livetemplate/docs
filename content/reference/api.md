@@ -339,7 +339,7 @@ type LiveHandler interface {
 | `Shutdown` | Stops accepting connections, closes the open ones and waits until the context ends. |
 | `MetricsHandler` | Returns the Prometheus endpoint. [Observability](/guides/observability) lists the metrics. |
 | `Publish` | Publishes to a [topic](#topics) from outside an action: a cron job, a webhook. |
-| `Close` | Ends every connection on the topic with close code 4000 and `reason`, for example after a password change. |
+| `Close` | Ends every connection on the topic with close code 4000 and `reason`, for example after a password change. For `UserTopic(id)` it ends every page signed in as that user, subscribed or not. |
 | `Remount` | Runs `Mount` again on every connection on the topic and sends each its diff, after data changed outside livetemplate ([Sync across tabs and users](/recipes/pubsub#reload-pages-after-an-outside-change)). |
 | `Func` | Returns `ServeHTTP` as an `http.HandlerFunc`. |
 

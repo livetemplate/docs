@@ -6,9 +6,9 @@ require (
 	ganigeorgiev.com/pocketbase/pocketbase v0.42.3
 	github.com/chromedp/cdproto v0.0.0-20250803210736-d308e07a266d
 	github.com/chromedp/chromedp v0.14.2
-	github.com/livetemplate/livetemplate v0.29.2
-	github.com/livetemplate/lvt v0.2.0
-	github.com/livetemplate/lvt/lvtpb v0.5.1
+	github.com/livetemplate/livetemplate v0.32.0
+	github.com/livetemplate/lvt v0.7.2
+	github.com/livetemplate/lvt/lvtpb v0.7.2
 )
 
 require (
@@ -29,6 +29,7 @@ require (
 	github.com/go-playground/locales v0.14.1 // indirect
 	github.com/go-playground/universal-translator v0.18.1 // indirect
 	github.com/go-playground/validator/v10 v10.30.1 // indirect
+	github.com/go-sql-driver/mysql v1.9.3 // indirect
 	github.com/gobwas/httphead v0.1.0 // indirect
 	github.com/gobwas/pool v0.2.1 // indirect
 	github.com/gobwas/ws v1.4.0 // indirect

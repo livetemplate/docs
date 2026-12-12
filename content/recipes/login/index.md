@@ -102,7 +102,7 @@ Each sign-in gets a random token, and a store maps the token to a username:
 
 The handler passes the same authenticator to `WithAuthenticator` and to the controller, so the cookie name appears once.
 
-`Mount` takes the user from `ctx.UserID()`. A signed-in page joins the user's topic, which [Sign out everywhere](#sign-out-everywhere) closes:
+`Mount` takes the user from `ctx.UserID()`:
 
 ```go include="/examples/login/controller.go" region="mount"
 ```
@@ -131,7 +131,7 @@ Logout is another `lvt-form:no-intercept` form and another action. It removes th
 ```go include="/examples/login/controller.go" region="everywhere"
 ```
 
-`SignOutEverywhere` removes every token of the user from the store. Then `handler.Close` ends every connection on the user's topic with close code 4000 and the reason `signed out`.
+`SignOutEverywhere` removes every token of the user from the store. Then `handler.Close(livetemplate.UserTopic(username), ...)` ends every page signed in as that user, with close code 4000 and the reason `signed out`. A page does not have to subscribe to anything for this.
 
 The order matters. The client reconnects as soon as its connection closes, and the reconnect sends the old cookie. Because the token is gone, the authenticator treats that browser as signed out, and the page shows the login form without a reload.
 

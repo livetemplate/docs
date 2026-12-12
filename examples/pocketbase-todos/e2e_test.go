@@ -428,3 +428,100 @@ func TestTasks_ClearDone(t *testing.T) {
 		t.Errorf("after Clear done:\n%s", html)
 	}
 }
+
+// TestTasks_BoardShowsOwner: the board's named query expands each task's
+// owner, so a row shows its owner's name, and a rename reaches the open
+// page.
+func TestTasks_BoardShowsOwner(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com"), openTasks(s), addTask("water plants")); err != nil {
+		t.Fatal(err)
+	}
+	tok, _ := s.token(t, "_superusers", admin, adminPw)
+	owner := s.tasks(t, "title = 'water plants'")[0].(map[string]any)["owner"].(string)
+	rename := func(name string) {
+		t.Helper()
+		if code, res := s.api(t, http.MethodPatch, "/api/collections/users/records/"+owner, tok, map[string]any{"name": name}); code != http.StatusOK {
+			t.Fatalf("PATCH user: %d %v", code, res)
+		}
+	}
+	rename("Ann Lee")
+	if err := chromedp.Run(b.ctx,
+		chromedp.Navigate(chromeURL(s, "/board")),
+		waitReady(),
+		e2etest.WaitForText(`#board`, "water plants · Ann Lee", 10*time.Second),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+	rename("Ann Park")
+	if err := chromedp.Run(b.ctx, e2etest.WaitForText(`#board`, "water plants · Ann Park", 10*time.Second)); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}
+
+// TestTasks_BoardShowsMore: the board shows 10 of 12 tasks, and "Show
+// more" shows the other 2 and removes the button.
+func TestTasks_BoardShowsMore(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	tok, id := s.token(t, "users", "ann@example.com", "password-123")
+	for i := 1; i <= 12; i++ {
+		if code, res := s.api(t, http.MethodPost, "/api/collections/tasks/records", tok,
+			map[string]any{"title": fmt.Sprintf("task %02d", i), "owner": id}); code != http.StatusOK {
+			t.Fatalf("create: %d %v", code, res)
+		}
+	}
+	count := func(n int) chromedp.Action {
+		return chromedp.Poll(fmt.Sprintf(`document.querySelectorAll("#board li").length === %d`, n), nil, chromedp.WithPollingTimeout(10*time.Second))
+	}
+	if err := chromedp.Run(b.ctx,
+		chromedp.Navigate(chromeURL(s, "/board")),
+		waitReady(),
+		count(10),
+		chromedp.Click(`button[name="show-more"]`, chromedp.ByQuery),
+		count(12),
+		chromedp.Poll(`!document.querySelector('button[name="show-more"]')`, nil, chromedp.WithPollingTimeout(10*time.Second)),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}
+
+// TestTasks_BoardShowsMoreWithJavaScriptOff: with JavaScript off, "Show
+// more" is a plain form post, and the page it lands on shows all 12 tasks,
+// as does a reload.
+func TestTasks_BoardShowsMoreWithJavaScriptOff(t *testing.T) {
+	s := startServer(t)
+	b := newBrowser(t, startChrome(t))
+	if err := chromedp.Run(b.ctx, signUp(s, "ann@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	tok, id := s.token(t, "users", "ann@example.com", "password-123")
+	for i := 1; i <= 12; i++ {
+		if code, res := s.api(t, http.MethodPost, "/api/collections/tasks/records", tok,
+			map[string]any{"title": fmt.Sprintf("task %02d", i), "owner": id}); code != http.StatusOK {
+			t.Fatalf("create: %d %v", code, res)
+		}
+	}
+	count := func(n int) chromedp.Action {
+		return chromedp.Poll(fmt.Sprintf(`document.querySelectorAll("#board li").length === %d`, n), nil, chromedp.WithPollingTimeout(10*time.Second))
+	}
+	if err := chromedp.Run(b.ctx,
+		emulation.SetScriptExecutionDisabled(true),
+		chromedp.Navigate(chromeURL(s, "/board")),
+		count(10),
+		// The post navigates, so wait for the row rather than poll mid-load.
+		chromedp.Click(`button[name="show-more"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#board li:nth-child(12)`, chromedp.ByQuery),
+		count(12),
+		// A fresh load, as a reload: Navigate waits for it, so the count
+		// never runs on the old page or mid-navigation.
+		chromedp.Navigate(chromeURL(s, "/board")),
+		count(12),
+	); err != nil {
+		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
+	}
+}

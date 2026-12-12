@@ -17,12 +17,14 @@ PocketBase's collection rules decide what each user can read and write. A collec
 | dashboard edits that appear in open pages | ✓ | ✓ |
 | collection rules that guard the UI | ✓ | ✓ |
 | sign-in and sign-up pages included | | ✓ |
+| sign-in with an emailed code, another site (OAuth2) and MFA | ✓ | ✓ |
+| related records that update live in open pages | | ✓ |
 
 The finished app is in [`examples/pocketbase-todos`](https://github.com/livetemplate/docs/tree/main/examples/pocketbase-todos). Its browser tests check each step on this page.
 
 ## Start an app
 
-You need lvt v0.5.1 or later and Go 1.27. With `GOTOOLCHAIN=auto`, the default, Go downloads Go 1.27 for you.
+You need lvt v0.6.0 or later and Go 1.27. With `GOTOOLCHAIN=auto`, the default, Go downloads Go 1.27 for you.
 
 ```sh
 lvt new todos --pocketbase
@@ -126,15 +128,26 @@ The command writes `pages/tasks.tmpl`: a form that adds a task, and a live list 
 ```
 
 - `.Live.tasks` holds the rows that the list rule lets the signed-in user see. It updates live.
-- A page named after a collection gets `create`, `update` and `delete` actions. They go through PocketBase's own record routes, so the write rules, field validation and request hooks apply as they do for the REST API.
+- A page named after a collection gets `create`, `update` and `delete` actions. They go through PocketBase's own record routes as the visitor, so the write rules, field validation, rate limits and request hooks apply as they do for the REST API.
 - `{{.lvt.ErrorTag "title"}}` in the add form shows PocketBase's error for that field, such as "Cannot be blank.".
 - Each form posts to its own page, so it also works with JavaScript off.
 
 ## Let people sign up and sign in
 
-The app has `/signup`, `/signin`, `/signout` and `/forgot-password` for the `users` collection. You write nothing for them. To change one, add a file with the same name to `pages/`, for example `pages/signin.tmpl`. The same works for the layout, `pages/layout.tmpl`.
+The app has `/signup`, `/signin`, `/signout`, `/forgot-password` and `/account` for the `users` collection. You write nothing for them. On `/account`, a user verifies their email or changes it. To change a page, add a file with the same name to `pages/`, for example `pages/signin.tmpl`. The same works for the layout, `pages/layout.tmpl`.
 
-The pages keep PocketBase's token in an `HttpOnly` cookie. A password change ends every session of that account and closes its open pages.
+Each step goes through PocketBase's own auth routes, as the visitor. So PocketBase's rate limits, MFA, auth rule, login alerts and request hooks protect the pages as they protect the REST API. The pages keep PocketBase's token in an `HttpOnly` cookie. A password change ends every session of that account and closes its open pages.
+
+The sign-in page shows only the methods that you turn on for `users` in the dashboard:
+
+- A password.
+- A code sent by email: turn on OTP.
+- Another site, such as Google or GitHub: turn on its OAuth2 provider. Register `<app URL>/signin/oauth2/return` with the provider as the redirect URL. The page shows a "Continue with" button for each provider except Apple.
+- MFA: a sign-in needs two of the methods above.
+
+The links in PocketBase's emails open these pages, and opening a link changes nothing until the user presses its button, because mail scanners open links. Set the mail server and the app URL in the dashboard settings, so that the emails go out and their links point at your site.
+
+To let only users with a verified email sign in, set the auth rule of `users` to `verified = true`. Sign-up and sign-in then email the verification link to a user who has not verified their email yet. The app's `AGENTS.md` has the migration.
 
 ## Decide who sees what
 
@@ -154,6 +167,62 @@ A page has no HTTP request of its own. So lvtpb refuses to list a collection who
 ## See changes from anywhere
 
 A page updates when a record changes through the app, the REST API or the dashboard. PocketBase checks the list rule of each open page for each change, so a user sees only the changes to their own rows. A Go job that calls `app.Save` reaches the pages too. Raw SQL through `app.DB()` does not, because it fires no hooks.
+
+## Show a related record
+
+A named query can expand a relation field, as `?expand=` does in PocketBase's REST API. The example's `/board` lists the tasks with each owner's name:
+
+```go
+lvtpb.Register(app, lvtpb.Config{
+    Pages: pages,
+    Live: lvtpb.Queries{
+        "board": lvtpb.Query("tasks").
+            Expand("owner"),
+    },
+})
+```
+
+```html
+{{range .Live.board}}
+<li data-key="{{.id}}">
+  {{.title}} ·
+  {{with .expand}}{{with .owner}}
+  {{.name}}
+  {{end}}{{end}}
+</li>
+{{end}}
+```
+
+A related record shows only to users that its collection's view rule lets see it. The view rule of `users` lets each user view only themselves, so other users see a task without its owner until you loosen that rule. When a related record changes, such as a user's new name, the rows that point at it update in every open page.
+
+## Show a long list a page at a time
+
+`PageSize` makes a named query show a page of rows, and a "Show more" form shows the next page. The example's `/board` shows 10 tasks at a time, newest first:
+
+```go
+Live: lvtpb.Queries{
+    "board": lvtpb.Query("tasks").
+        Expand("owner").
+        Sort("-created").
+        PageSize(10),
+},
+```
+
+```html
+{{if index .More "board"}}
+<form method="post">
+  <input type="hidden" name="list"
+         value="board">
+  <button name="show-more">
+    Show more
+  </button>
+</form>
+{{end}}
+```
+
+The form posts the list's name in the `list` field. `.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up. The session keeps the number of rows shown, so the form also works with JavaScript off, and a reload keeps the rows already shown.
+
+A page can also show a view collection as `.Live.<name>`. It updates when a record changes in a collection that the view's query reads.
 
 ## Add a Go action
 
@@ -201,13 +270,12 @@ The binary holds the pages and the migrations. Copy only the binary. It makes `p
 
 ## Hand the app to an agent
 
-The app's `AGENTS.md` covers each step on this page with commands to copy, including the migration. A coding agent built the tasks app from that file alone, with no dashboard.
+The app's `AGENTS.md` covers each step on this page with commands to copy, including the migrations, the sign-in methods and the related records. A coding agent built the tasks app from that file alone, with no dashboard.
 
 ## Where it stops
 
-- A live list holds at most 500 rows, the oldest first. `Config.MaxRows` changes the limit. There is no paging yet.
-- Page writes reach PocketBase with no client IP or headers, so a collection rate limit such as `tasks:create` counts all page users as one client.
-- The sign-in page signs in with an email and a password only. It has no OAuth2 yet.
+- A live list holds at most 500 rows, also when it shows them a page at a time. `Config.MaxRows` changes the limit.
+- Each open page that expands a relation costs one more database query for each change.
 - PocketBase runs on one server with SQLite. It is pre-1.0, with no promise of backward compatibility, and one volunteer maintains it. lvtpb pins an exact version.
 
 The full reference is `go doc -all github.com/livetemplate/lvt/lvtpb`.
