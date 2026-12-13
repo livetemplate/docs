@@ -29,7 +29,8 @@ You need lvt v0.6.0 or later and Go 1.27. With `GOTOOLCHAIN=auto`, the default, 
 ```sh
 lvt new todos --pocketbase
 cd todos
-go run . superuser upsert admin@example.com YOUR-PASSWORD
+go run . superuser upsert \
+  admin@example.com YOUR-PASSWORD
 go run . serve
 ```
 
@@ -45,16 +46,43 @@ The app runs at `http://127.0.0.1:8090`, and the dashboard at `http://127.0.0.1:
 Make a `tasks` collection in the dashboard. Under `go run`, each change in the dashboard writes a migration into `pb_migrations/` by itself. You can also write the migration yourself. This one makes each task belong to the user who adds it:
 
 ```go
-tasks := core.NewBaseCollection("tasks")
-owner := types.Pointer("owner = @request.auth.id")
-tasks.ListRule, tasks.ViewRule, tasks.DeleteRule = owner, owner, owner
-tasks.CreateRule = types.Pointer("@request.auth.id != '' && owner = @request.auth.id")
-tasks.UpdateRule = types.Pointer("owner = @request.auth.id && (@request.body.owner:isset = false || @request.body.owner = @request.auth.id)")
+tasks := core.NewBaseCollection(
+    "tasks",
+)
+owner := types.Pointer(
+    "owner = @request.auth.id",
+)
+tasks.ListRule = owner
+tasks.ViewRule = owner
+tasks.DeleteRule = owner
+tasks.CreateRule = types.Pointer(
+    "@request.auth.id != '' && " +
+        "owner = @request.auth.id",
+)
+tasks.UpdateRule = types.Pointer(
+    "owner = @request.auth.id && (" +
+        "@request.body.owner:isset" +
+        " = false || " +
+        "@request.body.owner" +
+        " = @request.auth.id)",
+)
 tasks.Fields.Add(
-    &core.TextField{Name: "title", Required: true},
+    &core.TextField{
+        Name:     "title",
+        Required: true,
+    },
     &core.BoolField{Name: "done"},
-    &core.RelationField{Name: "owner", CollectionId: users.Id, MaxSelect: 1, Required: true, CascadeDelete: true},
-    &core.AutodateField{Name: "created", OnCreate: true},
+    &core.RelationField{
+        Name:          "owner",
+        CollectionId:  users.Id,
+        MaxSelect:     1,
+        Required:      true,
+        CascadeDelete: true,
+    },
+    &core.AutodateField{
+        Name:     "created",
+        OnCreate: true,
+    },
 )
 ```
 
@@ -72,14 +100,27 @@ The command writes `pages/tasks.tmpl`: a form that adds a task, and a live list 
 <ul id="tasks">
   {{range $row := .Live.tasks}}
   <li data-key="{{$row.id}}">
-    <form method="post" lvt-on:change="update">
-      <input type="hidden" name="id" value="{{$row.id}}">
-      <input name="title" value="{{$row.title}}">
-      <input type="hidden" name="done" value="false">
-      <label><input type="checkbox" name="done" {{if $row.done}}checked{{end}}> done</label>
+    <form method="post"
+          lvt-on:change="update">
+      <input type="hidden" name="id"
+             value="{{$row.id}}">
+      <input name="title"
+             value="{{$row.title}}">
+      <input type="hidden" name="done"
+             value="false">
+      <label>
+        <input type="checkbox"
+          name="done" {{if $row.done}}
+          checked{{end}}>
+        done
+      </label>
       <time>{{$row.created}}</time>
-      <button name="update">Save</button>
-      <button name="delete">Delete</button>
+      <button name="update">
+        Save
+      </button>
+      <button name="delete">
+        Delete
+      </button>
     </form>
   </li>
   {{end}}
@@ -134,12 +175,22 @@ A named query can expand a relation field, as `?expand=` does in PocketBase's RE
 ```go
 lvtpb.Register(app, lvtpb.Config{
     Pages: pages,
-    Live:  lvtpb.Queries{"board": lvtpb.Query("tasks").Expand("owner")},
+    Live: lvtpb.Queries{
+        "board": lvtpb.Query("tasks").
+            Expand("owner"),
+    },
 })
 ```
 
 ```html
-{{range .Live.board}}<li data-key="{{.id}}">{{.title}} · {{with .expand}}{{with .owner}}{{.name}}{{end}}{{end}}</li>{{end}}
+{{range .Live.board}}
+<li data-key="{{.id}}">
+  {{.title}} ·
+  {{with .expand}}{{with .owner}}
+  {{.name}}
+  {{end}}{{end}}
+</li>
+{{end}}
 ```
 
 A related record shows only to users that its collection's view rule lets see it. The view rule of `users` lets each user view only themselves, so other users see a task without its owner until you loosen that rule. When a related record changes, such as a user's new name, the rows that point at it update in every open page.
@@ -149,11 +200,24 @@ A related record shows only to users that its collection's view rule lets see it
 `PageSize` makes a named query show a page of rows, and a "Show more" form shows the next page. The example's `/board` shows 10 tasks at a time, newest first:
 
 ```go
-Live: lvtpb.Queries{"board": lvtpb.Query("tasks").Expand("owner").Sort("-created").PageSize(10)},
+Live: lvtpb.Queries{
+    "board": lvtpb.Query("tasks").
+        Expand("owner").
+        Sort("-created").
+        PageSize(10),
+},
 ```
 
 ```html
-{{if index .More "board"}}<form method="post"><input type="hidden" name="list" value="board"><button name="show-more">Show more</button></form>{{end}}
+{{if index .More "board"}}
+<form method="post">
+  <input type="hidden" name="list"
+         value="board">
+  <button name="show-more">
+    Show more
+  </button>
+</form>
+{{end}}
 ```
 
 The form posts the list's name in the `list` field. `.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up. The session keeps the number of rows shown, so the form also works with JavaScript off, and a reload keeps the rows already shown.
@@ -165,20 +229,30 @@ A page can also show a view collection as `.Live.<name>`. It updates when a reco
 A button whose name matches no built-in action calls a Go method on the page's controller. `<button name="clear-done">` calls `ClearDone`. Its reads and writes go through the collection rules as the signed-in user:
 
 ```go
-type tasksController struct{ lvtpb.Page }
+type tasksController struct {
+    lvtpb.Page
+}
 
-func (c *tasksController) ClearDone(s lvtpb.State, ctx *livetemplate.Context) (lvtpb.State, error) {
+func (c *tasksController) ClearDone(
+    s lvtpb.State,
+    ctx *livetemplate.Context,
+) (lvtpb.State, error) {
     recs := c.As(ctx)
-    done, err := recs.Find("tasks", "done = true")
+    done, err := recs.Find(
+        "tasks", "done = true")
     if err != nil {
         return s, err
     }
     for _, r := range done {
-        if err := recs.Delete("tasks", r["id"].(string)); err != nil {
+        id := r["id"].(string)
+        err = recs.Delete("tasks", id)
+        if err != nil {
             return s, err
         }
     }
-    ctx.SetFlash("success", fmt.Sprintf("Cleared %d tasks", len(done)))
+    msg := fmt.Sprintf(
+        "Cleared %d tasks", len(done))
+    ctx.SetFlash("success", msg)
     return s, nil
 }
 ```

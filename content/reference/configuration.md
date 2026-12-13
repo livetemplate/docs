@@ -101,7 +101,7 @@ export LVT_WS_BUFFER_SIZE=100
 | Option | Default | Effect |
 |---|---|---|
 | `WithAllowedOrigins(origins)` | Same origin only | The `Origin` values that may open a WebSocket or post an action |
-| `WithTrustForwardedHeaders(trust)` | `true` | Whether the same-origin comparison reads the scheme from `X-Forwarded-Proto` and `Forwarded`. Set `false` when no proxy sits in front. |
+| `WithTrustForwardedHeaders(trust)` | `true` | Whether the same-origin comparison reads the scheme from `X-Forwarded-Proto` and `Forwarded`. [`SignIn`](/reference/authentication#signing-in-and-out) reads the same setting for `Secure`. Set `false` when no proxy sits in front. |
 | `WithPermissiveOriginCheck()` | Off | Lets every origin through, with none of dev mode's other effects |
 
 [Cross-site requests](/reference/authentication#cross-site-requests) lists the order the rules apply in.

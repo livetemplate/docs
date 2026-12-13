@@ -15,6 +15,8 @@ import (
 // This is a singleton that persists across sessions.
 type AuthController struct {
 	tokens *tokenStore
+	// auth reads, sets and removes the sign-in cookie.
+	auth *livetemplate.CookieAuthenticator
 	// live is the handler this controller runs in. Handler sets it after
 	// tmpl.Handle returns, and SignOutEverywhere closes connections with it.
 	live livetemplate.LiveHandler
@@ -72,17 +74,8 @@ func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (Auth
 	if err != nil {
 		return state, err
 	}
-	err = ctx.SetCookie(&http.Cookie{
-		Name:     sessionCookie,
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   false, // Set to true in production with HTTPS
-		SameSite: http.SameSiteStrictMode,
-		MaxAge:   3600, // 1 hour
-	})
-	if err != nil {
-		return state, fmt.Errorf("failed to set cookie: %w", err)
+	if err := c.auth.SignIn(ctx, token); err != nil {
+		return state, fmt.Errorf("failed to sign in: %w", err)
 	}
 
 	// Reload self (POST-Redirect-GET). The empty target is emitted as a
@@ -96,13 +89,13 @@ func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (Auth
 // <<< region:login
 
 // >>> region:logout
-// Logout signs out this browser: it forgets the token and deletes the cookie.
+// Logout signs out this browser: it forgets the token and removes the cookie.
 func (c *AuthController) Logout(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
 	if cookie, err := ctx.GetCookie(sessionCookie); err == nil {
 		c.tokens.revoke(cookie.Value)
 	}
-	if err := ctx.DeleteCookie(sessionCookie); err != nil {
-		return state, fmt.Errorf("failed to delete cookie: %w", err)
+	if err := c.auth.SignOut(ctx); err != nil {
+		return state, fmt.Errorf("failed to sign out: %w", err)
 	}
 
 	// Reload self: the login form renders again at the same mount.
@@ -118,8 +111,8 @@ func (c *AuthController) Logout(state AuthState, ctx *livetemplate.Context) (Aut
 func (c *AuthController) SignOutEverywhere(state AuthState, ctx *livetemplate.Context) (AuthState, error) {
 	username := ctx.UserID()
 	c.tokens.revokeUser(username)
-	if err := ctx.DeleteCookie(sessionCookie); err != nil {
-		return state, fmt.Errorf("failed to delete cookie: %w", err)
+	if err := c.auth.SignOut(ctx); err != nil {
+		return state, fmt.Errorf("failed to sign out: %w", err)
 	}
 	if err := c.live.Close(livetemplate.UserTopic(username), "signed out"); err != nil {
 		return state, err
