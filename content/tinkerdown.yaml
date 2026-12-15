@@ -161,6 +161,8 @@ navigation:
     pages:
       - title: "Runnable Examples"
         path: "recipes/apps/index.md"
+      - title: "Reading List"
+        path: "recipes/apps/reading-list.md"
       - title: "Todos"
         path: "recipes/todos/index.md"
       - title: "Login"

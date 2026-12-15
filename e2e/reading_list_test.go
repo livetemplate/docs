@@ -131,3 +131,36 @@ func TestReadingListOnLanding(t *testing.T) {
 		t.Errorf("list after searching \"interp\" = %q, want only %q", list, title)
 	}
 }
+
+// TestReadingListRecipe asserts the landing page links to the recipe for the
+// app it runs, and that the recipe page shows the app and its source.
+func TestReadingListRecipe(t *testing.T) {
+	ctx, cancel := newCtx(t)
+	defer cancel()
+	consoleErrs := captureConsoleErrors(ctx)
+
+	const recipe = "/recipes/apps/reading-list"
+	var path, h1, page string
+	if err := chromedp.Run(ctx,
+		chromedp.Navigate(baseURL()+"/"),
+		chromedp.WaitVisible(".hero", chromedp.ByQuery),
+		chromedp.Click(`main a[href="`+recipe+`"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`.tinkerdown-embed-lvt[data-embed-path="/apps/reading-list/"] input[name="title"]`, chromedp.ByQuery),
+		chromedp.Location(&path),
+		chromedp.Text("h1", &h1, chromedp.ByQuery),
+		chromedp.Text("body", &page, chromedp.ByQuery),
+	); err != nil {
+		t.Fatalf("open the recipe from the landing: %v\nconsole: %v", err, consoleErrs())
+	}
+	if !strings.HasSuffix(path, recipe) {
+		t.Errorf("landing link opened %q, want a URL that ends in %q", path, recipe)
+	}
+	if !strings.Contains(h1, "Reading List") {
+		t.Errorf("recipe h1 = %q, want it to contain \"Reading List\"", h1)
+	}
+	for _, want := range []string{`lvt-mod:debounce="300"`, "func (s State) Shown() []string", "func (c *Controller) Search", "AnonymousAuthenticator{}"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("recipe page does not show %q from the app's source", want)
+		}
+	}
+}

@@ -124,3 +124,47 @@ func TestDocsIASectionPages(t *testing.T) {
 		})
 	}
 }
+
+// TestLandingGetStartedOpensIntroduction asserts every "Get started" button on
+// the landing opens the first Learn page. A link to a later page makes a new
+// reader skip the pages before it.
+func TestLandingGetStartedOpensIntroduction(t *testing.T) {
+	ctx, cancel := newCtx(t)
+	defer cancel()
+
+	const want = "/getting-started/introduction"
+	const buttons = `[...document.querySelectorAll('a.btn-primary')].filter(a => a.textContent.trim().startsWith('Get started'))`
+
+	var hrefs []string
+	if err := chromedp.Run(ctx,
+		chromedp.Navigate(baseURL()+"/"),
+		chromedp.WaitVisible(".hero", chromedp.ByQuery),
+		chromedp.Evaluate(buttons+`.map(a => a.getAttribute('href'))`, &hrefs),
+	); err != nil {
+		t.Fatalf("load landing: %v", err)
+	}
+	if len(hrefs) != 3 {
+		t.Fatalf("landing has %d \"Get started\" buttons, want 3 (header, hero, closing): %v", len(hrefs), hrefs)
+	}
+	for i, got := range hrefs {
+		if got != want {
+			t.Errorf("\"Get started\" button %d href = %q, want %q", i, got, want)
+		}
+	}
+
+	var path, h1 string
+	if err := chromedp.Run(ctx,
+		chromedp.Evaluate(buttons+`[1].click()`, nil),
+		chromedp.WaitVisible(".nav-section-title", chromedp.ByQuery),
+		chromedp.Location(&path),
+		chromedp.Text("h1", &h1, chromedp.ByQuery),
+	); err != nil {
+		t.Fatalf("click the hero \"Get started\" button: %v", err)
+	}
+	if !strings.HasSuffix(path, want) {
+		t.Errorf("hero \"Get started\" opened %q, want a URL that ends in %q", path, want)
+	}
+	if !strings.Contains(h1, "Introduction") {
+		t.Errorf("page after \"Get started\" has h1 %q, want it to contain \"Introduction\"", h1)
+	}
+}

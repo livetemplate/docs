@@ -1,11 +1,15 @@
 ---
 title: "App Recipes"
-description: "Runnable LiveTemplate apps: chat, a seat picker, todos, login, a notepad, a file tree and two upload apps."
+description: "Runnable LiveTemplate apps: a reading list, chat, a seat picker, todos, login, a notepad, a file tree and two upload apps."
 ---
 
 # App Recipes
 
 Whole apps you can run, each with its source in [`examples/`](https://github.com/livetemplate/docs/tree/main/examples) beside its page. Pick the one closest to what you're building.
+
+## Forms
+
+- [Reading List](/recipes/apps/reading-list) — the app on the landing page: a plain form and a search box.
 
 ## Sync across tabs and users
 
