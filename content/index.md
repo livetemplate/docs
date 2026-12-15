@@ -19,7 +19,7 @@ layout: landing
     <a href="/recipes/">Recipes</a>
     <a href="/reference/api">Reference</a>
     <a href="https://github.com/livetemplate/livetemplate">GitHub</a>
-    <a class="btn btn-primary" href="/getting-started/install">Get started</a>
+    <a class="btn btn-primary" href="/getting-started/introduction">Get started</a>
   </nav>
 </div></header>
 
@@ -34,7 +34,7 @@ layout: landing
     <p class="sub">You write the page in plain HTML and the logic in Go methods. For behavior that HTML cannot express, for example a debounce, you use custom HTML attributes (<code>lvt-*</code>).</p>
     <p class="sub">Like Phoenix LiveView, the server sends only what changed.</p>
     <div class="cta-row">
-      <a class="btn btn-primary" href="/getting-started/install">Get started →</a>
+      <a class="btn btn-primary" href="/getting-started/introduction">Get started →</a>
       <code class="get">go get github.com/livetemplate/livetemplate</code>
     </div>
   </div>
@@ -81,6 +81,8 @@ layout: landing
 }</code></pre>
     </div>
   </div>
+
+  <p class="note"><a href="/recipes/apps/reading-list">The reading list, step by step</a></p>
 
 </section>
 
@@ -186,7 +188,7 @@ layout: landing
     <h2>Get started</h2>
 <pre class="install">$ go get github.com/livetemplate/livetemplate</pre>
     <div class="cta-row">
-      <a class="btn btn-primary" href="/getting-started/install">Get started →</a>
+      <a class="btn btn-primary" href="/getting-started/introduction">Get started →</a>
     </div>
     <p class="note">LiveTemplate is in alpha. The core works and has tests. The API can change before v1.0.</p>
   </div>
