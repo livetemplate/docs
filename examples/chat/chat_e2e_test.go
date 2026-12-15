@@ -358,6 +358,45 @@ func TestChatE2E(t *testing.T) {
 		t.Logf("✅ Multiple message send test passed")
 	})
 
+	t.Run("Tab_Title", func(t *testing.T) {
+		// The title counts the messages. It changes in this tab after its own
+		// send, and in another tab of the same browser when that tab gets the
+		// message as a push, with no reload.
+		if err := chromedp.Run(browserCtx, waitFor(`document.title === "(3) Chat — LiveTemplate"`, 5*time.Second)); err != nil {
+			var title string
+			_ = chromedp.Run(browserCtx, chromedp.Title(&title))
+			t.Fatalf("title after three messages: %q (%v)", title, err)
+		}
+		other, cancelOther := chromedp.NewContext(browserCtx)
+		defer cancelOther()
+		if err := chromedp.Run(other,
+			chromedp.Navigate(chromeTestURL),
+			chromedp.WaitVisible(`[data-lvt-id]`, chromedp.ByQuery),
+			waitFor(`typeof window.liveTemplateClient !== 'undefined'`, 5*time.Second),
+			waitFor(`document.title === "(3) Chat — LiveTemplate"`, 5*time.Second),
+			chromedp.Evaluate(`window.__noReload = true`, nil),
+		); err != nil {
+			t.Fatalf("second tab: %v", err)
+		}
+		if err := chromedp.Run(browserCtx,
+			chromedp.SetValue(`input[name="message"]`, "Fourth message", chromedp.ByQuery),
+			chromedp.Click(`form[name="send"] button[type="submit"]`, chromedp.ByQuery),
+			waitFor(`document.title === "(4) Chat — LiveTemplate"`, 5*time.Second),
+		); err != nil {
+			t.Fatalf("send a fourth message: %v", err)
+		}
+		var kept bool
+		if err := chromedp.Run(other,
+			waitFor(`document.title === "(4) Chat — LiveTemplate"`, 5*time.Second),
+			chromedp.Evaluate(`window.__noReload === true`, &kept),
+		); err != nil || !kept {
+			var title string
+			_ = chromedp.Run(other, chromedp.Title(&title))
+			t.Fatalf("second tab after the push: title %q, kept %v (%v)", title, kept, err)
+		}
+		t.Logf("✅ Tab title follows the message count in both tabs")
+	})
+
 	t.Run("WebSocket_Updates", func(t *testing.T) {
 		var finalHTML string
 

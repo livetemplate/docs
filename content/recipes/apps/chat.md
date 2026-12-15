@@ -36,6 +36,13 @@ The messages and the list of who is online sit on the [controller](/reference/co
 
 The join form shows until the tab has a user. `lvt-fx:scroll="bottom-sticky"` keeps the message list scrolled to the newest message.
 
+## The tab title counts the messages
+
+```html include="/examples/chat/chat.tmpl" lines="7"
+```
+
+The `<title>` reads `TotalMessages`, so after three messages the tab says "(3) Chat". When another tab sends a message, the update that brings it also brings the new title. The browser changes the tab title with no reload. A title with no template action never changes, so LiveTemplate never sends it.
+
 ## Rooms other people can join
 
 A room is a [named topic](/recipes/pubsub#allowing-a-named-topic). Subscribe to one instead of `SelfTopic()`, and every member of the room gets the publish, other people included:
