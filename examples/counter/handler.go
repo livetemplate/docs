@@ -48,8 +48,8 @@ func extractTemplate() string {
 
 // Handler returns the counter app as an http.Handler ready to mount.
 // AnonymousAuthenticator gives each browser its own session group so
-// public visitors get clean state on first visit; multi-tab broadcast
-// still works within a single browser via the shared cookie. Callers
+// public visitors get clean state on first visit. The tabs of one browser
+// share its cookie, so they show the same count. Callers
 // supply environment-specific options (origin allowlists, dev mode)
 // via opts — the recipe itself stays origin-agnostic so cmd/site can
 // pass production hosts and cmd/main.go can pass localhost-permissive

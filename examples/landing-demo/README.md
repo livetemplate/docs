@@ -10,16 +10,7 @@ Same code, three transports:
 
 - **Without JS**: form POST, page reloads with new state.
 - **With the JS client (fetch)**: same form POSTs via `fetch()`; the DOM is patched in place.
-- **With WebSocket**: actions ride the WS; other tabs in the same browser session sync automatically.
-
-## How cross-tab sync works
-
-Two pieces enable it:
-
-- `Count int \`lvt:"persist"\`` makes the field session-store backed, so it survives reconnects and is visible to every connection in the same session group.
-- The controller explicitly calls `ctx.BroadcastAction(...)` after counter mutations so peer tabs receive the same counter action and re-render.
-
-Without `BroadcastAction`, peer tabs would only see the latest value on their own next action or a full reload. Without `persist`, a full reload would not preserve the session count.
+- **With WebSocket**: actions ride the WS. The visitor's other open tabs follow, because `Count` has the `lvt:"persist,sync"` tag. The controller has no code for this.
 
 ## Run locally
 

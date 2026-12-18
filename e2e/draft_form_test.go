@@ -30,7 +30,9 @@ import (
 
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+
 	"github.com/livetemplate/livetemplate"
+	e2etest "github.com/livetemplate/lvt/testing"
 
 	draftform "github.com/livetemplate/docs/examples/draft-form"
 )
@@ -198,7 +200,7 @@ func TestDraftForm(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			network.Enable(),
-			serveCDNFromCache(ctx),
+			e2etest.ServeCDNFromCache(ctx),
 			chromedp.Navigate(serverURL),
 			chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
 			waitClientReady(),
@@ -245,7 +247,7 @@ func TestDraftForm(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			network.Enable(),
-			serveCDNFromCache(ctx),
+			e2etest.ServeCDNFromCache(ctx),
 			chromedp.Navigate(serverURL),
 			chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
 			waitClientReady(),
@@ -310,7 +312,7 @@ func TestDraftForm(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			network.Enable(),
-			serveCDNFromCache(ctx),
+			e2etest.ServeCDNFromCache(ctx),
 			chromedp.Navigate(serverURL),
 			chromedp.WaitVisible(`input[name="title"]`, chromedp.ByQuery),
 			waitClientReady(),

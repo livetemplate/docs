@@ -121,8 +121,8 @@ Name the action in the attribute. Without it, `lvt-el:addClass:on:pending` react
 | Grey out the form | A `<fieldset>`: no attribute, no Go |
 | A spinner or new text on one button | `lvt-el:*:on:{action}:pending` |
 | Loading the server knows about, so it can refuse a second click | A `Loading` field, cleared by [`Async`](/recipes/server-push) when the work ends |
-| The same, in the user's other tabs too | That field, plus a publish to the tabs ([Pubsub](/recipes/pubsub)) |
 | The same, after a reconnect | That field with an `lvt:"persist"` tag ([Sessions](/guides/sessions)) |
+| The same, in the user's other tabs too | That field with an `lvt:"persist,sync"` tag ([Sessions](/guides/sessions#fields-that-follow-the-other-tabs)) |
 
 The `lvt-el` state lives in one browser tab. A patch from the server doesn't wipe it, because the client puts the classes back after each update. But no other tab sees it, and the server can't read it.
 

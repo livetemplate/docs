@@ -109,6 +109,15 @@ Three places keep the text:
 | Nil | ✅ | `nil`, `([]string)(nil)`, `(*string)(nil)` | A nil pointer renders without a panic |
 | Empty collection | ✅ | `[]string{}`, `map[string]string{}` | |
 
+## The page title
+
+| Construct | Status | Example | Notes |
+|-----------|--------|---------|-------|
+| An action in `<title>` | ✅ | `<title>({{.Unread}}) Inbox</title>` | The tab title changes with each update that changes its text, from an action or a push. The title can come from a `{{block}}` that another file fills |
+| A `<title>` with no action | ✅ | `<title>Inbox</title>` | LiveTemplate never sends it again |
+
+The update carries the title only when its text changed, and the browser shows it as text. The [chat app](/recipes/apps/chat) counts its messages in the title.
+
 ## Template composition
 
 | Construct | Status | Notes |

@@ -95,7 +95,7 @@ func TestLogin_E2E(t *testing.T) {
 		var initialHTML string
 		err := chromedp.Run(ctx,
 			chromedp.Navigate(e2etest.GetChromeTestURL(serverPort)),
-			chromedp.WaitVisible(`h1`, chromedp.ByQuery),
+			e2etest.WaitForWebSocketReady(15*time.Second),
 			chromedp.OuterHTML(`body`, &initialHTML, chromedp.ByQuery),
 		)
 		if err != nil {
@@ -171,7 +171,7 @@ func TestLogin_E2E(t *testing.T) {
 		var html string
 		err := chromedp.Run(ctx,
 			chromedp.Navigate(e2etest.GetChromeTestURL(serverPort)),
-			chromedp.WaitVisible(`#username`, chromedp.ByQuery),
+			e2etest.WaitForWebSocketReady(15*time.Second),
 			chromedp.Clear(`#username`, chromedp.ByQuery),
 			chromedp.SendKeys(`#username`, "testuser", chromedp.ByQuery),
 			chromedp.Clear(`#password`, chromedp.ByQuery),
@@ -282,7 +282,7 @@ func TestLogin_E2E_SubpathMount(t *testing.T) {
 	var postLoginURL, html string
 	if err := chromedp.Run(ctx,
 		chromedp.Navigate(mountURL),
-		chromedp.WaitVisible(`#username`, chromedp.ByQuery),
+		e2etest.WaitForWebSocketReady(15*time.Second),
 		chromedp.SendKeys(`#username`, "testuser", chromedp.ByQuery),
 		chromedp.SendKeys(`#password`, "secret", chromedp.ByQuery),
 		chromedp.Click(`button[type="submit"]`, chromedp.ByQuery),

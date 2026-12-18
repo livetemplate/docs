@@ -90,6 +90,7 @@ func AssertPureState[T any](t *testing.T)
 | `AsState` | Wraps a struct pointer as a `State`, stored as JSON. Panics if the struct holds a dependency such as `*sql.DB`. |
 | `AssertPureState` | Fails the test if the state type holds a dependency. |
 | `lvt:"persist"` | Struct tag. The session store saves the field, so it survives a refresh. |
+| `lvt:"persist,sync"` | The same, and the field [follows the session's other open tabs](/guides/sessions#fields-that-follow-the-other-tabs). |
 
 ### Lifecycle methods
 
@@ -424,7 +425,7 @@ func (a *CookieAuthenticator) SignOut(ctx *Context) error
 ```go
 type SessionStore interface {
     Get(ctx context.Context, groupID string) interface{}
-    Set(ctx context.Context, groupID string, state interface{})
+    Set(ctx context.Context, groupID string, state interface{}) error
     Delete(ctx context.Context, groupID string)
     List(ctx context.Context) []string
 }

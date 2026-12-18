@@ -1,13 +1,29 @@
 ---
 title: "Sync across tabs and users"
-description: "Make one connection's action update other tabs and other users with Subscribe and Publish: which topic to use, the topic ACL, and a shared message log as the worked example."
+description: "How an action updates other tabs and other users: fields with the sync word, Subscribe and Publish for everything else, the topic ACL, and a shared message log as the worked example."
 ---
 
 # Sync across tabs and users
 
 Make one connection's action update other connections: the same user's other tabs, or other users in a room. Then build a message log that several authors share.
 
-## How an update reaches another tab
+## Two tabs, one counter
+
+<div class="recipe-pubsub-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
+
+```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="recipe-pubsub" height="200px"
+```
+
+```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="recipe-pubsub" height="200px"
+```
+
+</div>
+
+Click `+1` in either counter, and the other follows. The number is a field tagged `lvt:"persist,sync"`, and the `sync` word makes it [follow the session's other tabs](/guides/sessions#fields-that-follow-the-other-tabs).
+
+Use `Subscribe` and `Publish` for the rest: rows in a database, data on the controller, and other users.
+
+## How a publish reaches another tab
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
@@ -62,7 +78,7 @@ func (c *TodosController) RefreshTodos(state State, ctx *livetemplate.Context) (
 - **`ctx.SelfTopic()`** reaches the same user's tabs. For a signed-in user it resolves to `lvt:user:<userID>`, which spans their devices. For an anonymous visitor it resolves to `lvt:session:<groupID>`, the tabs of one browser ([Sessions](/guides/sessions) covers how a browser gets its group). It needs no ACL, and a connection can't subscribe to anyone else's `lvt:` topic.
 - **A topic you name**, such as `"announcements"` or `"room/42"`, reaches other sessions too: rooms, global feeds. Segments are letters, digits, `_` and `-`, separated by `/`. Admit it in the [topic ACL](#allowing-a-named-topic) first.
 
-Nothing crosses connections unless an action publishes to a topic, and a tab that never subscribed gets nothing. Check that first when a tab doesn't follow.
+Apart from `sync` fields, nothing crosses connections unless an action publishes to a topic, and a tab that never subscribed gets nothing. Check that first when a tab doesn't follow.
 
 </details>
 
@@ -76,20 +92,6 @@ Publish from actions, not `Mount`. `Mount` runs on every page load, so a `Publis
 A publish goes one hop. An action that runs because of a `Publish` can't publish again: the library drops that call and logs it, which stops one message from bouncing between peers forever.
 
 </details>
-
-## Two tabs, one counter
-
-<div class="recipe-pubsub-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
-
-```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="recipe-pubsub" height="200px"
-```
-
-```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" session="recipe-pubsub" height="200px"
-```
-
-</div>
-
-Click `+1` in either counter, and the other follows. Both subscribe to `SelfTopic()`, and the two embeds share one anonymous session, as two tabs of one browser would ([Sessions](/guides/sessions)).
 
 ## Allowing a named topic
 
@@ -142,7 +144,8 @@ A remount keeps the page's query params, so `ctx.GetString("board")` still retur
 
 | Need | Use |
 |---|---|
-| An action should update the user's other tabs | `Subscribe(ctx.SelfTopic())` in `Mount`, `Publish` from the action |
+| A state field should be the same in the session's other tabs | An [`lvt:"persist,sync"`](/guides/sessions#fields-that-follow-the-other-tabs) tag on the field |
+| An action changed other data, such as a database row, and the user's other tabs show it | `Subscribe(ctx.SelfTopic())` in `Mount`, `Publish` from the action |
 | An action should reach other sessions | `Subscribe` to a named topic the ACL admits, `Publish` to it |
 | The action should update only its own connection | Return the new state |
 | Data that `Mount` loads changed outside livetemplate | `Subscribe` in `Mount`, `handler.Remount(topic)` |
@@ -175,7 +178,7 @@ The join form gives way to the message list once the user picks a name.
 ```go include="/examples/patterns/state_realtime.go" region="pubsub-state"
 ```
 
-`Username` has no `lvt:"persist"` tag, so each tab keeps its own name; a persisted field is shared by every tab in the session ([Sessions](/guides/sessions)).
+`Username` has no `lvt:"persist"` tag, because a session has one saved copy of each field. With the tag, a reload of one tab would show the name that the other tab saved ([Sessions](/guides/sessions#fields-that-survive-a-reload)).
 
 ### The controller
 

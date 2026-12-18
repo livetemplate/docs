@@ -99,11 +99,9 @@ func main() {
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 	)))
 
-	// counter-basic is the no-pubsub counter — the homepage "Try it" demo
-	// and the first half of the Introduction. Same template/handler as counter, but
-	// its controller omits Subscribe/Publish, so the docs can introduce
-	// single-session reactivity first and layer cross-tab sync on top via
-	// /apps/counter/ as the "next level."
+	// counter-basic is the counter of the first half of the Introduction. Its
+	// count has no sync word, so each tab keeps its own. /apps/counter/ is the
+	// same app with that word, which the Introduction ends with.
 	mux.Handle("/apps/counter-basic/", http.StripPrefix("/apps/counter-basic", counterbasic.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 	)))

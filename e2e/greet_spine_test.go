@@ -10,12 +10,14 @@ package e2e
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -203,7 +205,7 @@ func TestSpineSelfTopicSync(t *testing.T) {
 	}
 
 	// Second tab in the same browser → same group. Stays open before the greet.
-	tabB, cancelB := newTab(ctxA)
+	tabB, cancelB := newTab(t, ctxA)
 	defer cancelB()
 	if err := chromedp.Run(tabB,
 		chromedp.Navigate(url),
@@ -246,13 +248,23 @@ func TestSpineCrossUserWall(t *testing.T) {
 	ctxB, cancelB := newCtx(t)
 	defer cancelB()
 
-	const name = "Crosby"
+	// The wall keeps its greetings, so a fixed name could be one from an earlier run.
+	name := fmt.Sprintf("Crosby%d", time.Now().UnixMilli())
 	url := baseURL() + "/apps/greet-wall/"
 	for label, ctx := range map[string]context.Context{"A": ctxA, "B": ctxB} {
+		frames := recordWSFrames(ctx)
+		defer func() {
+			if t.Failed() {
+				var html string
+				_ = chromedp.Run(ctx, chromedp.OuterHTML("html", &html, chromedp.ByQuery))
+				t.Logf("visitor %s\nWebSocket:\n%sHTML:\n%s", label, frames.dump(), html)
+			}
+		}()
 		if err := chromedp.Run(ctx,
+			network.Enable(),
 			chromedp.Navigate(url),
 			chromedp.WaitVisible(`input[name="name"]`, chromedp.ByQuery),
-			chromedp.Sleep(1400*time.Millisecond), // WebSocket connects
+			waitClientReady(),
 		); err != nil {
 			t.Fatalf("visitor %s connect: %v", label, err)
 		}
@@ -343,8 +355,10 @@ func serverPushTimeout() time.Duration {
 }
 
 // newTab opens a second tab in the same browser as parent (shared cookies).
-func newTab(parent context.Context) (context.Context, context.CancelFunc) {
+func newTab(t *testing.T, parent context.Context) (context.Context, context.CancelFunc) {
+	t.Helper()
 	ctx, cancel := chromedp.NewContext(parent)
 	tctx, tcancel := context.WithTimeout(ctx, 30*time.Second)
+	serveCDN(t, tctx)
 	return tctx, func() { tcancel(); cancel() }
 }

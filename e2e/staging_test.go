@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+	e2etest "github.com/livetemplate/lvt/testing"
 )
 
 func baseURL() string {
@@ -80,11 +81,23 @@ func newBrowser(t *testing.T) (context.Context, context.CancelFunc) {
 // newCtx returns a chromedp context with a sane per-test timeout so a
 // hung browser doesn't wedge the entire test run.
 func newCtx(t *testing.T) (context.Context, context.CancelFunc) {
+	t.Helper()
 	ctx, cancel := newBrowser(t)
 	timeoutCtx, timeoutCancel := context.WithTimeout(ctx, 45*time.Second)
+	serveCDN(t, timeoutCtx)
 	return timeoutCtx, func() {
 		timeoutCancel()
 		cancel()
+	}
+}
+
+// serveCDN serves the pages' CDN files from this process. Each test starts a
+// browser with an empty cache, and one failed request for the client script
+// leaves a page that looks right and never gets an update.
+func serveCDN(t *testing.T, ctx context.Context) {
+	t.Helper()
+	if err := chromedp.Run(ctx, e2etest.ServeCDNFromCache(ctx)); err != nil {
+		t.Fatalf("start the browser: %v", err)
 	}
 }
 

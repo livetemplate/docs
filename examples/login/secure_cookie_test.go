@@ -98,8 +98,8 @@ func TestLogin_SecureCookie(t *testing.T) {
 	if err := chromedp.Run(b.ctx, security.SetIgnoreCertificateErrors(true)); err != nil {
 		t.Fatal(err)
 	}
-	// The client is ready before the test types, so its first update cannot
-	// replace the form under the keys.
+	// The client disables the form until its first update, so the test types
+	// after that.
 	if err := chromedp.Run(b.ctx,
 		chromedp.Navigate(httpsURL),
 		e2etest.WaitForWebSocketReady(15*time.Second),

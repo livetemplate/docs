@@ -100,7 +100,8 @@ The page loads over HTTP, then the client opens a WebSocket ([Transports and no 
 | Form POST over HTTP, with or without JavaScript | `Mount`, then the action | none |
 | WebSocket connects | `Mount`, then `OnConnect` | `ctx.IsNewConnect()` or `ctx.IsReconnect()` |
 | Action over the WebSocket | the action only | none |
-| Navigate to a new query string | `Mount` | none ([Navigation](/reference/navigate)) |
+| Another tab of the session changed an `lvt:"persist,sync"` field ([Sessions](/guides/sessions#fields-that-follow-the-other-tabs)) | `Mount` | The one that was true when this WebSocket connected |
+| Navigate to a new query string ([Navigation](/reference/navigate)) | `Mount` | The one that was true when this WebSocket connected |
 | WebSocket closes | `OnDisconnect` | — |
 
 All three lifecycle methods are optional. `Mount` runs most often, so keep it cheap.
@@ -123,7 +124,7 @@ func (c *TodoController) Mount(state TodoState, ctx *livetemplate.Context) (Todo
 }
 ```
 
-Load what the page needs here. A `Mount` error on a page load answers with HTTP 500. `Mount` is also where a connection signs up for other tabs' updates ([Sync across tabs and users](/recipes/pubsub)).
+Load what the page needs here. A `Mount` error on a page load answers with HTTP 500. `Mount` is also where a connection subscribes to a topic ([Sync across tabs and users](/recipes/pubsub)).
 
 <details class="more">
 <summary>Why not check ctx.Action() == ""</summary>

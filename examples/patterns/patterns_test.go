@@ -560,15 +560,6 @@ func TestBulkUpdate(t *testing.T) {
 	})
 
 	t.Run("Submit_With_No_Changes", func(t *testing.T) {
-		// PRE-EXISTING FLAKE — fails identically in upstream
-		// examples/patterns/patterns_test.go. The flash element
-		// stickiness from the previous Toggle_And_Update subtest
-		// appears to race with the new "info" flash this subtest
-		// expects. Tracking as a follow-up; not a B2 regression.
-		// Re-enable once the flash-state race is fixed in the
-		// patterns app or the test isolates per-subtest setup.
-		t.Skip("known pre-existing flake — see comment")
-
 		// Clicking Update without toggling anything should report
 		// "No changes" instead of a spurious "Updated N user(s)" count.
 		err := chromedp.Run(ctx,

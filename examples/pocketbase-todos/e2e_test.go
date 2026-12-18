@@ -190,7 +190,7 @@ func waitReady() chromedp.Action {
 func signUp(s *server, email string) chromedp.Tasks {
 	return chromedp.Tasks{
 		chromedp.Navigate(chromeURL(s, "/signup")),
-		chromedp.WaitVisible(`input[name="email"]`, chromedp.ByQuery),
+		waitReady(),
 		chromedp.SendKeys(`input[name="email"]`, email, chromedp.ByQuery),
 		chromedp.SendKeys(`input[name="password"]`, "password-123", chromedp.ByQuery),
 		chromedp.SendKeys(`input[name="passwordConfirm"]`, "password-123", chromedp.ByQuery),

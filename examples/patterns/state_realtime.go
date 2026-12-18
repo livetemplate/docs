@@ -19,12 +19,8 @@ type MultiUserSyncState struct {
 type PubSubState struct {
 	Title    string
 	Category string
-	// Username is intentionally NOT lvt:"persist" — persist storage is keyed
-	// by session group (state.go:1421 SessionStore.Set(ctx, groupID, ...)),
-	// so persisting it would force every tab in the same browser to share a
-	// single Username. The whole point of the demo is letting two tabs join
-	// as different users; per-connection state is what makes that work.
-	// Reconnect Recovery (#29) covers the persist scenario instead.
+	// Username has no lvt:"persist" tag: a session has one saved copy of each
+	// field, so a tab that reloads would take the name of the other tab.
 	Username string
 	Messages []PubSubMessage
 }
