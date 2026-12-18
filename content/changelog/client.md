@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/client"
 source_path: "CHANGELOG.md"
-source_ref: "v0.27.1"
-source_commit: "8c8cab3d08aafea34208724522f9bc0ad319b782"
+source_ref: "v0.37.0"
+source_commit: "b46ff6cfcc96f6a2a5908ea4811559250d29d1e0"
 ---
 
 # Changelog
@@ -12,6 +12,79 @@ All notable changes to @livetemplate/client will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.37.0] - 2026-12-18
+
+### Changes
+
+- fix: a successful submit unticks the checkboxes the user ticked (#191) (9d9ff25)
+
+
+
+## [v0.36.2] - 2026-12-18
+
+### Changes
+
+- fix: a successful submit clears a field the render moved into a new form (#189) (4d6e2a9)
+
+
+
+## [v0.36.1] - 2026-12-18
+
+### Changes
+
+- fix: typed values survive an element inserted mid-form (#188) (262fe68)
+
+
+
+## [v0.33.1] - 2026-12-15
+
+### Changes
+
+- feat: set the page title from an update's "title" field (#187) (42a6e97)
+
+
+
+## [v0.33.0] - 2026-12-13
+
+### Changes
+
+- fix: keep a keyed range's rows when the same update adds content before it (#186) (95de74b)
+
+
+
+## [v0.30.0] - 2026-12-08
+
+### Changes
+
+- feat: warn in debug mode when two elements share a key (c4f8fc6)
+- fix: an unknown lvt-fx:animate mode no longer blocks a later correction (#184) (d0a1f98)
+
+
+
+## [v0.29.3] - 2026-12-07
+
+### Changes
+
+- fix: a form with a control named reset no longer stays locked (#183) (41a2d36)
+
+
+
+## [v0.29.2] - 2026-12-06
+
+### Changes
+
+- fix: keep the submit lock on when a render lands mid-request (#182) (23ebf5c)
+
+
+
+## [v0.29.1] - 2026-12-04
+
+### Changes
+
+- lvt-guard, and a range insert that adopts an existing row (#180) (c45ccf9)
+
+
 
 ## [v0.27.1] - 2026-12-03
 
