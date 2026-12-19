@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/livetemplate"
 source_path: "CHANGELOG.md"
-source_ref: "v0.28.0"
-source_commit: "811e296dfe1c29ac650112db91cbc134c632a4ed"
+source_ref: "v0.39.3"
+source_commit: "fff03f55678b7a9b2acc3f8caa4d84f712025329"
 ---
 
 # Changelog
@@ -12,6 +12,278 @@ All notable changes to LiveTemplate will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.39.3] - 2026-12-19
+
+### Fixed
+
+- **A list item is no longer left on the page after an update.** A fixed attribute in a `{{range}}` body, such as `data-testid="list"` or `id="list"`, was read as the item's key, because only the text `id="` was looked for. The item was then keyed by the first value after it. When that value was a nested list, the server removed an item the client could not find, and the page showed the old item and the new one. Now only an attribute with a template value, such as `data-key="{{.ID}}"`, is a key.
+- **Rows with only a fixed attribute need a `data-key` for small updates.** Some of them were keyed by their first value by accident. They now have no key, like any other row without one, so a change sends the whole row. Add `data-key="{{.ID}}"` to send only what changed.
+
+## [v0.39.2] - 2026-12-19
+
+### Fixed
+
+- **A WebSocket handshake sets the session cookie.** The handler set the `livetemplate-id` cookie before the upgrade, but the upgrade wrote its own response and left the cookie out. A browser whose first request to the app was a WebSocket, as with a page that another server rendered, held no cookie and got a new session on every connect. The handshake now carries the cookies set before the upgrade.
+
+## [v0.39.1] - 2026-12-19
+
+### Fixed
+
+- **A WebSocket connect no longer stalls for 2 seconds when the Redis connection is replaced.** A subscribe that was waiting for Redis to confirm it on the old connection waited the full 2 seconds before it tried the new one, which delayed the first render. It now moves to the new connection at once.
+
+## [v0.39.0] - 2026-12-19
+
+### Added
+
+- **`WithNotFoundHandler` shows your own 404 page.** It answers a Mount that returns `ErrNotFound` on a page load, and an HTTP POST that `WithActionGuard` refuses with `ErrNotFound`, in place of Go's plain "404 page not found". The response stays a 404 whatever status the handler writes, and headers set before it, such as a cookie from Mount, stay. A request that asks for JSON, as the client's fetch calls do, still gets the plain 404.
+- **`WithStaticPage()` renders a template as a plain page.** `Execute` leaves out the live wrapper, so the client does not connect. Use it for a page that never updates, such as a 404 page in the app's layout. Without it, the client opens a WebSocket for the missing address and its loading bar never ends.
+
+## [v0.38.0] - 2026-12-18
+
+### Changed
+
+- **Breaking: a field asks for tab sync with `lvt:"persist,sync"`.** From v0.35.0 to v0.37.2 every `lvt:"persist"` field followed the session's other open tabs. Values that belong to one tab followed too, such as a search or the row that a delete dialog asks about. Now `lvt:"persist"` only saves the field, as it did before v0.35.0. Add the word `sync` to each field that must follow. A tab that follows takes only those fields and keeps its own value of the others.
+- **An unknown word in the tag no longer drops the field.** `lvt:"persist,snyc"` still saves the field, and one warning in the log shows the tag and the words it accepts.
+
+### Removed
+
+- **Breaking: `WithTabSyncDisabled()`.** Delete the call. No field syncs without the `sync` word.
+
+## [v0.37.2] - 2026-12-18
+
+### Fixed
+
+- **A message published right after a WebSocket connects is no longer lost with Redis.** The Redis broadcaster sent each per-connection SUBSCRIBE without waiting for Redis to confirm it. A server action or broadcast published from another instance in that moment could be dropped. Each subscribe now returns once Redis confirms it. If no confirmation arrives in 2 seconds, it logs a warning and continues as before.
+- **A server action delivered through Redis is no longer undone by the user's next action.** It ran outside the connection's event loop. The loop kept the old state, and the next client action started from it. It now runs in each connection's event loop, like group actions, topic actions and an in-process `TriggerAction`. A `ctx.Subscribe` inside such an action no longer stalls the Redis receive loop. As with other dispatched actions, a server action that returns an error leaves the state unchanged and sends no update.
+
+## [v0.37.1] - 2026-12-18
+
+### Fixed
+
+- **A successful submit unticks the checkboxes the user ticked.** The pinned client is now v0.37.0. After a successful submit the form resets, but a checkbox the user ticked stayed ticked and a radio group stayed on the user's choice. They now go back to what the server rendered. A failed submit still keeps them.
+
+## [v0.37.0] - 2026-12-18
+
+### Added
+
+- **`WithActionGuard(func(*Context) error)` checks every action a client sends.** It runs before each WebSocket action, HTTP POST action, and upload start and completion, and only for an action the controller has. A multipart POST passes it before any file part is staged. An error refuses the action: the method does not run and the state stays as it was. `ErrNotFound` answers an HTTP POST with 404; any other refusal shows as the `_general` error, and a WebSocket stays open. Mount, navigation and server-triggered actions are not guarded. See "Checking every action with one guard" in the controller reference.
+
+### Fixed
+
+- **Typed form values survive an element inserted mid-form.** The pinned client is now v0.36.2. When a re-render inserted an element in the middle of a form, such as a warning after a failed submit, the fields after it lost what the user typed. The client now pairs a named field by its name, and a field whose value attribute did not change keeps the user's text. A changed `value` attribute or `data-lvt-force-update` still applies the server's value.
+- **A client can no longer run `Mount`, `OnConnect` or `OnDisconnect` by naming it as an action.** They have the action signature, so `{"action":"mount"}` ran Mount. They are now never actions.
+
+## [v0.36.1] - 2026-12-17
+
+### Fixed
+
+- **A variable assigned inside a range or with keeps its value after it.** In `{{$seen := false}}{{range .Items}}{{$seen = true}}{{end}}{{if $seen}}…{{end}}`, the page's live tree treated `{{$seen = true}}` as a new variable inside the loop, so the `if` after it saw `false`, while html/template sees `true`. An assignment now sets the variable where it was declared, as text/template does, and a range whose body assigns builds its items in order. `{{$x := …}}` inside a range still declares a new variable.
+
+## [v0.36.0] - 2026-12-16
+
+### Added
+
+- **Mount on a page load can set cookies, redirect and answer 404.** Its context now carries the HTTP request and response, as an HTTP post action's does, so `ctx.SetCookie`, `ctx.Redirect` and an authenticator's `SignIn` work there. When Mount redirects, the page does not render. A new `livetemplate.ErrNotFound`, returned from Mount on a page load, makes the page answer 404 instead of 500. Mount on a POST and on the WebSocket is unchanged.
+
+### Changed
+
+- **`ctx.IsHTTP()` and `ctx.Request()` now answer for Mount on a page load too.** Code that used them to tell an action from Mount should ask `ctx.Action() != ""` instead.
+
+## [v0.35.0] - 2026-12-16
+
+### Added
+
+- **A `lvt:"persist"` field follows the session's other tabs.** When an action changes a persist field, every other open tab of the same session on the same path takes the new value and runs `Mount` again. An app no longer needs `Subscribe(SelfTopic())`, a `Publish` in each action and a sync action to keep a user's tabs in step. Untagged fields stay in their own tab, and a tab of another session or another path gets nothing. `Subscribe` and `Publish` are unchanged, for other users, other devices and data outside persist fields. See the session reference.
+- **`WithTabSyncDisabled()`** turns that off, so each tab keeps its own value until it reloads.
+
+### Changed
+
+- **Two tabs no longer hold different values of a persist field.** Before, a tab kept its own value until it reloaded. An app that relied on that passes `WithTabSyncDisabled()`.
+- **Breaking: `SessionStore.Set` returns an error.** A custom store must add the return value: `nil` when the state was stored. The library logs a failed save and does not tell the other tabs to read the store.
+
+### Fixed
+
+- **A Redis write that failed once is now sent again.** `RedisSessionStore` retried with an empty pipeline, so the retry sent nothing and reported success. The state was lost with no log line.
+- **A read from Redis no longer sees a half-written session.** `RedisSessionStore.Set` deletes the key and writes it again. Both now run in one transaction.
+- **A failed read from Redis is logged.** Before, the session looked empty and nothing said why.
+
+## [v0.34.1] - 2026-12-15
+
+### Fixed
+
+- **A range whose `{{else}}` is itself a range** now switches lists correctly. When the outer list emptied, the update reused the outer list's markup for the inner list's items, so the page showed the new values inside the old markup. The diff now sends the new range whole when the two ranges render different item templates.
+
+## [v0.34.0] - 2026-12-15
+
+### Added
+
+- **The page title updates live.** A full page whose `<title>` holds template actions, such as `<title>({{.Unread}}) Inbox</title>`, now sends the new title text in an update whenever an action or a push changes it, and the client sets `document.title`. A static title is never sent. Needs client 0.33.1, which this release pins. See the tree update specification, section 2.6.
+
+## [v0.33.1] - 2026-12-13
+
+### Fixed
+
+- **Client 0.33.0:** a keyed list no longer loses its rows when one update also adds content before it, such as a new card above a list of orders (livetemplate/client#186).
+
+## [v0.33.0] - 2026-12-13
+
+### Added
+
+- **`CookieAuthenticator.SignIn` and `SignOut`** set and remove the cookie
+  that the authenticator reads, so an app writes the cookie name once. The
+  cookie is always `HttpOnly`, `SameSite=Lax` and on `Path=/`, and it is
+  `Secure` on every HTTPS request. `WithAuthCookieMaxAge` sets its lifetime;
+  without it the browser drops the cookie when it closes. `SignOut` expires
+  the cookie with the same attributes, so it also removes a cookie whose
+  name starts with `__Host-` or `__Secure-`. Both methods return
+  `ErrNoHTTPContext` on a WebSocket action, and an error for a cookie name
+  or token that is not valid in a cookie.
+
+## [v0.32.0] - 2026-12-11
+
+### Changed
+
+- **`Close(UserTopic(id), reason)` ends every page of that user.** It used
+  to reach only pages that called `ctx.Subscribe(ctx.SelfTopic())`, so a
+  page that forgot the subscribe stayed open after a sign-out. With a
+  broadcaster, each signed-in connection now listens on its user topic's
+  channel, so a `Close` on one instance reaches the user's pages on the
+  others. Each instance holds one Redis channel for each signed-in user
+  it serves. `Publish` and `Remount` on a user topic still reach only
+  the pages that subscribed (#588).
+
+### Fixed
+
+- **A normal WebSocket close no longer logs a warning.** The socket was
+  closed twice: once when the connection was unregistered, and again by
+  the handler, which then logged `use of closed network connection`. The
+  handler now closes it only when it returns before registering (#586).
+- **"Client disconnected" logs the right count.** It is logged after the
+  connection is unregistered, so `remaining_connections` leaves out the
+  connection that closed (#585).
+
+## [v0.31.0] - 2026-12-10
+
+### Added
+
+- **`ctx.ConnectRequest()` returns the request that opened the page.** On
+  an HTTP request it is that GET or post. Over the WebSocket it is the
+  connection's upgrade request, for Mount on connect, every action, a
+  remount and a peer action on that connection. It gives the client's
+  address, headers and cookies where `ctx.Request()` is `nil`. Its body is
+  always empty, so reading it cannot take a form post from the action
+  (#587).
+
+### Fixed
+
+- **A full page's trailing `<script>` tags no longer reach live updates.**
+  The page wrapper ends before the `<script>` tags at the end of `<body>`,
+  but the first WebSocket update included them. The client then added a
+  second copy of each tag inside the wrapper. Live updates now stop where
+  the wrapper stops (#595).
+
+## [v0.30.2] - 2026-12-10
+
+### Added
+
+- **`SetFlashCookie(w, messages)` gives a page a flash message from a plain
+  `http.Handler`.** The handler calls it before it redirects to the page,
+  as an action calls `ctx.SetFlash` before `ctx.Redirect`. An OAuth2 return
+  route, for example, is a plain handler.
+
+## [v0.30.1] - 2026-12-09
+
+### Fixed
+
+- **A form post's field errors stay on the page when the client connects.**
+  A plain form post (for example with `lvt-form:no-intercept`) that failed
+  validation re-rendered the page with the errors inline. The page's
+  WebSocket then connected and rendered without them, so with JavaScript on
+  the errors vanished moments after they appeared. The connect now keeps
+  them, as it already kept the flash of a redirect.
+- **`ClientScriptURL` serves client v0.30.0**, which warns in debug mode
+  when two elements share a key, and no longer lets an unknown
+  `lvt-fx:animate` mode block a later correction.
+
+## [v0.30.0] - 2026-12-07
+
+### Added
+
+- **`Context.Request()`** returns the request of an action that arrived as an
+  HTTP POST, for the client's address and headers. It is nil on a WebSocket
+  action and in `Mount`.
+
+### Fixed
+
+- **A flash set before `ctx.Redirect` shows on the next page** (#589). It was
+  lost.
+- **`ClientScriptURL` serves client v0.29.3**, which keeps a form's submit
+  button locked when a render arrives while the request is still running,
+  and unlocks a form that has a control named `reset` (client v0.29.2 left
+  such a form locked after its first submit).
+
+## [v0.29.2] - 2026-12-06
+
+### Fixed
+
+- **`ClientScriptURL` serves client v0.29.1.** The pin was still on v0.27.1,
+  so pages on the documented `<script>` path missed client v0.29.1:
+  `lvt-guard`, and a range insert that adopts a keyed row the page already
+  made instead of showing it twice.
+- **A plain form post runs its button's action beside an empty input.** With
+  JavaScript off, a `<button name="add">` arrives as `add=`. When an input of
+  the form was also empty, core could not tell which field was the button, so
+  no action ran and the post redirected with no error. Of the empty fields,
+  the one that names an action of the controller is now the button.
+
+## [v0.29.1] - 2026-12-04
+
+### Fixed
+
+- **`Remount` works with `WithTopicACL`.** The re-run `Mount` had no HTTP
+  request, so a topic ACL refused its `Subscribe` to a developer topic, and
+  the remount failed with only a warning in the log. The ACL now gets the
+  connection's WebSocket upgrade request, as on connect.
+
+## [v0.29.0] - 2026-12-04
+
+### Added
+
+- **`NewCookieAuthenticator(name, lookup)`** identifies users by a token cookie
+  that the app's own sign-in sets. A signed-in user's group is `user:` plus
+  their ID; a signed-out request, or a token `lookup` rejects, gets the
+  anonymous group. A `lookup` error wrapping the new `ErrAuthUnavailable` fails
+  the request with 401 instead.
+- **`LiveHandler.Remount(topic)`** runs `Mount` again on every connection
+  subscribed to `topic` and sends the diff, so an app whose data changes
+  outside livetemplate loads it in `Mount` alone. The connection keeps its
+  query params. A full dispatch queue never drops a remount.
+- **`LiveHandler.Close(topic, reason)`** ends every connection subscribed to
+  `topic` with close code `WSCloseByServer` (4000), and closes the socket
+  itself if the client ignores the frame. It never goes through the dispatch
+  queue, so a busy page cannot miss it.
+- **`livetemplate.Stream(ctx, key, subscribe, apply)`** feeds the events of a
+  channel into one connection until it closes. livetemplate runs the read
+  loop, waits for room instead of dropping events, and a restarted key
+  replaces the old stream.
+- **`WithUploadResolver`** changes a declared upload's limits while the app
+  runs, from the next page load.
+
+### Changed
+
+- **`New` reads the `LVT_*` environment variables** before the options passed
+  in code. A variable that is not set changes nothing; an invalid one makes
+  `New` return an error.
+- **`LoadEnvConfig` defaults `ShutdownTimeout` to 0**, the same as `New`, not
+  30 seconds. Set `LVT_SHUTDOWN_TIMEOUT` to cap `Shutdown`.
+- **The `LiveHandler` interface gains `Remount` and `Close`.** A type that
+  implements or mocks `LiveHandler` must add both.
+- **`Publish` and `ctx.Publish` reject the reserved actions** `__remount__`
+  and `__close__`; use `Remount` and `Close`.
+- **An action error of type `map[string]error`** becomes field errors, one per
+  key, through wrapping too. ozzo-validation's `validation.Errors`, which
+  PocketBase returns, is such a type.
 
 ## [v0.28.0] - 2026-12-03
 
@@ -57,7 +329,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   summaries are recorded from the connect, dispatch, render and send paths. The
   summaries report real `_sum` and `_count` values, and durations under a
   millisecond no longer read as zero. See
-  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
+  [What Each Metric Counts](https://github.com/livetemplate/livetemplate/blob/v0.39.3/docs/guides/OBSERVABILITY.md#what-each-metric-counts).
 - **`IsNewConnect()` and `IsReconnect()` answer inside a `__navigate__`
   re-mount.** Both were false there. They now report how the WebSocket
   connected, as the godoc says. `IsInitialMount()` stays false.
@@ -768,7 +1040,7 @@ headline feature as unsupported.
 
 There is no dual-emit period. Operators must update dashboards, recording rules, and alert
 configurations in lockstep with the deploy. See the
-[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.28.0/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
+[Metric Migration section in OBSERVABILITY.md](https://github.com/livetemplate/livetemplate/blob/v0.39.3/docs/guides/OBSERVABILITY.md#metric-migration-v010x--v0110)
 for the sed one-liners.
 
 ### Terminology cleanup
