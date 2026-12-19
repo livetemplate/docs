@@ -5,8 +5,6 @@ description: "Debounced live search."
 
 # Active Search
 
-Type in the box and the server filters the contact list as you go.
-
 ```embed-lvt path="/apps/ui-patterns/search/active-search" upstream="http://localhost:9091" height="400px"
 ```
 
@@ -15,7 +13,7 @@ Type in the box and the server filters the contact list as you go.
 ```html include="/examples/patterns/templates/search/active-search.tmpl"
 ```
 
-The input has no event attribute. Its `value="{{.Query}}"` comes from the template, so the client wires it to the controller's [`Change`](/reference/controller-pattern#live-input-with-change) method. It sends `query` 300 ms after typing stops, and the table re-renders.
+The controller's [`Change`](/reference/controller-pattern#live-input-with-change) method receives `query` 300 ms after typing stops.
 
 ## Handler & state
 
@@ -25,11 +23,9 @@ The input has no event attribute. Its `value="{{.Query}}"` comes from the templa
 ```go include="/examples/patterns/state_search.go" region="active-search-state"
 ```
 
-`Mount` shows the whole directory on the first render. `Change` re-runs `searchContacts` when the message carries `query`.
-
 ## When to use
 
-- A list that's easier to filter by typing than to page through.
+- A list that is easier to filter by typing than to page through.
 - Matching that belongs on the server: a database query, normalising input, ranking.
 
 ## Next steps

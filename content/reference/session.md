@@ -4,7 +4,7 @@ title: "Session"
 
 # Session
 
-When the server saves and restores `lvt:"persist"` fields, the options of the two session stores, the contract for a store of your own, and what happens at a connection limit. [Sessions](/guides/sessions) explains session groups and the tag.
+[Sessions](/guides/sessions) explains session groups and the tag.
 
 ## When the server saves persisted fields
 
@@ -32,7 +32,7 @@ When no field carries the tag, the server never reads or writes the store.
 <details class="more">
 <summary>How the path check works</summary>
 
-The server compares the cleaned path of each `GET` with the path of the group's last `GET`, so `/posts/a/` and `/posts/a` count as the same path. The query string doesn't count. A request for an asset such as `favicon.ico` doesn't count either.
+The query string does not count.
 
 The last path lives in the process's memory. After a restart, the first `GET` restores whatever the store holds, on any path.
 
@@ -65,11 +65,11 @@ A store of your own must keep these rules:
 
 | Rule | Reason |
 |---|---|
-| `Get` returns the same `[]byte` that `Set` received, or `nil` for a group it doesn't hold | The server passes the tagged fields to `Set` as JSON in a `[]byte`. If `Get` returns any other type, the server logs a warning and starts the group from fresh state on every request. |
+| `Get` returns the same `[]byte` that `Set` received, or `nil` for a group it does not hold | The server passes the tagged fields to `Set` as JSON in a `[]byte`. If `Get` returns any other type, the server logs a warning and starts the group from fresh state on every request. |
 | Every method is safe to call from several goroutines | Each connection in a group calls the store |
-| `List` returns every group the store still holds | When the state has tagged fields, the server calls it every 10 minutes and drops its cached HTTP template for each group that is missing |
-| `Set` returns `nil` only when it stored the state | On an error the server logs it, and the group's other tabs don't take the change |
-| `Set` accepts values that aren't `[]byte` | `SessionStoreHealthChecker` writes a struct to test the store |
+| `List` returns every group the store still holds | A group missing from the list loses its cached HTTP template |
+| `Set` returns `nil` only when it stored the state | On an error the server logs it, and the group's other tabs do not take the change |
+| `Set` accepts values that are not `[]byte` | `SessionStoreHealthChecker` writes a struct to test the store |
 
 ## `MemorySessionStore`
 
@@ -86,7 +86,7 @@ defer store.Close()
 | `WithCleanupTTL(ttl)` | 24 hours | The store removes a group that nothing has read or written for this long |
 | `WithCleanupInterval(interval)` | 1 hour | How often the store looks for idle groups |
 
-`Close()` stops the cleanup goroutine. Groups live in the process's memory, so a restart loses them and a second instance can't see them.
+`Close()` stops the cleanup. Groups live in the process's memory, so a restart loses them and a second instance cannot see them.
 
 ## `RedisSessionStore`
 
@@ -109,25 +109,15 @@ defer store.Close()
 
 | Method | Use |
 |---|---|
-| `Ping()` | Returns an error if Redis doesn't answer within a second |
+| `Ping()` | Returns an error if Redis does not answer within a second |
 | `PingContext(ctx)` | The same, under your context |
-| `Close()` | Stops the worker that refreshes TTLs and closes the Redis client |
+| `Close()` | Closes the store and the Redis client |
 
 `NewRedisSessionStore` takes any `redis.UniversalClient`: a single node, a cluster, a ring or a sentinel client.
 
-Each group is one Redis hash at `livetemplate:session:{groupID}`. Its `state` field holds the JSON and its `_meta` field holds the schema version and the update time. [Scaling](/guides/scaling) covers running Redis with several instances.
-
-<details class="more">
-<summary>Entries written before the hash format</summary>
-
-A key that holds a gob-encoded blob can't restore into the current state types. `Get` deletes such a key and returns `nil`, so that group starts from fresh state.
-
-</details>
-
 ## Connection limits
 
-[Configuration](/reference/configuration#websocket-options) lists the options and their defaults. This table lists what a client sees at each limit.
-
+[Configuration](/reference/configuration#websocket-options) lists the options and their defaults.
 | Limit | Option | At the limit |
 |---|---|---|
 | Connections on the handler | `WithMaxConnections` | The server answers the WebSocket handshake with `503 Service at capacity, please try again later` |
@@ -135,7 +125,7 @@ A key that holds a gob-encoded blob can't restore into the current state types. 
 | Messages per second on one connection | `WithMessageRateLimit` | The server drops the message and replies with the error `_rate_limit: Too many requests. Please slow down.` The connection stays open. |
 | Queued outgoing messages on one connection | `WithWebSocketBufferSize` | The server closes the connection |
 
-The server checks both connection limits before it upgrades the request, so a refused client never holds a socket. HTTP requests don't count toward either limit.
+HTTP requests do not count toward either limit.
 
 ## State safety
 
@@ -163,13 +153,11 @@ The server copies state through JSON, which catches some of what the check misse
 
 | Field | When | Result |
 |---|---|---|
-| A type in the list | `AsState`, at registration | Panic that names the field and the type |
-| A type in the list | `AssertPureState`, in a test | Test failure that names the field and the type |
 | A function or a channel | Every request | JSON error, and the request fails |
 | An unexported field | Every copy | Dropped without an error |
 
 ## Next steps
 
-- [Authentication reference](/reference/authentication) — how a request gets its group ID.
-- [Configuration](/reference/configuration) — every option and environment variable.
-- [Scaling](/guides/scaling) — Redis and several instances.
+- [Authentication reference](/reference/authentication): how a request gets its group ID.
+- [Configuration](/reference/configuration): every option and environment variable.
+- [Scaling](/guides/scaling): Redis and several instances.

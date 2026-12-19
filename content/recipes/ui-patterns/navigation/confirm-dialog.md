@@ -1,11 +1,9 @@
 ---
 title: "Confirm Dialog"
-description: "Gate a destructive row action behind a native dialog element confirmation — CSP-friendly, no inline JS."
+description: "Gate a destructive row action behind a native dialog element confirmation: CSP-friendly, no inline JS."
 ---
 
 # Confirm Dialog
-
-Each Delete button opens its own native `<dialog>` to confirm the delete.
 
 ```embed-lvt path="/apps/ui-patterns/navigation/confirm-dialog" upstream="http://localhost:9091" height="360px"
 ```
@@ -15,13 +13,12 @@ Each Delete button opens its own native `<dialog>` to confirm the delete.
 ```html include="/examples/patterns/templates/navigation/confirm-dialog.tmpl"
 ```
 
-Each row's dialog has the id `confirm-{{.ID}}`, which a hash link can open. The dialogs sit after the table: a `<dialog>` inside `<tbody>` is invalid HTML. The confirm button's `value="{{.ID}}"` names the row.
+The dialogs sit after the table: a `<dialog>` inside `<tbody>` is invalid HTML.
 
 <details class="more">
-<summary>Why there's no inline JavaScript</summary>
+<summary>Why there is no inline JavaScript</summary>
 
-An `onclick="return confirm(…)"` handler is inline script, and a strict Content-Security-Policy blocks it. The `command` and `commandfor` attributes are plain HTML, so the page works under that policy.
-
+An `onclick="return confirm(…)"` handler is inline script, and a strict Content-Security-Policy blocks it.
 </details>
 
 ## Handler & state
@@ -32,11 +29,9 @@ An `onclick="return confirm(…)"` handler is inline script, and a strict Conten
 ```go include="/examples/patterns/state_navigation.go" region="confirm-dialog-state"
 ```
 
-`Delete` reads the row's id from the [button's `value`](/guides/standard-html-reactivity#a-button-calls-a-method). An unknown id removes nothing.
-
 ## When to use
 
-- A destructive action that can't be undone.
+- A destructive action that cannot be undone.
 
 ## Next steps
 

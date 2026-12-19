@@ -1,12 +1,11 @@
 ---
 title: "Modal Dialog"
-description: "Open a native dialog element with the Invoker Commands API — no inline JS — and keep it open on validation errors."
+description: "Open a native dialog element with the Invoker Commands API (no inline JS) and keep it open on validation errors."
 ---
 
 # Modal Dialog
 
-A button opens a native `<dialog>` with a form. A valid save closes it, and an error keeps it open.
-
+A button opens a native `<dialog>` with a form.
 ```embed-lvt path="/apps/ui-patterns/navigation/modal-dialog" upstream="http://localhost:9091" height="360px"
 ```
 
@@ -15,14 +14,7 @@ A button opens a native `<dialog>` with a form. A valid save closes it, and an e
 ```html include="/examples/patterns/templates/navigation/modal-dialog.tmpl"
 ```
 
-`command="show-modal"` and `commandfor` open the dialog with no script, as does the `#edit-dialog` link. [`AriaInvalid` and `ErrorTag`](/reference/error-handling#showing-errors) show each field's error.
-
-<details class="more">
-<summary>Why the dialog stays open on an error</summary>
-
-The form posts through LiveTemplate. When the response reports success, the client closes the `<dialog>` around the form and resets the form. An error leaves the dialog open, and the re-render shows the messages inside it.
-
-</details>
+`command="show-modal"` and `commandfor` open the dialog with no script. Field errors use the [error helpers](/reference/error-handling#showing-errors).
 
 ## Handler & state
 
@@ -31,8 +23,6 @@ The form posts through LiveTemplate. When the response reports success, the clie
 
 ```go include="/examples/patterns/state_navigation.go" region="modal-dialog-state"
 ```
-
-`Save` returns the error from `BindAndValidate`, which carries the field messages. On success it sets a five-second flash.
 
 ## When to use
 

@@ -4,7 +4,7 @@ title: "Template Support"
 
 # Template Support
 
-Which `html/template` constructs produce fine-grained updates, and the few that don't. Every construct on this page renders correct HTML. The difference is in the [update](/getting-started/mental-model): most constructs send only the values that changed, and seven make the template [fall back](#constructs-that-fall-back) to a coarser diff.
+Which `html/template` constructs produce fine-grained updates, and the few that do not. Every construct on this page renders correct HTML. The difference is in the [update](/getting-started/mental-model): most constructs send only the values that changed.
 
 | Mark | Meaning |
 |------|---------|
@@ -25,14 +25,13 @@ Which `html/template` constructs produce fine-grained updates, and the few that 
 <details class="more">
 <summary>Where an HTML comment survives</summary>
 
-The parser removes HTML comments so that developer notes never reach the browser. A comment that wraps an action, such as `<!-- {{.X}} -->`, goes in full, action included.
+The parser removes HTML comments. A comment that wraps an action, such as `<!-- {{.X}} -->`, goes in full, action included.
 
 Three places keep the text:
 
 - Inside an action. `{{"<!--"}}` is a string, so it stays.
 - Inside an attribute value. `title="<!-- x -->"` is content, so it stays.
-- Inside `<script>`, `<style>` and `<textarea>`. The text stays verbatim. `html/template` differs here: it rejects `<!--` in a `<script>` and escapes it to `&lt;!--` in a `<textarea>`.
-
+- Inside `<script>`, `<style>` and `<textarea>`. The text stays verbatim.
 </details>
 
 ## Whitespace trimming
@@ -95,7 +94,7 @@ Three places keep the text:
 | Other built-in functions | ✅ | `{{printf "%d" .Count}}` | Every function `html/template` defines |
 | Your own function | ⚠️ | `{{money .Total}}` | Register it with `tmpl.Funcs(template.FuncMap{...})` before parsing |
 | Method with no arguments | ✅ | `{{.Count}}` | An exported method on the state |
-| Method with arguments | ⚠️ | `{{.Views.Class .ID}}` | Only on a struct field of the state. `{{.Class .ID}}` on the state itself doesn't work. See [view helpers](/reference/controller-pattern#methods-that-take-arguments-view-helpers) |
+| Method with arguments | ⚠️ | `{{.Views.Class .ID}}` | Only on a struct field of the state. `{{.Class .ID}}` on the state itself does not work. See [view helpers](/reference/controller-pattern#methods-that-take-arguments-view-helpers) |
 
 ## Data types
 
@@ -116,21 +115,19 @@ Three places keep the text:
 | An action in `<title>` | ✅ | `<title>({{.Unread}}) Inbox</title>` | The tab title changes with each update that changes its text, from an action or a push. The title can come from a `{{block}}` that another file fills |
 | A `<title>` with no action | ✅ | `<title>Inbox</title>` | LiveTemplate never sends it again |
 
-The update carries the title only when its text changed, and the browser shows it as text. The [chat app](/recipes/apps/chat) counts its messages in the title.
-
 ## Template composition
 
 | Construct | Status | Notes |
 |-----------|--------|-------|
-| `{{define}}` and `{{template "name" .}}` | ✅ | The parser inlines the named template before it builds the update tree |
+| `{{define}}` and `{{template "name" .}}` | ✅ | |
 | `{{block}}` | ✅ | The same as `{{define}}` followed by `{{template}}` |
-| A template that calls itself | ✅ | Direct recursion, two templates that call each other, and longer cycles. Updates still address one node. See [Recursion depth](#recursion-depth) |
+| A template that calls itself | ✅ | Direct recursion, two templates that call each other, and longer cycles. See [Recursion depth](#recursion-depth) |
 | `{{template (printf ...) .}}` | ⚠️ | A computed name [falls back](#constructs-that-fall-back) |
 | A name with no `{{define}}` | ❌ | `html/template` returns the error |
 
 ### Recursion depth
 
-A recursive template stops at 128 nested calls by default. Because data that refers to itself would otherwise recurse until the stack overflows, the limit turns that into an error. Raise it with `WithMaxTemplateDepth(n)` or [`LVT_MAX_TEMPLATE_DEPTH`](/reference/configuration), and only when the data is that deep.
+A recursive template stops at 128 nested calls by default. The limit turns runaway recursion into an error. Raise it with `WithMaxTemplateDepth(n)` or [`LVT_MAX_TEMPLATE_DEPTH`](/reference/configuration), and only when the data is that deep.
 
 What happens at the limit depends on when the data reaches it:
 
@@ -140,11 +137,9 @@ What happens at the limit depends on when the data reaches it:
 | The first render has finite data deeper than the limit | No error. The page renders with keys, so a limit set too low can go unnoticed until the first update fails |
 | The first render has data that contains itself | The template [falls back](#constructs-that-fall-back) and stays there |
 
-The [file tree app](/recipes/apps/file-tree) renders a recursive template.
-
 ## Constructs that fall back
 
-Seven constructs render correctly but give up the fine-grained update. The parser can't build an update tree for them, so the template falls back to comparing rendered HTML. Updates then carry larger pieces of HTML, and a list loses its per-row insert, remove and reorder operations.
+Seven constructs render correctly but give up the fine-grained update. Updates then carry larger pieces of HTML, and a list loses its per-row insert, remove and reorder operations.
 
 | Construct | Example | Use this to keep fine-grained updates |
 |-----------|---------|-----------|
@@ -167,5 +162,5 @@ A list that renders but resends itself whole on every change is the symptom. Tha
 ## Next steps
 
 - [The update cycle](/getting-started/mental-model) explains what a fine-grained update sends.
-- [Limitations](/reference/limitations) lists what the library can't do outside templates.
+- [Limitations](/reference/limitations) lists what the library cannot do outside templates.
 - [Controller and state](/reference/controller-pattern) covers the methods a template can call.

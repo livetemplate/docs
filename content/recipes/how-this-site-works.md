@@ -5,7 +5,7 @@ description: "How a docs page with a live demo is put together, and where the ch
 
 # How This Site Works
 
-Every demo on this site is a real app running on the server that sent the page. This page shows how a page and its demo reach the browser, the two blocks that read live data, and where the changelog pages come from.
+Every demo on this site is a real app running on the server that sent the page.
 
 ## A page with a live demo
 
@@ -26,11 +26,7 @@ flowchart TD
     class demo app
 ```
 
-Two processes run in one container. [tinkerdown](https://github.com/livetemplate/tinkerdown) serves the Markdown in `content/` as pages. The site binary, `cmd/site`, serves every demo app from `examples/` under `/apps/`.
-
-A page places a demo with an `embed-lvt` code fence that names the app's path, such as `/apps/counter/`. tinkerdown fetches the app's HTML from the site binary and puts it in the page. Because tinkerdown also proxies `/apps/` to the site binary, the demo's clicks and its WebSocket reach the app itself.
-
-On every pull request, CI builds the container and runs the browser tests against it. A push to `main` deploys it to fly.io.
+A page places a demo with an `embed-lvt` code fence that names the app's path, such as `/apps/counter/`.
 
 ## The pattern catalog
 
@@ -46,7 +42,7 @@ On every pull request, CI builds the container and runs the browser tests agains
 </div>
 ```
 
-The server filled in that number from a JSON endpoint on the site binary, `/apps/ui-patterns/api/index.json`. The [UI pattern catalog](/recipes/ui-patterns/) is the same kind of block, an `lvt` code fence whose `lvt-source="patterns"` attribute names a source in the site's `tinkerdown.yaml`:
+The [UI pattern catalog](/recipes/ui-patterns/) is the same kind of block, an `lvt` code fence whose `lvt-source="patterns"` attribute names a source in the site's `tinkerdown.yaml`:
 
 ```yaml
 sources:
@@ -58,7 +54,7 @@ sources:
       ttl: 5m
 ```
 
-tinkerdown fetches the JSON on the server and keeps it for five minutes. A new pattern can take that long to appear in the catalog.
+A new pattern can take up to five minutes to appear in the catalog, because the JSON is cached.
 
 ## Live releases
 
@@ -91,8 +87,6 @@ tinkerdown fetches the JSON on the server and keeps it for five minutes. A new p
 </div>
 ```
 
-That table comes from the GitHub Releases API. The block is the same as the catalog's, bound to a source with a different URL:
-
 ```yaml
 sources:
   releases:
@@ -102,11 +96,9 @@ sources:
       ttl: 1h
 ```
 
-GitHub allows 60 requests an hour without a token. Because of the one-hour cache, each machine asks once an hour.
-
 ## Where the changelogs come from
 
-The three [changelog](/changelog) pages are copies of each repository's `CHANGELOG.md`. When the library, the client or the CLI releases, `cmd/sync` copies the file and opens a pull request here. The docs repository is the only home of every other page.
+The three [changelog](/changelog) pages are copies of each repository's `CHANGELOG.md`, refreshed on every release.
 
 ## Next steps
 

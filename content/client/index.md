@@ -14,7 +14,7 @@ Load the browser client, call it from your own script, and change how it checks 
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-That is all a server-rendered page needs. When the script loads, it looks for the element with `data-lvt-id`, which the server wraps around your template. It connects to the page's own URL and stores the client in `window.liveTemplateClient`. A page without that element gets no client.
+That is all a server-rendered page needs. When the script loads, it looks for the element with `data-lvt-id` and stores the client in `window.liveTemplateClient`. A page without that element gets no client.
 
 [Install](/getting-started/install) explains why the URL names a version and how to serve the file yourself.
 
@@ -27,8 +27,6 @@ if (client.isReady()) {
     client.send({ action: "Refresh", data: { page: 2 } });
 }
 ```
-
-`send` runs the `Refresh` method of your controller, the same as a button named `Refresh` would. It uses the WebSocket when it has one and an HTTP POST when not.
 
 | Method | Does |
 |---|---|
@@ -46,7 +44,7 @@ document.addEventListener("lvt:updated", (e) => {
 }, true);
 ```
 
-The client dispatches `lvt:updated` on the wrapper after every update. Because none of its events bubble, a listener on `document` needs the capture phase, which is the `true` above. [Events the client dispatches](/reference/client-attributes#events-the-client-dispatches) lists all of them with their `detail`.
+The client dispatches `lvt:updated` on the wrapper after every update. Because none of its events bubble, a listener on `document` needs the capture phase. [Events the client dispatches](/reference/client-attributes#events-the-client-dispatches) lists all of them with their `detail`.
 
 ## Build it into a bundle
 
@@ -80,19 +78,19 @@ Importing the package connects a client by itself when the page has a wrapper, a
 <body data-lvt-heartbeat-ms="10000">
 ```
 
-The client sends `{"action":"__ping__"}` every 20 seconds and the server answers `{"pong":true}`. This catches a socket that still reports open after the network has gone, which a phone can leave behind without a close event.
+The client sends a ping every 20 seconds and the server answers with a pong.
 
-- **Interval.** `data-lvt-heartbeat-ms` on the wrapper or the `<body>` sets it. The minimum is `1000`, and the client ignores a smaller value. `0` turns the heartbeat off.
-- **Deadline.** A pong has to arrive within half the interval, and never less than 2 seconds. When it doesn't, the client reconnects, and the server sends a fresh render.
-- **Retries.** When a reconnect fails, the client tries again on the next ping. After that, each wait doubles, up to 5 minutes. Meanwhile, actions go over HTTP.
-- **Hidden tabs.** The client sends no ping while the tab sits in the background. It checks the socket when the tab becomes visible again.
-- **Your own client.** Only the automatic client reads the attribute. One you construct pings every 20 seconds.
+- Interval: `data-lvt-heartbeat-ms` on the wrapper or the `<body>` sets it. The minimum is `1000`, and the client ignores a smaller value. `0` turns the heartbeat off.
+- Deadline. A pong has to arrive within half the interval, and never less than 2 seconds. When it does not, the client reconnects, and the server sends a fresh render.
+- Retries. When a reconnect fails, the client tries again on the next ping. After that, each wait doubles, up to 5 minutes. Meanwhile, actions go over HTTP.
+- Hidden tabs. The client sends no ping while the tab sits in the background. It checks the socket when the tab becomes visible again.
+- Your own client. Only the automatic client reads the attribute.
 
 ## Next steps
 
-- [Client attributes](/reference/client-attributes) — every `lvt-*` attribute the client reads.
-- [Custom attributes](/guides/custom-attributes) — write a handler for an attribute of your own.
-- [Contributing](/contributing/) — build and test the client from source.
+- [Client attributes](/reference/client-attributes): every `lvt-*` attribute the client reads.
+- [Custom attributes](/guides/custom-attributes): write a handler for an attribute of your own.
+- [Contributing](/contributing/): build and test the client from source.
 
 ## Appendix
 
@@ -111,8 +109,8 @@ After the client loads, `window.lvtAttributes` is an object with only `push`, so
 
 ### What a drop sends
 
-`dragSourceKey` comes only from a drag that started in this page's app. The client carries the key in its own `application/x-lvt-key` type and never writes it to `text/plain`, so dropping a row on another app or the address bar leaks nothing.
+`dragSourceKey` comes only from a drag that started in this page's app.
 
-- **Child elements.** `dragenter` and `dragleave` fire only when the pointer crosses the element's own edge, not when it moves between the element's children.
-- **Rate.** The browser fires `dragover` about 60 times a second. Give a `dragover` bound to an action `lvt-mod:throttle="100"`, or leave its value empty.
-- **Move only.** The client sets `effectAllowed` and `dropEffect` to `move`. Copy and link drags aren't available.
+- Child elements: `dragenter` and `dragleave` fire only when the pointer crosses the element's own edge, not when it moves between the element's children.
+- Rate. The browser fires `dragover` about 60 times a second. Give a `dragover` bound to an action `lvt-mod:throttle="100"`, or leave its value empty.
+- Move only. The client sets `effectAllowed` and `dropEffect` to `move`. Copy and link drags are not available.

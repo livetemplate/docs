@@ -19,20 +19,16 @@ Expand a folder or star a file. Each control is a plain `<button name="...">` in
 ```html include="/examples/file-tree/file-tree.tmpl" lines="30-50"
 ```
 
-`node` renders one entry. For a directory, it loops over the children and invokes `node` again, to whatever depth the data goes.
-
 Each `<li>` takes its [`data-key`](/getting-started/mental-model#lists-and-keys) from the full path, not the name. Two `README.md` files in different folders are different nodes, and a key on the name would let the diff move the wrong row.
-
-A change deep in the tree stays small. Starring `query.go`, four levels down, sends an update addressed to that one node, and its sibling `migrate.go` keeps its DOM node.
 
 <details class="more">
 <summary>The depth limit</summary>
 
-Data that refers to itself would recurse forever, so invocation depth stops at 128 by default with an error instead of a stack overflow. Raise it with `WithMaxTemplateDepth(n)`, or `LVT_MAX_TEMPLATE_DEPTH`, only when the data is that deep. The [template support matrix](/reference/template-support-matrix#recursion-depth) covers the rest, including why a cap set too low can go unnoticed on first render.
+Data that refers to itself would recurse forever, so invocation depth stops at 128 by default with an error. Raise it with `WithMaxTemplateDepth(n)`, or `LVT_MAX_TEMPLATE_DEPTH`, only when the data is that deep. The [template support matrix](/reference/template-support-matrix#recursion-depth) covers the rest.
 
 </details>
 
 ## Next steps
 
-- [Sortable List](/recipes/ui-patterns/lists/sortable) — keyed rows that the user reorders.
-- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a keyed list that loses one row.
+- [Sortable List](/recipes/ui-patterns/lists/sortable): keyed rows that the user reorders.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): a keyed list that loses one row.

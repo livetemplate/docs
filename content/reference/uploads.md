@@ -4,8 +4,6 @@ title: "Uploads"
 
 # Uploads
 
-Every upload option: the four modes, `UploadConfig`, the entry an action reads, the template helpers and the client events. Two apps show uploads working: [Avatar Upload](/recipes/apps/avatar-upload) for one mode, and [Upload Modes](/recipes/apps/upload-modes) for all four.
-
 ```go
 tmpl := livetemplate.New("profile",
     livetemplate.WithUpload("avatar", livetemplate.UploadConfig{
@@ -23,7 +21,7 @@ tmpl := livetemplate.New("profile",
 <input type="file" lvt-upload="avatar" accept="image/*" />
 ```
 
-`WithUpload` declares a field by name, and `lvt-upload` on a file input points at it. The markup is the same in every mode. Only the config changes.
+The markup is the same in every mode. Only the config changes.
 
 ## Upload modes
 
@@ -38,7 +36,7 @@ tmpl := livetemplate.New("profile",
 
 Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 
-### Volume — staged to the server's disk
+### Volume: staged to the server's disk
 
 `UploadModeVolume` writes the bytes to the server's filesystem. Read the path from `entry.TempPath`.
 
@@ -47,13 +45,13 @@ Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 | set | `<Dir>/<field name>/<entry ID>` | The app. The server never deletes it |
 | empty | `./.uploads/.tmp/<session group>/<field name>/<entry ID>` | The server, when the WebSocket closes. Move the file before then |
 
-### Direct — browser uploads straight to cloud storage
+### Direct: browser uploads straight to cloud storage
 
-`UploadModeDirect` needs an `External` presigner. The server asks the presigner for a URL, and the browser PUTs the bytes to S3, GCS or similar. They never touch the server. Read the presigned URL from `entry.ExternalRef`.
+`UploadModeDirect` needs an `External` presigner. The server asks the presigner for a URL, and the browser PUTs the bytes to S3, GCS or similar. Read the presigned URL from `entry.ExternalRef`.
 
 A config that sets `External` and no `Mode` also uses Direct. [S3 / external uploads](#s3--external-uploads) has the presigner.
 
-### Proxied — stream through the server with zero local disk
+### Proxied: stream through the server with zero local disk
 
 `UploadModeProxied` hands the bytes to the controller while they are still arriving. Nothing stages to disk, so an app that uses only Proxied needs no writable directory. The controller implements `UploadStreamer`:
 
@@ -68,14 +66,12 @@ func (c *Controller) OnUpload(part *livetemplate.UploadPart, ctx *livetemplate.C
 }
 ```
 
-`part` is an `io.Reader`. `part.SetResult(ref)` records where the file went, and the action reads it back from `entry.ExternalRef`.
-
 | Inside `OnUpload` | Detail |
 |-------------------|--------|
 | `ctx.UserID()`, `ctx.GroupID()` | Available |
 | `ctx.GetString(name)` | Only the fields marked `lvt-upload-with` |
 | State | Not available. `OnUpload` runs before the action |
-| `ctx.Publish()` | Doesn't carry over to the action that follows |
+| `ctx.Publish()` | Does not carry over to the action that follows |
 | A file over `MaxFileSize` | The read returns `ErrUploadTooLarge`, not `io.EOF`. Return the error so that the store keeps no partial object |
 
 A Proxied field sends every multipart POST on that handler through the streaming path, including a request that carries only Volume fields. The Volume files still land on disk as usual, so mixing modes on one handler works.
@@ -92,7 +88,7 @@ A Proxied upload starts when the user picks a file. Because no submit happens, n
 </form>
 ```
 
-Here `id` reaches `OnUpload` and `csrf` doesn't. Mark only what the handler needs. A field you forgot to mark shows up as an empty value in `OnUpload`.
+Mark only what the handler needs. A field you forgot to mark shows up as an empty value in `OnUpload`.
 
 | Rule | Detail |
 |------|--------|
@@ -100,7 +96,7 @@ Here `id` reaches `OnUpload` and `csrf` doesn't. Mark only what the handler need
 | Marking is by name, per form | A marked field travels with every upload from its form. Marking one radio button or checkbox marks its whole group. An unchecked box still sends nothing |
 | The file wins a name collision | If a marked field shares the upload field's name, the file replaces it |
 | Several files | Each file is its own request, and the marked fields go with every one |
-| A field named `data` | The client uses that name for its JSON payload. Don't give a plain text field that name in a multipart form |
+| A field named `data` | The client uses that name for its JSON payload. Do not give a plain text field that name in a multipart form |
 
 #### Marked fields are multipart-only
 
@@ -112,11 +108,11 @@ Marked fields travel on a multipart upload and on nothing else. The mode decides
 | Volume | chunks over the WebSocket, or multipart when the socket is down | Only on the multipart path |
 | Direct | a presigned PUT to storage, then a completion message with entry metadata | No |
 
-A Volume upload delivers marked fields only when the socket is down, so a handler would see them now and then. Don't depend on that. For Volume and Direct, read the context from the state the controller already holds.
+A Volume upload delivers marked fields only when the socket is down, so a handler would see them now and then. Do not depend on that. For Volume and Direct, read the context from the state the controller already holds.
 
 The client logs a console warning when a form marks fields and the upload leaves by a path that drops them.
 
-### Preview — file stays on the device
+### Preview: file stays on the device
 
 `UploadModePreview` keeps the file in the browser. Only its name, type and size reach the server.
 
@@ -125,7 +121,7 @@ The client logs a console warning when a form marks fields and the upload leaves
 {{.lvt.UploadPreview "draft"}}
 ```
 
-The helper renders an empty `<img>`, and the client fills it from `URL.createObjectURL`. The server's entry has `entry.Preview == true` and no `TempPath` or `ExternalRef`.
+The helper renders an empty `<img>`. The server's entry has `entry.Preview == true` and no `TempPath` or `ExternalRef`.
 
 ## Server API
 
@@ -135,7 +131,7 @@ The helper renders an empty `<img>`, and the client fills it from `URL.createObj
 func WithUpload(name string, config UploadConfig) Option
 ```
 
-Pass one `WithUpload` per field. A template can declare several.
+Pass one `WithUpload` per field.
 
 ### `UploadConfig`
 
@@ -158,7 +154,7 @@ type UploadConfig struct {
 | `MaxEntries` | Most files the field holds at once | No limit |
 | `MaxFileSize` | Most bytes per file. The only size limit in Proxied | No limit |
 | `AutoUpload` | Start the upload when the user picks a file | Wait for the form to submit |
-| `ChunkSize` | Bytes per chunk when a Volume upload goes over the WebSocket. The server sends it to the client when the upload starts | 256 KB |
+| `ChunkSize` | Bytes per chunk when a Volume upload goes over the WebSocket | 256 KB |
 | `Mode` | `UploadModeVolume`, `UploadModeDirect`, `UploadModeProxied` or `UploadModePreview` | Volume |
 | `External` | The presigner. Direct needs one | None |
 | `Dir` | Where Volume keeps the file | A temp directory |
@@ -171,8 +167,7 @@ func WithUploadResolver(resolver UploadResolver) Option
 type UploadResolver func(name string, declared UploadConfig) UploadConfig
 ```
 
-The resolver changes the limits of a declared upload while the app runs, for example from a setting an admin edits. livetemplate calls it once per HTTP request and once per WebSocket connection that sets up uploads, so a new limit applies from the next upload request or page load. The app does not restart.
-
+The resolver changes the limits of a declared upload while the app runs, for example from a setting an admin edits. A new limit applies from the next upload request or page load.
 ```go include="/examples/upload-limits/handler.go" region="resolver"
 ```
 
@@ -180,7 +175,7 @@ The resolver changes the limits of a declared upload while the app runs, for exa
 - The resolver can change `Accept`, `MaxEntries`, `MaxFileSize`, `ChunkSize` and `AutoUpload`. livetemplate keeps the declared `Mode`, `External` and `Dir`.
 - If the resolver panics, or returns a negative `MaxFileSize`, `MaxEntries` or `ChunkSize`, livetemplate logs it and uses the declared config. A bad resolver never removes a limit.
 
-**[Launch the upload limits demo →](/apps/upload-limits/)** Upload a 20 KB file, set the limit to 10 KB, and upload it again. It needs livetemplate v0.29.0 or later.
+[Launch the upload limits demo →](/apps/upload-limits/). It needs livetemplate v0.29.0 or later.
 
 ### `UploadEntry`
 
@@ -210,7 +205,7 @@ type UploadEntry struct {
 | `ID` | An ID the server generates |
 | `ClientName`, `ClientType`, `ClientSize` | The filename, MIME type and size the browser reported |
 | `Progress` | 0 to 100 |
-| `Valid`, `Error` | Whether the file passed the config's checks, and the reason if it didn't |
+| `Valid`, `Error` | Whether the file passed the config's checks, and the reason if it did not |
 | `Done` | The upload finished |
 | `TempPath` | The file on the server's disk. Volume only |
 | `BytesRecv` | Bytes received so far |
@@ -233,7 +228,7 @@ type UploadPart struct {
 func (p *UploadPart) SetResult(ref string)
 ```
 
-`Field` is the upload field's name, which tells files apart when one `OnUpload` serves several fields. `ClientSize` is -1 when the browser didn't report a size.
+`Field` is the upload field's name, which tells files apart when one `OnUpload` serves several fields. `ClientSize` is -1 when the browser did not report a size.
 
 ### Context methods
 
@@ -298,14 +293,6 @@ tmpl := livetemplate.New("photos",
 | `Endpoint` | A custom endpoint, for MinIO or LocalStack |
 
 The filename in the key is the last path element of the client's filename, with `\` treated as a separator. A name such as `../../etc/passwd` becomes `passwd`.
-
-The steps of a Direct upload:
-
-1. The client sends the file's name, type and size.
-2. The server calls `Presign`, stores the URL in `entry.ExternalRef` and returns the upload details.
-3. The browser sends the bytes to storage.
-4. The client tells the server the upload finished, and the server marks the entry done.
-5. The action reads the entry from `ctx.GetCompletedUploads()`.
 
 The bucket's CORS rules must allow a PUT from the page's origin.
 
@@ -418,7 +405,7 @@ func detectContentType(path string) (string, error) {
 | Progress never moves | Progress comes from chunks over the WebSocket. Check that the socket is open |
 | The server rejects the file | `MaxFileSize` is in bytes: `5 << 20` is 5 MB. `Accept` needs the extension with its dot, such as `".pdf"` |
 | A staged file disappeared | With no `Dir`, the server removes staged files when the WebSocket closes. Set `Dir`, or move the file in the action |
-| A Direct upload fails in the browser | The presigned URL hasn't expired, and the bucket's CORS rules allow the PUT |
+| A Direct upload fails in the browser | The presigned URL has not expired, and the bucket's CORS rules allow the PUT |
 
 ## Next steps
 

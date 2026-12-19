@@ -1,11 +1,11 @@
 ---
 title: "SPA Navigation"
-description: "Auto-intercept every link inside the LiveTemplate wrapper — same-pathname over WebSocket, cross-pathname via fetch + reconnect."
+description: "Auto-intercept every link inside the LiveTemplate wrapper: same-pathname over WebSocket, cross-pathname via fetch + reconnect."
 ---
 
 # SPA Navigation
 
-Links inside the LiveTemplate wrapper change the page without a full reload. There's no router to write.
+Links inside the LiveTemplate wrapper change the page without a full reload. There is no router to write.
 
 ```embed-lvt path="/apps/ui-patterns/navigation/spa-navigation" upstream="http://localhost:9091" height="360px"
 ```
@@ -41,7 +41,7 @@ Both branches push the new URL onto the history.
 <details class="more">
 <summary>Edge cases</summary>
 
-If the fetch fails, the browser loads the URL itself. Same-path links also fetch when the WebSocket isn't open, and Back and Forward always fetch.
+If the fetch fails, the browser loads the URL itself. Same-path links also fetch when there is no open WebSocket, and Back and Forward always fetch.
 
 The client skips links to another origin. For a same-origin link the browser should load itself, add `lvt-nav:no-intercept`.
 
@@ -54,8 +54,6 @@ The client skips links to another origin. For a same-origin link the browser sho
 
 ```go include="/examples/patterns/state_navigation.go" region="spa-navigation-state"
 ```
-
-`Mount` reads `step` on each navigation. A value outside 1 to 3 keeps the current step, which is step 1 on a first load.
 
 ## When to use
 

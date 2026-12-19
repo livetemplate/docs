@@ -18,12 +18,12 @@ Then load the browser client in your template:
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-The client loads from a CDN, so there's no npm step.
+The client loads from a CDN, so there is no npm step.
 
 <details class="more">
 <summary>Why the client URL names a version</summary>
 
-`lvtClientScriptURL` and `lvtClientStyleURL` return the CDN URL of the client version that matches your server version, not `@latest`. Because the server and client don't check each other's version at runtime, an unpinned client could send messages an older server doesn't understand. The pinned version changes only when you upgrade the library with `go get -u`.
+`lvtClientScriptURL` and `lvtClientStyleURL` return the CDN URL of the client version that matches your server version, not `@latest`. The pinned version changes only when you upgrade the library with `go get -u`.
 
 The library also exports the same URLs as constants, `livetemplate.ClientVersion`, `livetemplate.ClientScriptURL` and `livetemplate.ClientStyleURL`, for use outside a template. To serve the client from your own origin, see [Host the client yourself](#host-the-client-yourself).
 
@@ -41,19 +41,19 @@ cd myapp && lvt serve
 
 ## Next steps
 
-- [Forms and actions](/guides/standard-html-reactivity) — buttons, forms and their data.
-- [When HTML isn't enough](/guides/progressive-complexity) — when plain HTML is enough and when to add an `lvt-*` attribute.
+- [Forms and actions](/guides/standard-html-reactivity): buttons, forms and their data.
+- [When HTML is not enough](/guides/progressive-complexity): when plain HTML is enough and when to add an `lvt-*` attribute.
 
 ## Reference
 
-- [Server API (Go)](/reference/api) — `New`, `Handle`, `Context` and action dispatch.
-- [Configuration](/reference/configuration) — environment variables and options.
+- [Server API (Go)](/reference/api): `New`, `Handle`, `Context` and action dispatch.
+- [Configuration](/reference/configuration): environment variables and options.
 
 ## Appendix
 
 ### Host the client yourself
 
-If your servers can't reach a public CDN, or your Content-Security-Policy blocks scripts from other origins, install the client at the matching version:
+If your servers cannot reach a public CDN, or your Content-Security-Policy blocks scripts from other origins, install the client at the matching version:
 
 ```bash
 npm install @livetemplate/client@<version>   # match livetemplate.ClientVersion

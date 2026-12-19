@@ -15,7 +15,7 @@ Each tab is a link to `?tab=…`, and the server renders the panel the URL names
 ```html include="/examples/patterns/templates/navigation/tabs.tmpl"
 ```
 
-The tabs are plain links, and the active one gets `aria-current="page"`. Switching tabs re-renders the template, and the click travels the way [SPA Navigation](/recipes/ui-patterns/navigation/spa-navigation) shows for same-path links.
+[SPA Navigation](/recipes/ui-patterns/navigation/spa-navigation) covers how same-path links update the page.
 
 ## Handler & state
 
@@ -25,7 +25,7 @@ The tabs are plain links, and the active one gets `aria-current="page"`. Switchi
 ```go include="/examples/patterns/state_navigation.go" region="tabs-state"
 ```
 
-`Mount` reads `tab` from the URL query on the first load and on every tab click. So a bookmark of `?tab=settings` opens on Settings. A value outside `validTabs` resets to Overview.
+A value outside `validTabs` resets to Overview.
 
 ## When to use
 

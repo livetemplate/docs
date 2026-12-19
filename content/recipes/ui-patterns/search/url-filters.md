@@ -15,8 +15,6 @@ The filter and sort links write the choice into the URL, so a bookmark or a relo
 ```html include="/examples/patterns/templates/search/url-filters.tmpl"
 ```
 
-Each link carries the full query string, keeping the other parameter as it is. The active one gets `aria-current="page"`.
-
 ## Handler & state
 
 ```go include="/examples/patterns/handlers_search.go" region="url-filters"
@@ -25,7 +23,7 @@ Each link carries the full query string, keeping the other parameter as it is. T
 ```go include="/examples/patterns/state_search.go" region="url-filters-state"
 ```
 
-[`Mount`](/reference/controller-pattern#mount) reads `status` and `sort` from the URL query. A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run `Mount`, which reads the query again.
+A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run [`Mount`](/reference/controller-pattern#mount).
 
 ## When to use
 

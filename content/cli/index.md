@@ -5,7 +5,7 @@ description: "Install lvt, create an app, generate pages, sign-in and migrations
 
 # lvt CLI
 
-`lvt` creates a LiveTemplate app and generates the code you add to it: pages with a database table, pages without one, and sign-in. The sections follow the order you run the commands in. The [full command list](#all-commands) is at the end.
+`lvt` creates a LiveTemplate app and generates the code you add to it: pages with a database table, pages without one, and sign-in. The [full command list](#all-commands) is at the end.
 
 ## Install
 
@@ -24,7 +24,7 @@ lvt migration up
 go run cmd/myapp/main.go
 ```
 
-Open `http://localhost:8080/posts`. The page lists, adds, edits, deletes, searches and sorts posts, and keeps them in a SQLite file, `app.db`.
+Open `http://localhost:8080/posts`. The app keeps posts in a SQLite file, `app.db`.
 
 `lvt new` writes this layout, and the generators add to it:
 
@@ -45,8 +45,6 @@ myapp/
 └── .env.example
 ```
 
-Each page keeps its handler and its template in one directory under `app/`.
-
 | Flag | Default | What it sets |
 |---|---|---|
 | `--module <name>` | the app name | The Go module path. |
@@ -62,7 +60,7 @@ lvt gen resource posts title content:text published:bool
 lvt migration up
 ```
 
-`lvt gen resource` writes the handler, the template and a WebSocket test in `app/posts/`. It adds a migration in `database/migrations/`, appends to `schema.sql` and `queries.sql`, and adds the `/posts` route to `main.go`. Every table gets an `id` and a `created_at` column, so don't pass either one.
+Every table gets an `id` and a `created_at` column, so do not pass either one.
 
 | Type | Go type | SQL type | Form input |
 |---|---|---|---|
@@ -75,7 +73,7 @@ lvt migration up
 | `email`, `url`, `phone`, `password` | `string` | `TEXT` | email, url, tel, password |
 | `file`, `image` | `string` | `TEXT` | file, see [Uploads](/reference/uploads) |
 
-A field with no type gets one from its name: `price` is a `float`, `published` is a `bool`, `content` is `text`, `published_at` is a `time`. Anything `lvt` doesn't recognize is a `string`.
+A field with no type gets one from its name: `price` is a `float`, `published` is a `bool`, `content` is `text`, `published_at` is a `time`. Anything `lvt` does not recognize is a `string`.
 
 Link a field to another table with `references`:
 
@@ -123,7 +121,7 @@ A bare `post_id` becomes an `int`. Write `post_id:references:posts` for a foreig
 lvt gen view dashboard
 ```
 
-`lvt gen view` writes `dashboard.go`, `dashboard.tmpl` and `dashboard_test.go` in `app/dashboard/`, and adds the `/dashboard` route to `main.go`. Use it for a page that keeps its state in memory or reads from somewhere other than the app's database.
+Use it for a page that keeps its state in memory or reads from somewhere other than the app's database.
 
 ## Generate authentication
 
@@ -165,7 +163,7 @@ lvt auth list
 
 ### Restyle the sign-in page
 
-Edit `app/auth/auth.tmpl`. It is an ordinary template in your app, and `lvt` doesn't write to it again.
+Edit `app/auth/auth.tmpl`. It is an ordinary template in your app, and `lvt` does not write to it again.
 
 To change what `lvt gen auth` generates in the first place, copy the kit into your project and edit its auth template:
 
@@ -187,7 +185,7 @@ lvt migration status
 lvt migration down                        # roll back the last one
 ```
 
-Migrations are [goose](https://github.com/pressly/goose) SQL files. `up` and `down` run `sqlc generate` afterwards, so the Go code in `database/models/` matches the schema. After you add a column by hand, add it to `queries.sql`, the handler and the template too.
+`up` and `down` run `sqlc generate` afterwards, so the Go code in `database/models/` matches the schema. After you add a column by hand, add it to `queries.sql`, the handler and the template too.
 
 ## Run the dev server
 
@@ -203,10 +201,10 @@ lvt serve
 | `--host`, `-h` | `localhost` | The host to bind. |
 | `--dir`, `-d` | `.` | The directory to serve. |
 | `--mode`, `-m` | detected | `app`, `kit` or `component`. |
-| `--no-browser` | | Don't open the browser. |
-| `--no-reload` | | Don't reload the page on a change. |
+| `--no-browser` | | Do not open the browser. |
+| `--no-reload` | | Do not reload the page on a change. |
 
-Because `-h` is the host flag, `lvt serve -h` doesn't print help.
+Because `-h` is the host flag, `lvt serve -h` does not print help.
 
 ## Change what the generators write
 
@@ -226,7 +224,7 @@ lvt gen resource products name price
 lvt install-agent --llm claude
 ```
 
-`lvt install-agent` copies instructions for a coding assistant into the project, so the assistant knows the `lvt` commands and the layout above. Without `--llm` it asks which one.
+`lvt install-agent` copies instructions for a coding assistant into the project. Without `--llm` it asks which one.
 
 | `--llm` | Writes to |
 |---|---|
@@ -272,7 +270,7 @@ Most commands print their flags with `--help`. `lvt --config <path> <command>` r
 
 ## Next steps
 
-- [Components](/cli/components) — dropdowns, modals and tables to drop into a generated page.
-- [Testing](/cli/testing) — the helpers the generated tests use.
-- [Introduction](/getting-started/introduction) — the same model, written by hand.
-- [Configuration](/reference/configuration) — the settings a deployed app needs.
+- [Components](/cli/components): dropdowns, modals and tables to drop into a generated page.
+- [Testing](/cli/testing): the helpers the generated tests use.
+- [Introduction](/getting-started/introduction): the same model, written by hand.
+- [Configuration](/reference/configuration): the settings a deployed app needs.

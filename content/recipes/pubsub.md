@@ -19,7 +19,7 @@ Make one connection's action update other connections: the same user's other tab
 
 </div>
 
-Click `+1` in either counter, and the other follows. The number is a field tagged `lvt:"persist,sync"`, and the `sync` word makes it [follow the session's other tabs](/guides/sessions#fields-that-follow-the-other-tabs).
+The number is a field tagged `lvt:"persist,sync"`, and the `sync` word makes it [follow the session's other tabs](/guides/sessions#fields-that-follow-the-other-tabs).
 
 Use `Subscribe` and `Publish` for the rest: rows in a database, data on the controller, and other users.
 
@@ -68,17 +68,17 @@ func (c *TodosController) RefreshTodos(state State, ctx *livetemplate.Context) (
 }
 ```
 
-`Subscribe` in `Mount` signs a connection up for a topic. `Publish` runs the named action on every other subscribed connection, which re-renders and gets a patch like any other action. `SelfTopic()` is a topic only the user's own tabs share.
+`Publish` runs the named action on every other subscribed connection, which re-renders and gets a patch like any other action.
 
-`Publish` skips the connection that called it. Because Tab A gets no `RefreshTodos`, `Save` sets `state.Items` itself, and Tab A re-renders from the state `Save` returns.
+`Publish` skips the connection that called it. Because Tab A gets no `RefreshTodos`, `Save` sets `state.Items` itself.
 
 <details class="more">
 <summary>Which topic to use</summary>
 
-- **`ctx.SelfTopic()`** reaches the same user's tabs. For a signed-in user it resolves to `lvt:user:<userID>`, which spans their devices. For an anonymous visitor it resolves to `lvt:session:<groupID>`, the tabs of one browser ([Sessions](/guides/sessions) covers how a browser gets its group). It needs no ACL, and a connection can't subscribe to anyone else's `lvt:` topic.
-- **A topic you name**, such as `"announcements"` or `"room/42"`, reaches other sessions too: rooms, global feeds. Segments are letters, digits, `_` and `-`, separated by `/`. Admit it in the [topic ACL](#allowing-a-named-topic) first.
+- `ctx.SelfTopic()` reaches the same user's tabs, on every device for a signed-in user. For an anonymous visitor it reaches the tabs of one browser ([Sessions](/guides/sessions) covers how a browser gets its group). It needs no ACL, and a connection cannot subscribe to anyone else's `lvt:` topic.
+- A topic you name, such as `"announcements"` or `"room/42"`, reaches other sessions too: rooms, global feeds. Segments are letters, digits, `_` and `-`, separated by `/`. Admit it in the [topic ACL](#allowing-a-named-topic) first.
 
-Apart from `sync` fields, nothing crosses connections unless an action publishes to a topic, and a tab that never subscribed gets nothing. Check that first when a tab doesn't follow.
+Apart from `sync` fields, nothing crosses connections unless an action publishes to a topic, and a tab that never subscribed gets nothing. Check that first when a tab does not follow.
 
 </details>
 
@@ -87,9 +87,9 @@ Apart from `sync` fields, nothing crosses connections unless an action publishes
 
 Subscribe in `Mount`. `Mount` runs again when a WebSocket reconnects, so the subscription comes back. A `Subscribe` inside an action lasts only until the connection drops.
 
-Publish from actions, not `Mount`. `Mount` runs on every page load, so a `Publish` there fans out each time; guard it with `ctx.IsInitialMount()` if you need one.
+Publish from actions, not `Mount`. `Mount` runs on every page load, so a `Publish` there fans out each time. Guard it with `ctx.IsInitialMount()` if you need one.
 
-A publish goes one hop. An action that runs because of a `Publish` can't publish again: the library drops that call and logs it, which stops one message from bouncing between peers forever.
+A publish goes one hop. An action that runs because of a `Publish` cannot publish again: the library drops that call and logs it.
 
 </details>
 
@@ -110,10 +110,10 @@ The function runs once per `Subscribe` and gets the user's ID (`""` for anonymou
 <details class="more">
 <summary>Wildcards, open topics and publishing</summary>
 
-- **Wildcards.** A `*` segment matches exactly one segment, so `room/*` matches `room/42` but not `room/42/chat`. The ACL sees the literal `room/*`, not each room. Wildcards are for `Subscribe` only; `Publish` needs a concrete topic.
-- **Open topics.** `WithOpenTopics()` admits every topic. It and `WithTopicACL` can't both be set; `New` returns an error.
-- **Publishing runs no ACL.** The ACL decides who receives. Any action can publish to any valid topic.
-- **A refusal in `Mount` on the first page load** shows as an HTTP 500, since the ACL runs before the WebSocket opens.
+- Wildcards. A `*` segment matches exactly one segment, so `room/*` matches `room/42` but not `room/42/chat`. The ACL sees the literal `room/*`, not each room. Wildcards are for `Subscribe` only. `Publish` needs a concrete topic.
+- Open topics: `WithOpenTopics()` admits every topic. It and `WithTopicACL` cannot both be set. `New` returns an error.
+- Publishing runs no ACL. The ACL decides who receives. Any action can publish to any valid topic.
+- A refusal in `Mount` on the first page load shows as an HTTP 500.
 
 </details>
 
@@ -122,23 +122,23 @@ The function runs once per `Subscribe` and gets the user's ID (`""` for anonymou
 ```embed-lvt path="/apps/remount-board/" upstream="http://localhost:9091" height="300px"
 ```
 
-Open the [admin page](/apps/remount-board/admin) in another tab and set the status of `api`. The board above updates. A page of the [web board](/apps/remount-board/?board=web) gets nothing.
+Open the [admin page](/apps/remount-board/admin) in another tab and set the status of `api`. A page of the [web board](/apps/remount-board/?board=web) gets nothing.
 
-The admin page is a plain `net/http` form, outside livetemplate. After it saves, it calls `Remount` on the board's topic:
+The admin page is a plain `net/http` form, outside livetemplate:
 
 ```go include="/examples/remount-board/handler.go" region="admin"
 ```
 
-`Remount` runs `Mount` again on every page subscribed to the topic and sends each page its diff. So `Mount` is the only code that loads the board, and the app needs no refresh action:
+`Remount` runs `Mount` again on every page subscribed to the topic. So `Mount` is the only code that loads the board, and the app needs no refresh action:
 
 ```go include="/examples/remount-board/handler.go" region="mount"
 ```
 
-A remount keeps the page's query params, so `ctx.GetString("board")` still returns the board. A full dispatch queue never drops a remount. Use livetemplate v0.29.1 or later when a topic ACL guards the topic.
+A remount keeps the page's query params, so `ctx.GetString("board")` still returns the board. Use livetemplate v0.29.1 or later when a topic ACL guards the topic.
 
 ## Close every page of a user
 
-`handler.Close(topic, reason)` ends every connection on the topic with WebSocket close code 4000 and your reason. For `livetemplate.UserTopic(id)`, that is every page signed in as the user, whether or not it subscribed. Use it after a password change or a revoked session. Revoke the session first: the client reconnects at once, and the reconnect must arrive signed out. [Login](/recipes/login/#sign-out-everywhere) has a "Sign out everywhere" button that does this.
+`handler.Close(topic, reason)` ends every connection on the topic with your reason. For `livetemplate.UserTopic(id)`, that is every page signed in as the user, whether or not it subscribed. Use it after a password change or a revoked session. Revoke the session first: the client reconnects at once, and the reconnect must arrive signed out. [Login](/recipes/login/#sign-out-everywhere) has a "Sign out everywhere" button that does this.
 
 ## Pubsub or server push
 
@@ -157,21 +157,12 @@ A remount keeps the page's query params, so `ctx.GetString("board")` still retur
 ```embed-lvt path="/apps/ui-patterns/realtime/pubsub" upstream="http://localhost:9091" height="380px"
 ```
 
-Open the page in a second browser, join with a different name, and send a message from either side. Both show it, and each keeps its own name. The same shape fits a chat, an activity log or live comments.
-
-<details class="more">
-<summary>Why the log reaches other browsers</summary>
-
-The demo publishes to the named topic `patterns/pubsub`, which its ACL admits. `ctx.SelfTopic()` would reach only one browser's tabs, because each browser gets its own anonymous session.
-
-</details>
+Open the page in a second browser, join with a different name, and send a message from either side. The same shape fits a chat, an activity log or live comments.
 
 ### The page
 
 ```html include="/examples/patterns/templates/realtime/pubsub.tmpl" region="pubsub"
 ```
-
-The join form gives way to the message list once the user picks a name.
 
 ### The state
 
@@ -185,7 +176,7 @@ The join form gives way to the message list once the user picks a name.
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-controller"
 ```
 
-The log lives on the controller, shared by every connection; state is per connection (see [Controller and state](/reference/controller-pattern)).
+The log lives on the controller, shared by every connection, while state is per connection (see [Controller and state](/reference/controller-pattern)).
 
 `Mount` subscribes and also copies the current log into state, so a tab opened late shows the messages sent before it.
 
@@ -194,14 +185,12 @@ The log lives on the controller, shared by every connection; state is per connec
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-send"
 ```
 
-`Send` appends and takes a snapshot under the lock, releases it, then publishes.
-
 <details class="more">
 <summary>The mutex rules</summary>
 
-1. **Release the lock, then publish.** Holding the registry mutex while queuing publishes can deadlock with dispatches to other connections that take the same mutex from the other side.
-2. **Hold the lock when calling `snapshotLocked()`.** A bare `slices.Clone(c.messages)` races with `Send`'s append. The `Locked` suffix names the rule, and `-race` in the test suite catches a break.
-3. **Cap the log in production.** `c.messages` grows without a limit here. A real app would use a ring buffer, pagination or a store with a TTL.
+1. Release the lock, then publish. Holding the registry mutex while queuing publishes can deadlock with dispatches to other connections that take the same mutex from the other side.
+2. Hold the lock when calling `snapshotLocked()`. A bare `slices.Clone(c.messages)` races with `Send`'s append.
+3. Cap the log in production: `c.messages` grows without a limit here. A real app would use a ring buffer, pagination or a store with a TTL.
 
 </details>
 
@@ -210,22 +199,22 @@ The log lives on the controller, shared by every connection; state is per connec
 ```go include="/examples/patterns/handlers_realtime.go" region="pubsub-newmessage"
 ```
 
-`NewMessage` runs on every subscribed connection except the sender's. It reads the log under `RLock` and copies it into state, and each tab receives a patch for one new message, not the full list.
+`NewMessage` runs on every subscribed connection except the sender's, and each tab gets one new message, not the full list.
 
-The mutex works on one process. On several replicas `c.messages` moves to a shared store, and a Redis broadcaster passed to `WithPubSubBroadcaster` carries each publish to the other replicas ([Scaling](/guides/scaling)). `Mount`, `Send` and `NewMessage` stay the same.
+The mutex works on one process. On several replicas, `c.messages` needs a shared store, and [Scaling](/guides/scaling) covers the broadcaster.
 
 ## Next steps
 
-- [Server push and slow work](/recipes/server-push) — updates from work the server starts on its own.
+- [Server push and slow work](/recipes/server-push): updates from work the server starts on its own.
 
 ## Recipes and patterns
 
-- [Presence and Sync](/recipes/ui-patterns/realtime/presence) — who is here, and one value refreshed in every browser.
-- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
-- [Chat](/recipes/apps/chat) — a message log your tabs share.
-- [Seat Picker](/recipes/apps/seat-picker) — one seat map, many users.
+- [Presence and Sync](/recipes/ui-patterns/realtime/presence): who is here, and one value refreshed in every browser.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection): state that survives a dropped WebSocket.
+- [Chat](/recipes/apps/chat): a message log your tabs share.
+- [Seat Picker](/recipes/apps/seat-picker): one seat map, many users.
 
 ## Reference
 
-- [Topics](/reference/api#topics) — topic names, wildcards and what a refused `Subscribe` returns.
-- [Scaling](/guides/scaling) — sync across several server instances.
+- [Topics](/reference/api#topics): topic names, wildcards and what a refused `Subscribe` returns.
+- [Scaling](/guides/scaling): sync across several server instances.

@@ -12,7 +12,7 @@ Keep a page responsive while a slow call runs, and update live pages from work t
 ```embed-lvt path="/apps/greet-async/" upstream="http://localhost:9091" height="130px"
 ```
 
-Type a name and press the button. It reads "Loading..." for most of a second.
+Type a name and press the button.
 
 ```go include="/examples/greet-async/greet.go"
 ```
@@ -23,19 +23,17 @@ Type a name and press the button. It reads "Loading..." for most of a second.
 </button>
 ```
 
-`livetemplate.Async` takes two functions. `work` runs in a goroutine and returns a result. `apply` runs once `work` is done and writes the result into state, and the page re-renders.
-
-`.lvt.Pending` is true on the render that follows the action and false once `apply` has run, so the template needs no `Loading` field.
+`.lvt.Pending` is true on the render that follows the action and false once `apply` has run.
 
 <details class="more">
 <summary>What Async does for you, and its limits</summary>
 
-- **The connection closing cancels it.** `work` gets a `context.Context` that ends when the connection closes, and `apply` then never runs.
-- **`apply` sees the latest state**, including edits from actions that ran while `work` did. Change only the fields it owns.
-- **Only the connection that clicked re-renders.** For the session's other tabs, take `session := ctx.Session()` in the action and call `session.TriggerAction` from `apply` ([below](#pushing-from-a-goroutine)).
-- **Only action handlers can use it.** The library ignores and logs `Async` in `Mount`, in `OnConnect`, and in an action that a `Publish` or `TriggerAction` started.
-- **It needs a WebSocket.** Over plain HTTP the work is dropped, and the page shows only what the action itself changed ([Transports and no JavaScript](/recipes/progressive-enhancement/)).
-- **`apply` has no `*Context`**, so it can't set a flash, a cookie or a redirect. Use two actions and `TriggerAction` for that, as [Async operations](/recipes/ui-patterns/loading/async-operations) does.
+- The connection closing cancels it: `work` gets a `context.Context` that ends when the connection closes, and `apply` then never runs.
+- `apply` sees the latest state, including edits from actions that ran while `work` did. Change only the fields it owns.
+- Only the connection that clicked re-renders. For the session's other tabs, take `session := ctx.Session()` in the action and call `session.TriggerAction` from `apply` ([below](#pushing-from-a-goroutine)).
+- Only action handlers can use it. The library ignores and logs `Async` in `Mount`, in `OnConnect`, and in an action that a `Publish` or `TriggerAction` started.
+- It needs a WebSocket. Over plain HTTP the work is dropped, and the page shows only what the action itself changed ([Transports and no JavaScript](/recipes/progressive-enhancement/)).
+- `apply` has no `*Context`, so it cannot set a flash, a cookie or a redirect. Use two actions and `TriggerAction` for that, as [Async operations](/recipes/ui-patterns/loading/async-operations) does.
 
 </details>
 
@@ -63,29 +61,20 @@ flowchart TD
 ```embed-lvt path="/apps/ui-patterns/realtime/server-push" upstream="http://localhost:9091" height="400px"
 ```
 
-Click Start, and the count rises once a second.
-
 ```go include="/examples/patterns/handlers_realtime.go" region="server-push"
 ```
 
 ```go include="/examples/patterns/state_realtime.go" region="server-push-state"
 ```
 
-Take the session with `ctx.Session()` while still in the action, and hand it to the goroutine. `session.TriggerAction("tick", data)` runs `Tick` as if the client had sent it, on every connection in the session, so a second tab of the same browser counts along ([Sessions](/guides/sessions) says which tabs share one).
-
-<details class="more">
-<summary>Starting outside an action</summary>
-
-The goroutine can start outside an action too. [Lazy loading](/recipes/ui-patterns/loading/lazy-loading) starts one in `OnConnect` to send the page at once and push the slow part in later.
-
-</details>
+`session.TriggerAction("tick", data)` runs `Tick` as if the client had sent it, on every connection in the session, so a second tab of the same browser counts along ([Sessions](/guides/sessions) says which tabs share one).
 
 <details class="more">
 <summary>When the goroutine stops</summary>
 
 On one instance, `TriggerAction` returns an error once the session has no open tab, and the loop returns on it.
 
-With [several instances](/guides/scaling#pubsub-across-instances) and a shared broadcaster, it returns nil, because a tab may be open on another instance. It also returns nil while the broadcaster is down. So the demo's loop stops after ten ticks as well. Give a long-running goroutine its own bound, or a context you cancel.
+With [several instances](/guides/scaling#pubsub-across-instances) and a shared broadcaster, it returns nil, because a tab may be open on another instance. It also returns nil while the broadcaster is down. Give a long-running goroutine its own bound, or a context you cancel.
 
 </details>
 
@@ -94,19 +83,17 @@ With [several instances](/guides/scaling#pubsub-across-instances) and a shared b
 ```embed-lvt path="/apps/live-dashboard/" upstream="http://localhost:9091" height="420px"
 ```
 
-Open the dashboard in two tabs, and both advance together. Every connection subscribes to the `"dashboard"` topic in `Mount`, and one ticker publishes to it:
+Every connection subscribes to the `"dashboard"` topic in `Mount`, and one ticker publishes to it:
 
 ```go include="/examples/live-dashboard/handler.go" region="ticker"
 ```
 
-`handler` is the value `tmpl.Handle` returns. Its `Publish` needs no `Context`, is safe to call from any goroutine, and reaches every subscriber, since there is no sender to skip. The topic needs an [ACL entry](/recipes/pubsub#allowing-a-named-topic) like any named topic.
+`handler` is the value `tmpl.Handle` returns. Its `Publish` needs no `Context`, is safe to call from any goroutine, and reaches every subscriber. The topic needs an [ACL entry](/recipes/pubsub#allowing-a-named-topic) like any named topic.
 
 ## A channel of events for each page
 
 ```embed-lvt path="/apps/stream-ticker/" upstream="http://localhost:9091" height="360px"
 ```
-
-Each page reads its own channel of prices. The feed gives every page a channel and removes it when the page closes:
 
 ```go include="/examples/stream-ticker/feed.go" region="feed"
 ```
@@ -116,7 +103,7 @@ Each page reads its own channel of prices. The feed gives every page a channel a
 ```go include="/examples/stream-ticker/handler.go" region="mount"
 ```
 
-livetemplate calls `Subscribe` when the WebSocket connects. Then it runs `apply` for each event and sends the page its diff. It stops when the page closes, which ends the context that `Subscribe` got, or when the channel closes. If `Mount` runs again with the same key, the new stream replaces the old one. On a plain HTTP request, `Stream` does nothing.
+livetemplate runs `apply` for each event. It stops when the page closes or when the channel closes. If `Mount` runs again with the same key, the new stream replaces the old one. On a plain HTTP request, `Stream` does nothing.
 
 Use a stream when each page has its own source, such as a filter or an account. When every page gets the same update, a topic and `handler.Publish` are less code.
 
@@ -135,16 +122,16 @@ Use a stream when each page has its own source, such as a filter or an account. 
 
 ## Next steps
 
-- [When HTML isn't enough](/guides/progressive-complexity) — when to add an `lvt-*` attribute, and which one.
+- [When HTML is not enough](/guides/progressive-complexity): when to add an `lvt-*` attribute, and which one.
 
 ## Recipes and patterns
 
-- [Async Operations](/recipes/ui-patterns/loading/async-operations) — a loading, success and error state for a slow call.
-- [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — a server-driven bar, one `TriggerAction` per step.
-- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — load slow data after the page shows.
-- [Login](/recipes/login/) — `OnConnect` pushes a welcome message with `TriggerAction`.
+- [Async Operations](/recipes/ui-patterns/loading/async-operations): a loading, success and error state for a slow call.
+- [Progress Bar](/recipes/ui-patterns/loading/progress-bar): a server-driven bar, one `TriggerAction` per step.
+- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading): load slow data after the page shows.
+- [Login](/recipes/login/): `OnConnect` pushes a welcome message with `TriggerAction`.
 
 ## Reference
 
-- [Async](/reference/api#async) — the `Async` signature and its rules.
-- [Server Actions](/reference/server-actions) — `Session`, `TriggerAction`, `Stream`, and what happens on disconnect.
+- [Async](/reference/api#async): the `Async` signature and its rules.
+- [Server Actions](/reference/server-actions): `Session`, `TriggerAction`, `Stream`, and what happens on disconnect.

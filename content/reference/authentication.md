@@ -4,7 +4,7 @@ title: "Authentication"
 
 # Authentication
 
-The `Authenticator` interface, the two built-in authenticators, the session cookie, the cookie and redirect methods on `Context`, the cross-site request checks, and three authenticators to copy. [Sessions](/guides/sessions#choosing-an-authenticator) explains session groups and how to pick an authenticator.
+[Sessions](/guides/sessions#choosing-an-authenticator) explains session groups and how to pick an authenticator.
 
 ## The `Authenticator` interface
 
@@ -30,7 +30,7 @@ type ChallengeAuthenticator interface {
 }
 ```
 
-`GetSessionGroup` is the only isolation between users. Return the same group ID for two users and they share a group.
+`GetSessionGroup` is the only isolation between users.
 
 ## Built-in authenticators
 
@@ -44,7 +44,7 @@ type ChallengeAuthenticator interface {
 
 `validate` is `func(username, password string) (bool, error)`.
 
-A new anonymous group ID is `anon-` followed by 32 bytes from `crypto/rand`, base64-encoded. The authenticator ignores a cookie value without the prefix, so a visitor can't name a signed-in user's group.
+A new anonymous group ID starts with `anon-`. The authenticator ignores a cookie value without the prefix, so a visitor cannot name a signed-in user's group.
 
 `BasicAuthenticator` sends the password in base64 on every request and has no limit on attempts. Serve it over HTTPS, and limit attempts in a middleware in front of the handler.
 
@@ -62,15 +62,13 @@ tmpl := livetemplate.Must(livetemplate.New("app",
 ```
 
 - A signed-in user's group is `user:` plus the user ID, so all tabs and devices of the user share one session.
-- A request with no cookie, or with a token that `lookup` rejects, counts as signed out and gets the anonymous group. So a stale cookie never locks anyone out of the sign-in page.
+- A request with no cookie, or with a token that `lookup` rejects, counts as signed out and gets the anonymous group.
 - If `lookup` returns an error that wraps `livetemplate.ErrAuthUnavailable`, the request fails with 401 and an error log. Return it when the session store is down, so that an outage does not show signed-in users the signed-out page. Any other error signs the request out.
 - `lookup` runs on every HTTP request and WebSocket connect. If it queries a database, cache the result for a short time.
 
-[Login](/recipes/login/#the-signed-in-user) and [PocketBase](/recipes/pocketbase#let-people-sign-up-and-sign-in) (through lvtpb) use it. It needs livetemplate v0.29.0 or later.
+[Login](/recipes/login/#the-signed-in-user) uses it. It needs livetemplate v0.29.0 or later.
 
 #### Signing in and out
-
-The same authenticator writes and removes the cookie, so the cookie name appears once:
 
 ```go
 // Login action
@@ -106,7 +104,7 @@ An app that needs other attributes sets the cookie with `ctx.SetCookie`.
 
 ## The session cookie
 
-The handler sets this cookie on a response where the request's cookie doesn't already hold the group ID. It skips a signed-in request unless the group is an anonymous one, so a user's group never reaches the cookie.
+The handler sets this cookie on a response where the request's cookie does not already hold the group ID. It skips a signed-in request unless the group is an anonymous one, so a user's group never reaches the cookie.
 
 | Attribute | Value |
 |---|---|
@@ -118,7 +116,7 @@ The handler sets this cookie on a response where the request's cookie doesn't al
 | `Secure` | Not set |
 | `Max-Age` | 365 days. `livetemplate.WithCookieMaxAge(d)` changes it. |
 
-The handler sets it for every authenticator, not only the anonymous one. With `BasicAuthenticator` the cookie holds the username.
+The handler sets it for every authenticator, the anonymous one included.
 
 ## Cookie operations
 
@@ -147,15 +145,13 @@ func (c *AuthController) Login(state AuthState, ctx *livetemplate.Context) (Auth
 |---|---|
 | `ctx.IsHTTP() bool` | `true` when the action arrived as an HTTP `POST` |
 | `ctx.SetCookie(cookie) error` | Adds a `Set-Cookie` header to the response |
-| `ctx.GetCookie(name) (*http.Cookie, error)` | Reads a cookie from the request. Returns `http.ErrNoCookie` if it isn't there. |
+| `ctx.GetCookie(name) (*http.Cookie, error)` | Reads a cookie from the request. Returns `http.ErrNoCookie` if it is not there. |
 | `ctx.DeleteCookie(name) error` | Expires the cookie with `Max-Age=-1` on `Path=/`. A cookie set on another path stays. |
 | `ctx.Redirect(target, code) error` | Sends a redirect. See [redirect targets](#redirect-targets). |
 
 An action that arrives over the WebSocket has no response to write headers on. There, and in `Mount` and `OnConnect`, `IsHTTP` returns `false` and the other four return `ErrNoHTTPContext`. A login form has to post over HTTP, which `lvt-form:no-intercept` does in the [login recipe](/recipes/login/).
 
 ## Redirect targets
-
-`ctx.Redirect` accepts any target with no scheme and no host. That covers a path from the root and a path relative to the current URL.
 
 | Target | Result |
 |---|---|
@@ -169,7 +165,7 @@ An action that arrives over the WebSocket has no response to write headers on. T
 
 The status code must be in the 300s, or `Redirect` returns `ErrInvalidRedirectCode`.
 
-Because a relative target goes into the `Location` header as written, it works behind `http.StripPrefix`, where the handler doesn't know its own mount path. The empty target relies on that.
+A relative target also works behind `http.StripPrefix`, where the handler does not know its own mount path.
 
 <details class="more">
 <summary>The empty target needs a trailing slash</summary>
@@ -206,13 +202,13 @@ If a proxy rewrites `Host`, rule 5 fails for every browser. List the public orig
 
 </details>
 
-Rule 3 is the catch. A browser sends `Origin` on every cross-site `POST`, but a script outside a browser can leave it out. The origin check stops another site from using a visitor's browser. It doesn't authenticate the caller.
+Rule 3 is the catch. A browser sends `Origin` on every cross-site `POST`, but a script outside a browser can leave it out. The origin check stops another site from using a visitor's browser. It does not authenticate the caller.
 
-These checks cover the `livetemplate-id` cookie. A cookie you set yourself needs its own `SameSite` attribute. [Configuration](/reference/configuration#origin-options) lists the options and the environment variables.
+These checks cover the `livetemplate-id` cookie. A cookie you set yourself needs its own `SameSite` attribute.
 
 ## Custom authenticator patterns
 
-For a token in a cookie, use [`CookieAuthenticator`](#cookieauthenticator). Write your own authenticator when the user comes from somewhere else. Each of these falls back to the anonymous group for a visitor who isn't signed in:
+For a token in a cookie, use [`CookieAuthenticator`](#cookieauthenticator). Write your own authenticator when the user comes from somewhere else. Each of these falls back to the anonymous group for a visitor who has not signed in:
 
 ```go
 var anonymous livetemplate.AnonymousAuthenticator
@@ -225,8 +221,7 @@ func groupFor(r *http.Request, userID string) (string, error) {
 }
 ```
 
-This needs livetemplate v0.27.2 or later. Earlier versions wrote a signed-in user's group ID into `livetemplate-id` and accepted any cookie value, so a browser kept the user's group after sign-out and a visitor could name one.
-
+This needs livetemplate v0.27.2 or later.
 ### JWT in a cookie
 
 A JWT is a token in a cookie, so `CookieAuthenticator` reads it. The lookup checks the signature and returns the subject:
@@ -244,7 +239,7 @@ livetemplate.WithAuthenticator(livetemplate.NewCookieAuthenticator("token",
     }))
 ```
 
-The token travels in a cookie because a browser can't add an `Authorization` header to a WebSocket handshake.
+The token travels in a cookie because a browser cannot add an `Authorization` header to a WebSocket handshake.
 
 ### Session cookie from your middleware
 
@@ -285,6 +280,6 @@ Check that the user belongs to the tenant before returning its group. This versi
 
 ## Next steps
 
-- [Session reference](/reference/session) — when the server saves a group's persisted fields, and the stores that hold them.
-- [Configuration](/reference/configuration) — every option and environment variable.
-- [Login](/recipes/login/) — a form that sets a cookie and redirects.
+- [Session reference](/reference/session): when the server saves a group's persisted fields, and the stores that hold them.
+- [Configuration](/reference/configuration): every option and environment variable.
+- [Login](/recipes/login/): a form that sets a cookie and redirects.

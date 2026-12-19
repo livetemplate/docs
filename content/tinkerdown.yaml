@@ -46,7 +46,7 @@ navigation:
         path: "recipes/pubsub.md"
       - title: "Server push and slow work"
         path: "recipes/server-push.md"
-      - title: "When HTML isn't enough"
+      - title: "When HTML is not enough"
         path: "guides/progressive-complexity.md"
       - title: "Custom attributes"
         path: "guides/custom-attributes.md"

@@ -15,7 +15,7 @@ Any row of the table turns into an edit form in place, one row at a time.
 ```html include="/examples/patterns/templates/forms/edit-row.tmpl"
 ```
 
-`{{if eq $.EditingID .ID}}` renders the form for the open row and plain cells for the rest. The Edit and Save buttons carry the row ID in [`value`](/guides/standard-html-reactivity#reading-the-forms-fields).
+The Edit and Save buttons carry the row ID in [`value`](/guides/standard-html-reactivity#reading-the-forms-fields).
 
 ## Handler & state
 
@@ -25,7 +25,7 @@ Any row of the table turns into an edit form in place, one row at a time.
 ```go include="/examples/patterns/state_forms.go" region="edit-row-state"
 ```
 
-`Edit` stores the clicked ID in `EditingID`. `Save` writes the fields to that contact and clears it, and `Cancel` only clears it. One ID means no per-row flags.
+One ID means no per-row flags.
 
 ## When to use
 

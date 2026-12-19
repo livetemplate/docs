@@ -15,7 +15,7 @@ Update a preview as the user types, and save the value only when they click Save
 ```html include="/examples/patterns/templates/realtime/live-preview.tmpl"
 ```
 
-The input has no `lvt-*` attribute. The controller has a [`Change` method](/reference/controller-pattern#live-input-with-change), which gets each edit 300ms after typing stops.
+The controller has a [`Change` method](/reference/controller-pattern#live-input-with-change), which gets each edit 300ms after typing stops.
 
 ## Handler & state
 
@@ -25,12 +25,12 @@ The input has no `lvt-*` attribute. The controller has a [`Change` method](/refe
 ```go include="/examples/patterns/state_realtime.go" region="live-preview-state"
 ```
 
-`Change` updates `Preview` and leaves `Input` alone. `Submit` saves `Input`, which carries [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload).
+`Input` carries [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload).
 
 <details class="more">
 <summary>Why Change never writes Input</summary>
 
-Writing `state.Input` on every keystroke would patch the input's `value` while the user types, and the cursor would jump to the end. Leaving it to `Submit` keeps the cursor where it is. Set `lvt-debounce="<ms>"` on the input to change the 300ms wait.
+Writing `state.Input` on every keystroke would patch the input's `value` while the user types, and the cursor would jump to the end. Set `lvt-debounce="<ms>"` on the input to change the 300ms wait.
 
 </details>
 
@@ -41,5 +41,5 @@ Writing `state.Input` on every keystroke would patch the input's `value` while t
 
 ## Next steps
 
-- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — what `lvt:"persist"` keeps across a reload.
-- [Active Search](/recipes/ui-patterns/search/active-search) — `Change` running a query on each keystroke.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection): what `lvt:"persist"` keeps across a reload.
+- [Active Search](/recipes/ui-patterns/search/active-search): `Change` running a query on each keystroke.

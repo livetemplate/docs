@@ -40,7 +40,7 @@ Then add the controller and its two actions:
 <details class="more">
 <summary>Why the state is a value, not a pointer</summary>
 
-Each action receives a copy of the state and returns the updated copy, and the library swaps it in. Returning an error leaves the old state in place.
+Each action gets a copy of the state and returns the updated copy. Returning an error leaves the old state in place.
 
 </details>
 
@@ -68,16 +68,12 @@ func main() {
 }
 ```
 
-`Handle` pairs the controller with the starting state.
-
 ## Write the template
 
 Create `counter.tmpl`:
 
 ```html include="/examples/counter/counter.tmpl"
 ```
-
-`<button name="increment">` calls `Increment`.
 
 ## Run it
 
@@ -124,7 +120,7 @@ Run `go run .` again and open the page in two tabs:
 
 </div>
 
-Click `+1` in one, and the other follows. The word `persist` saves the number in your [session](/guides/sessions), and `sync` sends it to your other open tabs.
+Click `+1` in one tab. The word `persist` saves the number in your [session](/guides/sessions), and `sync` sends it to your other open tabs.
 
 To reach other users, [publish](/recipes/pubsub) from the action.
 
@@ -134,14 +130,14 @@ Use it for Go apps with live forms, dashboards and views shared between users. C
 
 ## Next steps
 
-- **[How a page updates](/getting-started/mental-model)** — what happened between the click and the new number.
-- [Install](/getting-started/install) — the client tags, and the `lvt` CLI.
+- [How a page updates](/getting-started/mental-model): what happened between the click and the new number.
+- [Install](/getting-started/install): the client tags, and the `lvt` CLI.
 
 ## Recipes and patterns
 
-- [UI patterns](/recipes/ui-patterns/) — one idiom per page, each with a live demo.
-- [App recipes](/recipes/apps/) — complete apps to run.
+- [UI patterns](/recipes/ui-patterns/): one idiom per page, each with a live demo.
+- [App recipes](/recipes/apps/): complete apps to run.
 
 ## Reference
 
-- [Server API (Go)](/reference/api) — `New`, `Handle`, `Context` and the rest of the Go API.
+- [Server API (Go)](/reference/api): `New`, `Handle`, `Context` and the rest of the Go API.

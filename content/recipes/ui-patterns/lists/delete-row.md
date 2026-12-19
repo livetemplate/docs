@@ -5,7 +5,7 @@ description: "Animated row removal."
 
 # Delete Row
 
-Each row has a Delete button, and clicking it removes the row from a table every visitor shares.
+Deleting a row removes it from a table every visitor shares.
 
 ```embed-lvt path="/apps/ui-patterns/lists/delete-row" upstream="http://localhost:9091" height="380px"
 ```
@@ -15,7 +15,7 @@ Each row has a Delete button, and clicking it removes the row from a table every
 ```html include="/examples/patterns/templates/lists/delete-row.tmpl"
 ```
 
-The Delete button's `value` is the row's ID. Each `<tr>` has a [`data-key`](/getting-started/mental-model#lists-and-keys), so the update drops only that row. [`lvt-fx:animate="slide"`](/guides/progressive-complexity#scrolling-and-motion) animates rows as they enter, which here means after Restore.
+Each `<tr>` has a [`data-key`](/getting-started/mental-model#lists-and-keys).
 
 ## Handler & state
 
@@ -25,7 +25,7 @@ The Delete button's `value` is the row's ID. Each `<tr>` has a [`data-key`](/get
 ```go include="/examples/patterns/state_lists.go" region="delete-row-state"
 ```
 
-The rows live on the [controller](/reference/controller-pattern#controller-and-state-types), so every visitor shares them. `Delete` removes the item under a mutex and copies a fresh snapshot into the session's state. `Mount` copies the same snapshot on every connect, so deletions survive a reload.
+The rows live on the [controller](/reference/controller-pattern#controller-and-state-types). `Mount` copies the rows into the session's state on every connect, so deletions survive a reload.
 
 Other visitors see a deletion on their next load. Showing it live takes a publish ([pubsub](/recipes/pubsub)).
 

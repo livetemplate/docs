@@ -1,9 +1,9 @@
 ---
-title: "When HTML isn't enough"
-description: "Use plain HTML until it can't express a behaviour, then add one lvt-* attribute to that element: which family does what, with one example each."
+title: "When HTML is not enough"
+description: "Use plain HTML until it cannot express a behaviour, then add one lvt-* attribute to that element: which family does what, with one example each."
 ---
 
-# When HTML isn't enough
+# When HTML is not enough
 
 Decide when an element needs an `lvt-*` attribute, and which one. Forms, buttons, links and dialogs need none. An attribute adds what HTML has no word for: a debounce, a key filter, a class while the server works, a list that follows new rows.
 
@@ -45,7 +45,7 @@ Start with HTML. When a path ends at an attribute, put it on that element only, 
 <details class="more">
 <summary>Why each attribute has a cost</summary>
 
-Every attribute is a little JavaScript in the user's browser: something that can fail, race or pile up. And none of them works without JavaScript, where a form still does. So the attributes work per element, never as a page-wide mode. A page can be almost all HTML with one `<input lvt-on:input>` for live search, and that is fine.
+Every attribute is a little JavaScript in the user's browser: something that can fail, race or pile up. And none of them works without JavaScript, where a form still does. A page can be almost all HTML with one `<input lvt-on:input>` for live search.
 
 </details>
 
@@ -62,13 +62,11 @@ Every attribute is a little JavaScript in the user's browser: something that can
 | A `Change()` method on the controller | Inputs whose value comes from the template send `change` as the user types, debounced 300 ms ([Controller and state](/reference/controller-pattern)). |
 | A `details` element, or `onsubmit="return confirm(…)"` | The browser does it. |
 
-So a todo app, a settings page or a sign-up flow usually needs no attribute.
-
 ## The attribute families
 
 | Family | For | Example |
 |---|---|---|
-| `lvt-on:`, `lvt-key` | an event that isn't a click or a submit | `lvt-on:window:keydown="close" lvt-key="Escape"` |
+| `lvt-on:`, `lvt-key` | an event that is not a click or a submit | `lvt-on:window:keydown="close" lvt-key="Escape"` |
 | `lvt-mod:` | how often that event fires | `lvt-mod:debounce="300"` |
 | `lvt-el:` | a class or attribute change on an action's lifecycle | `lvt-el:addClass:on:save:pending="busy"` |
 | `lvt-fx:` | scrolling, highlighting and animating after an update | `lvt-fx:scroll="bottom-sticky"` |
@@ -76,7 +74,7 @@ So a todo app, a settings page or a sign-up flow usually needs no attribute.
 | `lvt-scroll-sentinel`, `lvt-scroll-away` | infinite scroll and a scroll-to-bottom button | `<div lvt-scroll-sentinel>` |
 | `lvt-ignore`, `lvt-ignore-attrs` | parts of the page an update must not touch | `<div lvt-ignore>` |
 
-### Events a form doesn't send
+### Events a form does not send
 
 ```html
 <input name="query" lvt-on:input="search" lvt-mod:debounce="300">
@@ -84,16 +82,14 @@ So a todo app, a settings page or a sign-up flow usually needs no attribute.
 <div lvt-on:window:keydown="closeModal" lvt-key="Escape">…</div>
 ```
 
-`lvt-on:{event}` sends the named action when the event fires. `lvt-on:window:{event}` listens on the window, and `lvt-key` keeps only the keys it names.
-
 `lvt-mod:debounce` waits until the user stops typing. `lvt-mod:throttle` fires at most once per interval, which suits scroll and `dragover`. `lvt-mod:skip-when-typing` stops a window shortcut while the user types in a field.
 
-A click needs none of this. Use a `<button name>`, which inside a form works without JavaScript too.
+Use a `<button name>`, which inside a form works without JavaScript too.
 
 <details class="more">
 <summary>Change() or lvt-on:input</summary>
 
-`Change()` covers every input with a template value and sends one `change` action. Set `lvt-debounce="500"` on an input to change its delay; `lvt-mod:debounce` doesn't apply there. Use `lvt-on:input` when one input should call its own action, at its own rate.
+`Change()` covers every input with a template value and sends one `change` action. Set `lvt-debounce="500"` on an input to change its delay. `lvt-mod:debounce` does not apply there. Use `lvt-on:input` when one input should call its own action, at its own rate.
 
 </details>
 
@@ -124,7 +120,7 @@ Name the action in the attribute. Without it, `lvt-el:addClass:on:pending` react
 | The same, after a reconnect | That field with an `lvt:"persist"` tag ([Sessions](/guides/sessions)) |
 | The same, in the user's other tabs too | That field with an `lvt:"persist,sync"` tag ([Sessions](/guides/sessions#fields-that-follow-the-other-tabs)) |
 
-The `lvt-el` state lives in one browser tab. A patch from the server doesn't wipe it, because the client puts the classes back after each update. But no other tab sees it, and the server can't read it.
+The `lvt-el` state lives in one browser tab. A patch from the server does not wipe it. But no other tab sees it, and the server cannot read it.
 
 </details>
 
@@ -136,8 +132,7 @@ The `lvt-el` state lives in one browser tab. A patch from the server doesn't wip
 </div>
 ```
 
-`bottom-sticky` follows new rows while the user is near the bottom and stays put once they scroll up. `lvt-fx:animate` fades each new row in once.
-
+`bottom-sticky` follows new rows while the user is near the bottom and stays put once they scroll up.
 Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:on:save:success` runs when one action succeeds, and `lvt-fx:highlight:on:click` on a DOM event, with no server round trip.
 
 ### Forms and links
@@ -174,17 +169,17 @@ Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:o
 
 ## Next steps
 
-- [Custom attributes](/guides/custom-attributes) — write your own `lvt-x:*` attribute when no family fits.
-- [Transports and no JavaScript](/recipes/progressive-enhancement/) — what still works when the attributes can't.
+- [Custom attributes](/guides/custom-attributes): write your own `lvt-x:*` attribute when no family fits.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/): what still works when the attributes cannot.
 
 ## Recipes and patterns
 
-- [Active Search](/recipes/ui-patterns/search/active-search) — search as you type, with a debounce.
-- [Loading more rows](/recipes/ui-patterns/lists/pagination) — load more when the list reaches its end.
-- [Keyboard Shortcuts](/recipes/ui-patterns/navigation/keyboard-shortcuts) — a key press runs an action.
-- [Loading States](/recipes/ui-patterns/feedback/loading-states) — feedback while an action runs.
-- [Animations](/recipes/ui-patterns/feedback/animations) — a one-shot animation on a newly added element.
+- [Active Search](/recipes/ui-patterns/search/active-search): search as you type, with a debounce.
+- [Loading more rows](/recipes/ui-patterns/lists/pagination): load more when the list reaches its end.
+- [Keyboard Shortcuts](/recipes/ui-patterns/navigation/keyboard-shortcuts): a key press runs an action.
+- [Loading States](/recipes/ui-patterns/feedback/loading-states): feedback while an action runs.
+- [Animations](/recipes/ui-patterns/feedback/animations): a one-shot animation on a newly added element.
 
 ## Reference
 
-- [Client Attributes](/reference/client-attributes) — every attribute, value and trigger.
+- [Client Attributes](/reference/client-attributes): every attribute, value and trigger.

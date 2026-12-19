@@ -5,7 +5,7 @@ description: "Several users on one page: a counter everyone changes and a count 
 
 # Presence and Sync
 
-Every visitor to this page shares one counter and one online count. Open the page in a second browser, click Increment or Join in one, and the other follows.
+Every visitor to this page shares one counter and one online count.
 
 ```embed-lvt path="/apps/ui-patterns/realtime/multi-user-sync" upstream="http://localhost:9091" height="400px"
 ```
@@ -21,8 +21,6 @@ Every visitor to this page shares one counter and one online count. Open the pag
 ```html include="/examples/patterns/templates/realtime/presence.tmpl"
 ```
 
-Neither template has anything for the sync. The counter is one button and one number. The presence demo is a count, and a join form that becomes a Leave button once you're in.
-
 ## Handler & state
 
 ```go include="/examples/patterns/handlers_realtime.go" region="multi-user-sync"
@@ -31,7 +29,7 @@ Neither template has anything for the sync. The counter is one button and one nu
 ```go include="/examples/patterns/state_realtime.go" region="multi-user-sync-state"
 ```
 
-The count lives on the controller, which every connection shares. `Mount` subscribes to `patterns/multi-user-sync` and reads the count. `Increment` bumps it under the mutex, then publishes `RefreshCounter`, which runs on every other connection and reads the count again.
+The count lives on the controller, which every connection shares. `Increment` publishes `RefreshCounter` so every other connection reads the count again.
 
 The topic is a named one, so it reaches every visitor, and `allowTopic` has to [admit it](/recipes/pubsub#allowing-a-named-topic) first.
 
@@ -41,17 +39,15 @@ The topic is a named one, so it reaches every visitor, and `allowTopic` has to [
 ```go include="/examples/patterns/state_realtime.go" region="presence-state"
 ```
 
-Presence has the same three steps, with a map of names in place of the count. `Join` and `Leave` change the map, then publish `PresenceChanged`, and every other connection recounts.
-
 `Username` and `Joined` belong to one connection. `PresenceChanged` leaves them alone, so a publish never overwrites another tab's identity.
 
 ## When to use
 
 - A shared counter, toggle or status flag.
-- An online count or a who's-here list.
+- An online count or a list of who is here.
 - Join and Leave the user chooses, not inferred from connections.
 
 ## Next steps
 
-- [Seat Picker](/recipes/apps/seat-picker) — one seat map for many users, with a rule for who gets a seat.
-- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection) — state that survives a dropped WebSocket.
+- [Seat Picker](/recipes/apps/seat-picker): one seat map for many users, with a rule for who gets a seat.
+- [Reconnection Recovery](/recipes/ui-patterns/realtime/reconnection): state that survives a dropped WebSocket.

@@ -18,7 +18,7 @@ Wire a form to Go. The button's `name` picks the method that runs, and the form'
 ```go include="/examples/greet/greet.go" lines="19-24"
 ```
 
-The button is `name="greet"`, so pressing it runs `Greet`. The method reads the `name` field, returns the new state, and the page shows the change. Nothing in the markup is specific to LiveTemplate.
+Nothing in the markup is specific to LiveTemplate.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
@@ -66,7 +66,7 @@ Every field the form submits is in `ctx`, keyed by its `name`. `ctx.Bind(&v)` fi
 
 With JavaScript, the button's `value` arrives as `ctx.GetString("value")`, and each `data-*` attribute on the button arrives under its own key. That covers most lists.
 
-Without JavaScript it doesn't. The server finds the pressed button as the one field with an empty value, so a button that carries a value isn't recognised. For a form that must work with no JavaScript, put the id in `<input type="hidden" name="id" value="{{.ID}}">` and leave the button's value empty.
+Without JavaScript it does not. For a form that must work with no JavaScript, put the id in `<input type="hidden" name="id" value="{{.ID}}">` and leave the button's value empty.
 
 </details>
 
@@ -86,26 +86,26 @@ The catch is that a name with no matching method fails quietly: nothing runs and
 
 ## Why no `lvt-*` attribute
 
-A form already says what to send and the pressed button already names itself. So the server reads both, and the markup needs nothing extra. An `lvt-*` attribute is for behaviour HTML has no word for, such as a debounce or a key filter, and [When HTML isn't enough](/guides/progressive-complexity) lists them.
+An `lvt-*` attribute is for behaviour HTML has no word for, such as a debounce or a key filter, and [When HTML is not enough](/guides/progressive-complexity) lists them.
 
-There is a cost. Every form in the app talks to the server, so the markup doesn't show which elements are live. htmx and LiveView mark each one, and that reads more plainly.
+There is a cost. Every form in the app talks to the server, so the markup does not show which elements are live.
 
 ## Next steps
 
-- [Controller and state](/reference/controller-pattern) — what a method receives, and when `Mount` runs.
-- [Validation and errors](/reference/error-handling) — check the fields and show an error next to each one.
-- [Transports and no JavaScript](/recipes/progressive-enhancement/) — the same form over WebSocket, HTTP and no JavaScript.
-- [Sync across tabs and users](/recipes/pubsub) — make one tab's action update the others.
+- [Controller and state](/reference/controller-pattern): what a method receives, and when `Mount` runs.
+- [Validation and errors](/reference/error-handling): check the fields and show an error next to each one.
+- [Transports and no JavaScript](/recipes/progressive-enhancement/): the same form over WebSocket, HTTP and no JavaScript.
+- [Sync across tabs and users](/recipes/pubsub): make one tab's action update the others.
 
 ## Recipes and patterns
 
-- [Click to Edit](/recipes/ui-patterns/forms/click-to-edit) — switch between a view and a form.
-- [Edit Row](/recipes/ui-patterns/forms/edit-row) — edit one row of a table in place.
-- [Bulk Update](/recipes/ui-patterns/forms/bulk-update) — one form, many checkboxes.
-- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a button that carries an id.
-- [Todos](/recipes/todos/) — these forms in a complete app.
+- [Click to Edit](/recipes/ui-patterns/forms/click-to-edit): switch between a view and a form.
+- [Edit Row](/recipes/ui-patterns/forms/edit-row): edit one row of a table in place.
+- [Bulk Update](/recipes/ui-patterns/forms/bulk-update): one form, many checkboxes.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): a button that carries an id.
+- [Todos](/recipes/todos/): these forms in a complete app.
 
 ## Reference
 
-- [Reading fields](/reference/api#data-extraction) — every `ctx.Get*` method, `Has` and `Bind`.
-- [Client Attributes](/reference/client-attributes) — how the client picks the action for a form or button.
+- [Reading fields](/reference/api#data-extraction): every `ctx.Get*` method, `Has` and `Bind`.
+- [Client Attributes](/reference/client-attributes): how the client picks the action for a form or button.

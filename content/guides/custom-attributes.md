@@ -17,8 +17,6 @@ Click a star, or press <kbd>1</kbd> to <kbd>5</kbd>. Copy the link, then turn sh
 ```html include="/examples/custom-attributes/custom-attributes.tmpl" lines="91-105"
 ```
 
-The server renders `lvt-x:rating="SetRating"` like any other attribute, and `lvt-x:hotkey` only while `.Shortcuts` is true.
-
 ## A first handler
 
 ```html
@@ -42,7 +40,7 @@ The server renders `lvt-x:rating="SetRating"` like any other attribute, and `lvt
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-The client calls `onElementAdded` once for each element with the attribute. Because an inline `<script>` ignores `defer`, it runs before the client loads, so it queues the handler on `window.lvtAttributes`. Later code can call `LiveTemplateClient.registerAttribute(handler)`.
+Because an inline `<script>` ignores `defer`, it runs before the client loads, so it queues the handler on `window.lvtAttributes`. Later code can call `LiveTemplateClient.registerAttribute(handler)`.
 
 The client warns about an empty value, such as `lvt-x:copy=""`, and skips the element.
 
@@ -61,9 +59,8 @@ The client warns about an empty value, such as `lvt-x:copy=""`, and skips the el
 ```js include="/examples/custom-attributes/custom-attributes.tmpl" lines="49-89"
 ```
 
-Shortcuts share one `keydown` listener, which the per-element form has no place for. The low-level form takes `selectors` and a `setup()` that runs after every render. With shortcuts off, the stars render without `lvt-x:hotkey`, `setup()` builds an empty key map, and the keys stop.
-
-Use it for state shared across elements, several attributes, or work batched across a render. A handler that sends needs `needsServerChannel`. And because the first call's `send` dies with the first connection, it reads `send` from each `setup()`.
+The low-level form takes `selectors` and a `setup()` that runs after every render.
+Use it for state shared across elements, several attributes, or work batched across a render. And because the first call's `send` dies with the first connection, it reads `send` from each `setup()`.
 
 <details class="more">
 <summary>Names and the missing-handler warning</summary>
@@ -103,21 +100,21 @@ When a handler sends its attribute's value as an action, as `lvt-x:rating` does,
 tmpl, err := livetemplate.New("app", livetemplate.WithActionAttributes("lvt-x:rating"))
 ```
 
-A published action and a clicked one reach the same method. So when `ctx.Publish` sends an action that an element on the page also sends, every subscriber runs that element's method, and the server logs a warning. It already knows the names in `<button name>` and `lvt-on:`.
+A published action and a clicked one reach the same method. So when `ctx.Publish` sends an action that an element on the page also sends, every subscriber runs that element's method, and the server logs a warning.
 
-The declaration adds this attribute's values to that list. Without it the server can't tell an action name from any other value. Only double-quoted values are read.
+Without the declaration the server cannot tell an action name from any other value. Only double-quoted values are read.
 
 </details>
 
 ## Next steps
 
-- [Recipes](/recipes/) — examples to copy.
-- [Source on GitHub](https://github.com/livetemplate/docs/tree/main/examples/custom-attributes) — the app on this page.
+- [Recipes](/recipes/): examples to copy.
+- [Source on GitHub](https://github.com/livetemplate/docs/tree/main/examples/custom-attributes): the app on this page.
 
 ## Reference
 
-- [Client Attributes](/reference/client-attributes) — the built-in attributes, to check before writing your own.
-- [TypeScript Client](/client/) — the client's own API.
+- [Client Attributes](/reference/client-attributes): the built-in attributes, to check before writing your own.
+- [TypeScript Client](/client/): the client's own API.
 
 ## Appendix
 

@@ -12,7 +12,7 @@ Build a seat map that several people book at once, where each person sees the ot
 ```embed-lvt path="/apps/seat-picker/" upstream="http://localhost:9091" height="560px"
 ```
 
-Everyone viewing this page shares the hall. Open it in a second browser, join under another name, and pick a seat in one: it turns grey in the other.
+Everyone viewing this page shares the hall. Open it in a second browser, join under another name, and pick a seat in one.
 
 ## Two users, one seat map
 
@@ -35,8 +35,6 @@ flowchart TD
     class c,f seen
 ```
 
-`SelectSeat` updates Alice's own view, and the [publish](/recipes/pubsub) runs `Refresh` for everyone else.
-
 ## The seat buttons
 
 ```html
@@ -50,8 +48,7 @@ flowchart TD
 <button name="confirm">Book 2 seats</button>
 ```
 
-Each seat is a button whose `value` carries the seat id, which `SelectSeat` reads with `ctx.GetString("value")`. The markup has no `lvt-*` attributes.
-
+Each seat is a button whose `value` carries the seat id, which `SelectSeat` reads with `ctx.GetString("value")`.
 ## A topic every user shares
 
 ```go include="/examples/seat-picker/seatpicker.go" lines="387-389"
@@ -72,19 +69,18 @@ A seat belongs to the visitor's [session group](/guides/sessions), `ctx.GroupID(
 <details class="more">
 <summary>Why not key on the name</summary>
 
-Anyone can type "Alice". If the name owned the seat, anyone could release Alice's seats. The group ID is hard to guess, and the server reads it from the request on every action, so it never sits in the state the client sends back. In an app with sign-in, key on the user id the same way. Two browsers are two sessions, and so two owners.
-
+Anyone can type "Alice". If the name owned the seat, anyone could release Alice's seats. The group ID is hard to guess. In an app with sign-in, key on the user id the same way.
 </details>
 
 ## Conflicts and holds
 
-`tryHold` refuses a seat that anyone else holds or has booked. When two people click the same seat, the server settles it: one gets the hold, the other sees "Seat A5 was just taken by someone else." A hold lasts 45 seconds, and the next action from anyone clears the expired ones.
+The server refuses a seat that anyone else holds or has booked. When two people click the same seat, the server settles it: one gets the hold, the other sees "Seat A5 was just taken by someone else." A hold lasts 45 seconds, and the next action from anyone clears the expired ones.
 
 ## Next steps
 
-- [Presence and Sync](/recipes/ui-patterns/realtime/presence) — who else is on the page, on the same kind of topic.
-- [Chat](/recipes/apps/chat) — a message list on the controller.
-- [Scaling](/guides/scaling) — a publish that has to reach more than one server.
+- [Presence and Sync](/recipes/ui-patterns/realtime/presence): who else is on the page, on the same kind of topic.
+- [Chat](/recipes/apps/chat): a message list on the controller.
+- [Scaling](/guides/scaling): a publish that has to reach more than one server.
 
 ## Appendix
 

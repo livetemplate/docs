@@ -5,7 +5,7 @@ description: "Which LiveTemplate repo holds what, how to set each one up and run
 
 # Contributing
 
-Find the repo your change belongs in, set it up, and run its tests. The last two sections cover this site: adding an example and adding a page.
+Find the repo your change belongs in, set it up, and run its tests.
 
 ## Which repo holds what
 
@@ -17,8 +17,6 @@ Find the repo your change belongs in, set it up, and run its tests. The last two
 | [`livetemplate/docs`](https://github.com/livetemplate/docs) | this site, and every example under `examples/` | [CONTRIBUTING.md](https://github.com/livetemplate/docs/blob/main/CONTRIBUTING.md) |
 
 `livetemplate/examples` is a read-only archive. Examples live in the docs repo now.
-
-Each guide has that repo's code style, commit format and release steps.
 
 ## The Go library
 
@@ -49,8 +47,7 @@ npm test
 npm run build
 ```
 
-You need Node.js 18 or later. `npm test -- focus-manager` runs one test file. `npm run build` writes the browser bundle to `dist/livetemplate-client.browser.js`.
-
+You need Node.js 18 or later. `npm test -- focus-manager` runs one test file.
 ## The lvt CLI
 
 ```bash
@@ -64,7 +61,7 @@ go build -o lvt .
 
 You need Go 1.26. `make test-fast` runs the unit tests. `make test-commit` adds the HTTP tests and starts no browser. `make test-all` runs everything, and needs Docker.
 
-To try `lvt` against a library change you haven't released, clone both repos side by side and add a workspace:
+To try `lvt` against a library change you have not released, clone both repos side by side and add a workspace:
 
 ```bash
 go work init ./livetemplate ./lvt
@@ -83,10 +80,10 @@ cp -r examples/counter examples/foo
 
 `examples/counter` is the smallest app. Rename its package and files, then check these four things:
 
-1. **`handler.go`** exports `Handler(opts ...livetemplate.Option) http.Handler`.
-2. **`cmd/main.go`** runs the app by itself: `go run ./examples/foo/cmd --dev`.
-3. **`foo_test.go`** drives the app in Chrome with chromedp. `examples/greet-wall/wall_test.go` is one to copy.
-4. **`cmd/site/main.go`** imports the package and mounts it:
+1. `handler.go` exports `Handler(opts ...livetemplate.Option) http.Handler`.
+2. `cmd/main.go` runs the app by itself: `go run ./examples/foo/cmd --dev`.
+3. `foo_test.go` drives the app in Chrome with chromedp. `examples/greet-wall/wall_test.go` is one to copy.
+4. `cmd/site/main.go` imports the package and mounts it:
 
 ```go
 mux.Handle("/apps/foo/", http.StripPrefix("/apps/foo", foo.Handler(
@@ -119,9 +116,9 @@ title: "Foo"
 
 Save it as `content/recipes/foo.md`, and add the path to `nav` in `content/tinkerdown.yaml`. The H1 has to match `title`.
 
-- **Include code.** `include=` reads the lines from the example. A pasted snippet goes stale when the app changes, and no test notices.
-- **Write plain English.** Apply the rules of the [Simple English skill](https://github.com/AminBlg/SimpleEnglish): short sentences, active voice, and one word for one meaning.
-- **Leave the changelog pages alone.** A release overwrites them. Every other page belongs to this repo.
+- Include code.
+- Write plain English. Apply the rules of the [Simple English skill](https://github.com/AminBlg/SimpleEnglish).
+- Leave the changelog pages alone. A release overwrites them.
 
 Preview it with two terminals, then validate and run the browser tests:
 
@@ -136,5 +133,5 @@ make test-e2e-local
 
 ## Next steps
 
-- [How this site works](/recipes/how-this-site-works) — how a page embeds a running app.
-- [Changelog](/changelog) — what each release changed.
+- [How this site works](/recipes/how-this-site-works): how a page embeds a running app.
+- [Changelog](/changelog): what each release changed.

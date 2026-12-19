@@ -15,7 +15,7 @@ The server checks the form against the rules in its own HTML and shows each erro
 ```html include="/examples/patterns/templates/forms/inline-validation.tmpl"
 ```
 
-`required`, `type="email"` and `minlength` are plain HTML, and the browser checks them first. The server [reads the same attributes](/reference/error-handling#rules-from-html-attributes) from the template, so each rule is written once. `{{.lvt.AriaInvalid "email"}}` marks the field and `{{.lvt.ErrorTag "email"}}` prints its message.
+The browser checks the plain HTML rules first. The server [reads the same attributes](/reference/error-handling#rules-from-html-attributes) from the template, so you write each rule once.
 
 ## Handler & state
 
@@ -25,9 +25,7 @@ The server checks the form against the rules in its own HTML and shows each erro
 ```go include="/examples/patterns/state_forms.go" region="inline-validation-state"
 ```
 
-[`Change`](/reference/controller-pattern#live-input-with-change) stores the field being edited and returns its validation errors, so a message appears under that field as the user types. `Submit` validates the whole form.
-
-A change carries one field, and `ValidateForm` checks them all. So `errorsForSentFields` drops the errors for fields the user hasn't reached yet.
+[`Change`](/reference/controller-pattern#live-input-with-change) returns the errors for the field being edited, so a message appears under that field as the user types.
 
 ## When to use
 
@@ -37,4 +35,4 @@ A change carries one field, and `ValidateForm` checks them all. So `errorsForSen
 
 - [Resetting and keeping form input](/recipes/ui-patterns/forms/form-reset): what happens to the fields after a submit that passes.
 - [Skip validation with formnovalidate](/recipes/formnovalidate): a "save draft" button that skips the rules.
-- [Live Preview](/recipes/ui-patterns/realtime/live-preview): `Change` used to render what the user types.
+- [Live Preview](/recipes/ui-patterns/realtime/live-preview): `Change` renders what the user types.
