@@ -5,7 +5,7 @@ import "github.com/livetemplate/livetemplate"
 // >>> region:state
 // CounterState is the data each session keeps.
 type CounterState struct {
-	Counter int
+	Counter int `lvt:"persist"`
 }
 
 // <<< region:state

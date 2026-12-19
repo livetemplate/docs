@@ -44,7 +44,7 @@ The cookie methods and `ctx.Redirect()` return `ErrNoHTTPContext` from a WebSock
 | State must survive JSON | The server copies state through a JSON round trip. Functions, channels and unexported fields don't survive it | Keep a database handle or a client on the controller |
 | The server copies state once per session | Large state costs more on each new session | Keep state structs small |
 | `AsState[T]()` catches known dependency types only | It panics on `*sql.DB`, `*http.Client`, `*redis.Client` and a few others. Your own wrapper type passes unnoticed | `AssertPureState[T](t)` runs the same check in a test. Review wrapper types by hand |
-| Tabs don't update each other by default | Each connection holds its own copy of state | Subscribe to a topic. See [Sync across tabs and users](/recipes/pubsub) |
+| Tabs don't update each other by default | Each connection holds its own copy of state | Tag the field [`lvt:"persist,sync"`](/guides/sessions#fields-that-follow-the-other-tabs), or [publish to a topic](/recipes/pubsub) |
 | One HTTP action at a time per session group | A lock makes HTTP requests from the same group wait their turn | Nothing. The lock prevents a data race |
 | Session isolation depends on the authenticator | An authenticator that returns the same group ID for two users gives them the same state | Return a distinct group per user. See [Authentication](/reference/authentication) |
 

@@ -70,10 +70,12 @@ func (b *loginBrowser) dump(t *testing.T) {
 	}
 }
 
+// login waits for the client before it types, because the client disables the
+// form until its first update.
 func (b *loginBrowser) login(url, username string) error {
 	return chromedp.Run(b.ctx,
 		chromedp.Navigate(url),
-		chromedp.WaitVisible(`#username`, chromedp.ByQuery),
+		e2etest.WaitForWebSocketReady(15*time.Second),
 		chromedp.SendKeys(`#username`, username, chromedp.ByQuery),
 		chromedp.SendKeys(`#password`, "secret", chromedp.ByQuery),
 		chromedp.Click(`button[name="login"]`, chromedp.ByQuery),

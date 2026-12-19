@@ -25,10 +25,7 @@ func TestGreetAsync(t *testing.T) {
 	consoleErrs := captureConsoleErrors(ctx)
 	ws := recordWSFrames(ctx)
 
-	// The app loads its client script from the CDN. Under a parallel run that
-	// fetch can stall for longer than the mount wait below, so serve it from
-	// this process.
-	if err := chromedp.Run(ctx, network.Enable(), serveCDNFromCache(ctx)); err != nil {
+	if err := chromedp.Run(ctx, network.Enable()); err != nil {
 		t.Fatalf("enable network domain: %v", err)
 	}
 

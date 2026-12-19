@@ -1,7 +1,7 @@
 // Minimal LiveTemplate counter, sized for a landing-page demo. The whole
 // app fits in this file; the template is a single counter.tmpl. Per-session
-// state means each visitor has their own counter; explicit Publish-to-
-// SelfTopic calls keep their WebSocket-connected tabs in step.
+// state means each visitor has their own counter, and the sync word in the tag
+// on Count keeps that visitor's open tabs in step.
 package main
 
 import (
@@ -15,23 +15,11 @@ import (
 type CounterController struct{}
 
 type CounterState struct {
-	Count int `json:"count" lvt:"persist"`
-}
-
-// Mount subscribes the self-topic so peer tabs receive the Increment /
-// Decrement / Reset dispatches Publish'd from the actions below.
-func (c *CounterController) Mount(s CounterState, ctx *livetemplate.Context) (CounterState, error) {
-	if err := ctx.Subscribe(ctx.SelfTopic()); err != nil {
-		return s, err
-	}
-	return s, nil
+	Count int `json:"count" lvt:"persist,sync"`
 }
 
 func (c *CounterController) Increment(s CounterState, ctx *livetemplate.Context) (CounterState, error) {
 	s.Count++
-	if err := ctx.Publish(ctx.SelfTopic(), "Increment", nil); err != nil {
-		return s, err
-	}
 	return s, nil
 }
 
@@ -41,17 +29,11 @@ func (c *CounterController) Decrement(s CounterState, ctx *livetemplate.Context)
 	if s.Count > 0 {
 		s.Count--
 	}
-	if err := ctx.Publish(ctx.SelfTopic(), "Decrement", nil); err != nil {
-		return s, err
-	}
 	return s, nil
 }
 
 func (c *CounterController) Reset(s CounterState, ctx *livetemplate.Context) (CounterState, error) {
 	s.Count = 0
-	if err := ctx.Publish(ctx.SelfTopic(), "Reset", nil); err != nil {
-		return s, err
-	}
 	return s, nil
 }
 

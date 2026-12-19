@@ -20,6 +20,7 @@ The server saves the tagged fields to the session store under the group ID, and 
 | `OnConnect` | Changes stay in memory until the next save | Kept until the connection closes |
 | WebSocket action | Saved if the action returns no error | Kept until the connection closes |
 | Action a `ctx.Publish` delivers to a connection | Saved if the action returns no error | Kept until the connection closes |
+| An action in another tab of the group changed a `sync` field | Those with the `sync` word replaced with the saved ones, before `Mount`. The others kept. | Kept, then `Mount` runs |
 | `TriggerAction` | Saved once per group, after the action has run on each connection | Kept until the connection closes |
 | `ctx.Async` result | Saved if the apply function returns no error | Kept until the connection closes |
 | Upload completion action | Saved if the action returns no error | Kept until the connection closes |
@@ -52,7 +53,7 @@ The last path lives in the process's memory. After a restart, the first `GET` re
 ```go
 type SessionStore interface {
     Get(ctx context.Context, groupID string) interface{}
-    Set(ctx context.Context, groupID string, state interface{})
+    Set(ctx context.Context, groupID string, state interface{}) error
     Delete(ctx context.Context, groupID string)
     List(ctx context.Context) []string
 }
@@ -67,6 +68,7 @@ A store of your own must keep these rules:
 | `Get` returns the same `[]byte` that `Set` received, or `nil` for a group it doesn't hold | The server passes the tagged fields to `Set` as JSON in a `[]byte`. If `Get` returns any other type, the server logs a warning and starts the group from fresh state on every request. |
 | Every method is safe to call from several goroutines | Each connection in a group calls the store |
 | `List` returns every group the store still holds | When the state has tagged fields, the server calls it every 10 minutes and drops its cached HTTP template for each group that is missing |
+| `Set` returns `nil` only when it stored the state | On an error the server logs it, and the group's other tabs don't take the change |
 | `Set` accepts values that aren't `[]byte` | `SessionStoreHealthChecker` writes a struct to test the store |
 
 ## `MemorySessionStore`

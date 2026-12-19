@@ -1,6 +1,6 @@
 ---
 title: "Sessions"
-description: "Which tabs and users share a session group, how an authenticator picks the group, which state fields survive a reload with lvt:\"persist\", and where the session store keeps them."
+description: "Which tabs and users share a session group, how an authenticator picks the group, which state fields survive a reload, which ones follow the other tabs, and where the session store keeps them."
 ---
 
 # Sessions
@@ -60,9 +60,14 @@ A group is the boundary between users. One browser can't reach another group's s
 
 ## What a group shares
 
-The two counters follow each other because each click publishes to the group's own topic. [Sync across tabs and users](/recipes/pubsub) covers that half.
+A group shares three things: the cookie, the saved fields of the state, and `ctx.SelfTopic()`, a topic for [publishing](/recipes/pubsub) to its own tabs.
 
-The state itself isn't shared. Each connection holds its own copy, so two tabs keep separate values until an action reaches both. A group shares three things: the cookie, `ctx.SelfTopic()`, and the fields tagged `lvt:"persist"`.
+The two counters follow each other because the tag on `Counter` has the word `sync`:
+
+```go include="/examples/counter/counter.go" region="state"
+```
+
+Every field without that word belongs to one connection. Two tabs can show different filters or drafts.
 
 ## Choosing an authenticator
 
@@ -109,8 +114,6 @@ The server saves a field tagged `lvt:"persist"` to the session store after each 
 
 Keep the persisted fields small: UI state such as a filter, a page number or a draft. Without them, a form post with no JavaScript would reload the page and lose the filter. If no field carries the tag, the store is never read or written.
 
-A new connection reads the stored value, but an open tab doesn't. To update the other open tabs now, publish an action to them.
-
 <details class="more">
 <summary>A different path starts fresh</summary>
 
@@ -124,6 +127,31 @@ Persisted fields survive a reload of the same URL and a reconnect. On a `GET` to
 The session store carries a session across a reload. It isn't an app database. The in-memory store loses every group when the process restarts. And the group comes from a cookie, so the same person on a second device gets a different group under `AnonymousAuthenticator`.
 
 Data that must outlive a restart or follow a user across devices, such as saved documents or preferences, belongs in your own database, loaded in `Mount`.
+
+</details>
+
+## Fields that follow the other tabs
+
+```go
+type TodoState struct {
+    // Survives a reload, and is the same in every open tab
+    ShowDone bool `json:"show_done" lvt:"persist,sync"`
+
+    // Survives a reload, and each tab keeps its own
+    Filter string `json:"filter" lvt:"persist"`
+}
+```
+
+When an action changes a `sync` field, each open tab of the group on the same path takes the saved `sync` fields and runs `Mount` again. The app has no code for it.
+
+Leave the word out for a value that belongs to one tab, such as a search, a page number, or the row that a delete dialog is about to delete.
+
+<details class="more">
+<summary>Two tabs at the same time</summary>
+
+When two tabs change the same `sync` field at the same time, the last write wins.
+
+A group has one saved copy of each field, not one per tab. So after a reload, a tab shows the filter that the last active tab saved.
 
 </details>
 
@@ -143,7 +171,7 @@ tmpl, err := livetemplate.New("app", livetemplate.WithSessionStore(store))
 
 ## Next steps
 
-- [Sync across tabs and users](/recipes/pubsub) — the publish that makes both counters tick.
+- [Sync across tabs and users](/recipes/pubsub) — reach other users, and share data outside the state.
 
 ## Recipes and patterns
 

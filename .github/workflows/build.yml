@@ -45,6 +45,26 @@ jobs:
         working-directory: cmd/sync
         run: go test ./... -count=1
 
+  # Follows the Introduction page as a reader does: builds the app from the
+  # code the page shows and drives it in a browser. It needs no docs site.
+  tutorial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      # ubuntu-latest ships google-chrome-stable; chromedp's default allocator
+      # finds it on PATH.
+      - name: Follow the tutorial
+        run: go test ./tutorial/... -count=1 -v -timeout 300s
+
+      # Opens each app with a persist field in two tabs of one browser.
+      - name: Two tabs of one visitor
+        run: go test ./examples/... -run 'TestTwoTabs$' -count=1 -timeout 600s
+
   # Browser-backed e2e against the REAL stack. Builds the same multi-stage
   # Dockerfile prod ships (tinkerdown + recipes binary, TINKERDOWN_REF pinned),
   # runs the container, and points the chromedp suite at it on :8080 — exactly

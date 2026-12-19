@@ -19,10 +19,20 @@ go get github.com/livetemplate/livetemplate
 
 ## Write the state and actions
 
-In `counter.go`, add the state and a controller with two actions:
+Start `counter.go` with the package and the import:
+
+```go
+package main
+
+import "github.com/livetemplate/livetemplate"
+```
+
+Below them, add the state:
 
 ```go include="/examples/counter-basic/counter.go" region="state"
 ```
+
+Then add the controller and its two actions:
 
 ```go include="/examples/counter-basic/counter.go" region="actions"
 ```
@@ -82,21 +92,27 @@ Open `http://localhost:9090`, or click this copy:
 
 ## Turn JavaScript off
 
-Remove the two client tags:
+Remove the two client tags from `counter.tmpl`:
 
 ```html
 <link rel="stylesheet" href="{{lvtClientStyleURL}}">
 <script defer src="{{lvtClientScriptURL}}"></script>
 ```
 
-The counter still works, with a page reload per click. With the tags, only the [changed text](/getting-started/mental-model) comes back.
+The server reads the template when it starts, so stop it and run `go run .` again.
+
+The counter still works, with a page reload per click. Each click is now a request of its own, and the `lvt:"persist"` tag on `Counter` [keeps the number](/guides/sessions#fields-that-survive-a-reload) between requests.
+
+Put the two tags back. With the tags, only the [changed text](/getting-started/mental-model) comes back.
 
 ## Sync across tabs
 
-Add `Mount`, which runs when the page loads, and one `Publish` per action (highlighted):
+Each tab has its own number so far. In `counter.go`, add the word `sync` to the tag:
 
-```go include="/examples/counter/counter.go" region="actions" highlight="19,28,37"
+```go include="/examples/counter/counter.go" region="state" highlight="8"
 ```
+
+Run `go run .` again and open the page in two tabs:
 
 <div class="firstapp-side-by-side" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem;">
 
@@ -108,7 +124,9 @@ Add `Mount`, which runs when the page loads, and one `Publish` per action (highl
 
 </div>
 
-Click `+1` in one, and the other follows. `Subscribe` joins your [session's](/guides/sessions) topic, and `Publish` runs the action in your other tabs ([pubsub](/recipes/pubsub)).
+Click `+1` in one, and the other follows. The word `persist` saves the number in your [session](/guides/sessions), and `sync` sends it to your other open tabs.
+
+To reach other users, [publish](/recipes/pubsub) from the action.
 
 ## When to use it
 

@@ -1,0 +1,25 @@
+name: tutorial-latest
+
+# The Introduction page tells the reader to run `go get` with no version, so
+# the reader builds against the newest livetemplate release. The `tutorial`
+# job in build.yml uses the version in go.mod. This job follows the page with
+# the newest release, once a day, so a release that breaks the page shows here.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+jobs:
+  tutorial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Follow the tutorial with the newest release
+        env:
+          TUTORIAL_LIVETEMPLATE_VERSION: latest
+        run: go test ./tutorial/... -run TestIntroductionTutorial -count=1 -v -timeout 300s

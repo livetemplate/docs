@@ -1,4 +1,4 @@
-// Command counter-basic starts the no-pubsub counter recipe as a standalone
+// Command counter-basic starts the counter without tab sync as a standalone
 // HTTP server. Production deployments embed the recipe via the docs-site
 // cmd/site aggregator; this entry point exists so developers can run
 // `go run ./examples/counter-basic/cmd` to iterate on the recipe in

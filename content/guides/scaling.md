@@ -12,7 +12,7 @@ Run an app on more than one instance. This page lists what stops working when yo
 | On one instance | On several | What fixes it |
 |---|---|---|
 | Fields marked `lvt:"persist"` sit in the process's memory | A reload that lands on another instance starts from fresh state | [Redis session store](#session-state-in-redis) |
-| `ctx.Publish`, `handler.Publish` and `Session.TriggerAction` reach every connection | They reach only the connections on the instance that ran them | [Redis broadcaster](#pubsub-across-instances) |
+| Publishes, `Session.TriggerAction` and `sync` fields reach every connection | They reach only the connections on the instance that ran them | [Redis broadcaster](#pubsub-across-instances) |
 | Data on the controller, such as a shared list behind a mutex, has one copy | Each instance has its own copy | A database |
 | `WithMaxConnections` caps the app | It caps each instance | Set it for one instance ([Configuration](/reference/configuration)) |
 | `/metrics` describes the app | It describes one instance | Scrape every instance ([Observability](/guides/observability)) |
@@ -53,7 +53,7 @@ Both constructors take a `redis.UniversalClient`, so a single node, Sentinel (`r
 
 `store.Close()` closes the Redis client, and `broadcaster.Close()` doesn't. With a shared client, close the broadcaster first. The two `defer` lines above run in that order.
 
-An app with no `lvt:"persist"` fields saves nothing, so it can skip the store. An app that never publishes and never calls `TriggerAction` can skip the broadcaster.
+An app with no `lvt:"persist"` fields saves nothing, so it can skip the store. Skip the broadcaster only if the app also never publishes and never calls `TriggerAction`: [`sync` fields](/guides/sessions#fields-that-follow-the-other-tabs) need it to reach a tab on another instance.
 
 ## Session state in Redis
 
@@ -62,7 +62,7 @@ The store holds one Redis hash per session group, at `livetemplate:session:{grou
 | Behaviour | Detail |
 |---|---|
 | Expiry | 24 hours after the last read or write. Change it with `livetemplate.WithSessionTTL` |
-| A failed write | Three retries, then an error log: `Redis persistence failed`. The action still succeeds |
+| A failed write | Three retries, then an error log: `Redis persistence failed`. The action still succeeds, and the user's other tabs keep their old value |
 | A failed read | The session starts from fresh state |
 | Moving from the memory store | Groups in memory don't move to Redis. Each one starts fresh on its next request |
 
