@@ -1596,9 +1596,9 @@ func TestLargeTable(t *testing.T) {
 }
 
 // TestLargeTable_DeleteLatency_10k stress-tests the client-side targeted DOM
-// mutation path with the demo's default 10,000-row dataset. The page renders
-// at most 500 of those rows (the push cap), so the delete runs against a 500-row
-// DOM. This is the
+// mutation path with the demo's default 10,000-row dataset. The page pushes
+// only 500 rows, so the test scrolls the sentinel until all 10,000 rows are in
+// the DOM, then times a delete. This is the
 // scenario from livetemplate/client#107: pre-fix, single-row delete took 6–8s
 // in Chrome desktop because the client deep-cloned 10k items, rebuilt 5MB
 // of HTML, parsed it, and ran morphdom over the entire range. Post-fix, the
@@ -1638,6 +1638,32 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 		// multiple MB and morphdom on initial load walks every row once.
 		e2etest.WaitForCount(`tbody tr[data-key]`, 500, 2*time.Minute),
 		e2etest.WaitForText(`#large-table-count`, "Showing 500 of 10000 rows.", 10*time.Second),
+	)
+	if err != nil {
+		t.Fatalf("10k delete setup failed: %v", err)
+	}
+
+	// The page renders more rows only on scroll. Scroll the sentinel until the
+	// DOM holds the full dataset, because a full DOM is the case this test times.
+	var rendered int
+	const rowCount = `document.querySelectorAll('#large-table-body tr[data-key]').length`
+	if err := chromedp.Run(ctx, chromedp.Evaluate(rowCount, &rendered)); err != nil {
+		t.Fatalf("count rows before scrolling: %v", err)
+	}
+	for rendered < 10000 {
+		before := rendered
+		err := chromedp.Run(ctx,
+			chromedp.ScrollIntoView(`#large-table-pattern [lvt-scroll-sentinel]`, chromedp.ByQuery),
+			e2etest.WaitFor(fmt.Sprintf(`%s > %d`, rowCount, before), 30*time.Second),
+			chromedp.Evaluate(rowCount, &rendered),
+		)
+		if err != nil {
+			t.Fatalf("scroll from %d rows did not load more: %v", before, err)
+		}
+	}
+
+	err = chromedp.Run(ctx,
+		e2etest.WaitForText(`#large-table-count`, "Showing 10000 of 10000 rows.", 10*time.Second),
 		chromedp.Evaluate(`window.__lvtTargetedHits = 0`, nil),
 		// Bracket the click-to-DOM-removal interval. Wait specifically for
 		// the row's data-key to be gone from the DOM, not the count text —
@@ -1658,7 +1684,7 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 	if elapsedMs > ceilingMs {
 		t.Errorf("Delete wall-clock %.1f ms exceeded ceiling %d ms at N=10000 — targeted DOM apply may have regressed", elapsedMs, ceilingMs)
 	}
-	t.Logf("Delete (N=10000) wall-clock: %.1f ms (ceiling %d ms), targeted-apply hits: %d", elapsedMs, ceilingMs, targetedHits)
+	t.Logf("Delete (N=10000 rendered) wall-clock: %.1f ms (ceiling %d ms), targeted-apply hits: %d", elapsedMs, ceilingMs, targetedHits)
 }
 
 // TestLargeTable_ServerPushLoadsWithoutScroll checks the push and the scroll
