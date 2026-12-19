@@ -63,7 +63,8 @@ type SortableItem struct {
 
 // LargeTableState holds the per-session view of the Large Table demo.
 // Filter/SortKey/SortDir are session-local; the underlying row dataset
-// lives process-wide on the controller.
+// lives process-wide on the controller. Items is the loaded prefix of the
+// sorted, filtered view; the server pushes the rest in chunks.
 // >>> region:large-table-state
 type LargeTableState struct {
 	Title    string
@@ -73,6 +74,9 @@ type LargeTableState struct {
 	SortKey  string
 	SortDir  string
 	Total    int
+	Matches  int
+	Loaded   int
+	Gen      int
 }
 
 // <<< region:large-table-state

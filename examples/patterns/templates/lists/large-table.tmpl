@@ -2,7 +2,7 @@
 <article id="large-table-pattern">
     <hgroup>
         <h3>Large Table</h3>
-        <p><small>10,000 rows with stable keys. Filter, sort, append, update, and delete — every range op the streaming-range diff emits is reachable here. The server retains per-item hashes (~30 B/row) instead of full TreeNodes (~150 B/row), so 10k rows stay interactive at modest memory cost.</small></p>
+        <p><small>10,000 rows with stable keys. The first 100 rows render at once. The server then pushes rows until 500 are shown, without any scrolling. Scroll to the end of the table to load 100 more at a time. Filter, sort, append, update, and delete — every range op the streaming-range diff emits is reachable here.</small></p>
     </hgroup>
 
     <form method="POST" class="inline">
@@ -12,6 +12,9 @@
     </form>
 
     <p><small id="large-table-count">Showing <strong>{{len .Items}}</strong> of <strong>{{.Total}}</strong> rows.</small></p>
+    {{if lt (len .Items) .Matches}}
+    <progress id="large-table-progress" value="{{len .Items}}" max="{{.Matches}}" aria-label="Rows loaded"></progress>
+    {{end}}
 
     <form method="POST" class="inline">
         <fieldset role="group">
@@ -50,6 +53,10 @@
 
     {{if eq (len .Items) 0}}
     <p id="large-table-empty"><small>No rows match the filter.</small></p>
+    {{end}}
+
+    {{if lt (len .Items) .Matches}}
+    <div lvt-scroll-sentinel data-key="large-table-sentinel"><small aria-busy="true">Scroll for more rows</small></div>
     {{end}}
 </article>
 {{end}}
