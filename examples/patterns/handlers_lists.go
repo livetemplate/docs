@@ -274,6 +274,9 @@ const (
 	largeTableSortAsc      = "asc"
 	largeTableSortDesc     = "desc"
 	largeTableAppendBatch  = 50
+	largeTablePage         = 100
+	largeTablePushCap      = 500
+	largeTablePushDelay    = 100 * time.Millisecond
 )
 
 // LargeTableController owns the row dataset process-wide. Mu protects
@@ -344,14 +347,77 @@ func (c *LargeTableController) applyView(rows []LargeRow, filter, sortKey, sortD
 	return rows
 }
 
+// refreshView rebuilds the view and keeps the loaded prefix. Items holds only
+// the first Loaded rows of the sorted, filtered view, so the browser never
+// receives more rows than the stream has pushed.
 func (c *LargeTableController) refreshView(state LargeTableState) LargeTableState {
 	snap := c.snapshot()
+	view := c.applyView(snap, state.Filter, state.SortKey, state.SortDir)
 	state.Total = len(snap)
-	state.Items = c.applyView(snap, state.Filter, state.SortKey, state.SortDir)
+	state.Matches = len(view)
+	state.Loaded = min(max(state.Loaded, largeTablePage), state.Matches)
+	state.Items = view[:state.Loaded]
+	return state
+}
+
+// restartView shows the first page of the current view and streams the rest.
+// Sort, filter and reset use it because the old prefix no longer applies.
+func (c *LargeTableController) restartView(state LargeTableState, ctx *livetemplate.Context) LargeTableState {
+	state.Loaded = 0
+	return c.startStream(c.refreshView(state), ctx)
+}
+
+// startStream pushes rows after Loaded, one page per TriggerAction, until the
+// table holds largeTablePushCap rows. Past the cap the reader loads more by
+// scrolling to the sentinel (LoadMore). Gen is bumped on every start, so an
+// older stream still running in another goroutine finds a stale generation and
+// does nothing. The loop is bounded by the row count at start, so it ends even
+// if the session is gone.
+func (c *LargeTableController) startStream(state LargeTableState, ctx *livetemplate.Context) LargeTableState {
+	state.Gen++
+	session := ctx.Session()
+	target := min(state.Matches, largeTablePushCap)
+	if session == nil || state.Loaded >= target {
+		return state
+	}
+	ticks := (target - state.Loaded + largeTablePage - 1) / largeTablePage
+	gen := state.Gen
+	go func() {
+		for i := 0; i < ticks; i++ {
+			time.Sleep(largeTablePushDelay)
+			if err := session.TriggerAction("loadChunk", map[string]any{"gen": gen}); err != nil {
+				return
+			}
+		}
+	}()
 	return state
 }
 
 func (c *LargeTableController) Mount(state LargeTableState, ctx *livetemplate.Context) (LargeTableState, error) {
+	return c.refreshView(state), nil
+}
+
+// OnConnect starts the push stream on the WebSocket connection. Mount runs
+// before the connection exists, so a stream started there would find no
+// connection to push to.
+func (c *LargeTableController) OnConnect(state LargeTableState, ctx *livetemplate.Context) (LargeTableState, error) {
+	return c.startStream(c.refreshView(state), ctx), nil
+}
+
+// LoadChunk is the push stream's action. A chunk from an older stream
+// (Gen mismatch) is ignored.
+func (c *LargeTableController) LoadChunk(state LargeTableState, ctx *livetemplate.Context) (LargeTableState, error) {
+	if ctx.GetInt("gen") != state.Gen {
+		return state, nil
+	}
+	state.Loaded += largeTablePage
+	return c.refreshView(state), nil
+}
+
+// LoadMore appends the next page when the reader scrolls to the sentinel.
+// Wired by the framework to the lvt-scroll-sentinel element.
+func (c *LargeTableController) LoadMore(state LargeTableState, ctx *livetemplate.Context) (LargeTableState, error) {
+	state.Loaded += largeTablePage
 	return c.refreshView(state), nil
 }
 
@@ -361,7 +427,7 @@ func (c *LargeTableController) Change(state LargeTableState, ctx *livetemplate.C
 	if ctx.Has("filter") {
 		state.Filter = ctx.GetString("filter")
 	}
-	return c.refreshView(state), nil
+	return c.restartView(state, ctx), nil
 }
 
 // Sort toggles direction on the same column or sorts ascending on a new one.
@@ -377,10 +443,11 @@ func (c *LargeTableController) Sort(state LargeTableState, ctx *livetemplate.Con
 		state.SortKey = key
 		state.SortDir = largeTableSortAsc
 	}
-	return c.refreshView(state), nil
+	return c.restartView(state, ctx), nil
 }
 
-// AppendN adds largeTableAppendBatch rows to the end of the table.
+// AppendN adds largeTableAppendBatch rows to the end of the table. The
+// stream restarts because the new rows may lie past the end of a finished one.
 func (c *LargeTableController) AppendN(state LargeTableState, ctx *livetemplate.Context) (LargeTableState, error) {
 	c.mu.Lock()
 	for i := 0; i < largeTableAppendBatch; i++ {
@@ -395,7 +462,7 @@ func (c *LargeTableController) AppendN(state LargeTableState, ctx *livetemplate.
 		})
 	}
 	c.mu.Unlock()
-	return c.refreshView(state), nil
+	return c.startStream(c.refreshView(state), ctx), nil
 }
 
 // UpdateRandomRow increments Score on a random row. The streaming-range
@@ -431,7 +498,7 @@ func (c *LargeTableController) Reset(state LargeTableState, ctx *livetemplate.Co
 	state.Filter = ""
 	state.SortKey = ""
 	state.SortDir = ""
-	return c.refreshView(state), nil
+	return c.restartView(state, ctx), nil
 }
 
 func largeTableHandler() http.Handler {

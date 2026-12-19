@@ -1596,7 +1596,9 @@ func TestLargeTable(t *testing.T) {
 }
 
 // TestLargeTable_DeleteLatency_10k stress-tests the client-side targeted DOM
-// mutation path at the demo's default scale (10,000 rows). This is the
+// mutation path with the demo's default 10,000-row dataset. The page renders
+// at most 500 of those rows (the push cap), so the delete runs against a 500-row
+// DOM. This is the
 // scenario from livetemplate/client#107: pre-fix, single-row delete took 6–8s
 // in Chrome desktop because the client deep-cloned 10k items, rebuilt 5MB
 // of HTML, parsed it, and ran morphdom over the entire range. Post-fix, the
@@ -1634,16 +1636,16 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 		chromedp.WaitVisible(`#large-table-pattern`, chromedp.ByQuery),
 		// 10k-row initial render needs a generous wait — the WS frame is
 		// multiple MB and morphdom on initial load walks every row once.
-		e2etest.WaitForCount(`tbody tr[data-key]`, 10000, 2*time.Minute),
-		e2etest.WaitForText(`#large-table-count`, "Showing 10000 of 10000 rows.", 10*time.Second),
+		e2etest.WaitForCount(`tbody tr[data-key]`, 500, 2*time.Minute),
+		e2etest.WaitForText(`#large-table-count`, "Showing 500 of 10000 rows.", 10*time.Second),
 		chromedp.Evaluate(`window.__lvtTargetedHits = 0`, nil),
 		// Bracket the click-to-DOM-removal interval. Wait specifically for
 		// the row's data-key to be gone from the DOM, not the count text —
 		// the count update is a sibling scalar that flows through morphdom
 		// and would conflate with the targeted-apply measurement.
 		chromedp.Evaluate(`window.__lvtT0 = performance.now()`, nil),
-		chromedp.Click(`tbody tr[data-key="row-05000"] button[name="delete"]`, chromedp.ByQuery),
-		e2etest.WaitFor(`document.querySelector('tbody tr[data-key="row-05000"]') === null`, 30*time.Second),
+		chromedp.Click(`tbody tr[data-key="row-00100"] button[name="delete"]`, chromedp.ByQuery),
+		e2etest.WaitFor(`document.querySelector('tbody tr[data-key="row-00100"]') === null`, 30*time.Second),
 		chromedp.Evaluate(`performance.now() - window.__lvtT0`, &elapsedMs),
 		chromedp.Evaluate(`window.__lvtTargetedHits || 0`, &targetedHits),
 	)
@@ -1657,6 +1659,129 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 		t.Errorf("Delete wall-clock %.1f ms exceeded ceiling %d ms at N=10000 — targeted DOM apply may have regressed", elapsedMs, ceilingMs)
 	}
 	t.Logf("Delete (N=10000) wall-clock: %.1f ms (ceiling %d ms), targeted-apply hits: %d", elapsedMs, ceilingMs, targetedHits)
+}
+
+// TestLargeTable_ServerPushLoadsWithoutScroll checks the push and the scroll
+// path on the 10k dataset. The first 100 rows render at once. The server pushes
+// rows up to the 500-row cap without any scrolling, and the count holds there.
+// Scrolling to the sentinel then loads the next page. A MutationObserver records
+// the row count at each change, so the test can see the growth in steps.
+func TestLargeTable_ServerPushLoadsWithoutScroll(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping 10k-row push test in short mode")
+	}
+
+	t.Setenv("LARGE_TABLE_SIZE", "10000")
+
+	ctx, cancel, serverPort := setupTestWithTimeout(t, 5*time.Minute)
+	defer cancel()
+
+	url := e2etest.GetChromeTestURL(serverPort) + "/apps/ui-patterns/lists/large-table"
+
+	console := e2etest.NewConsoleLogger()
+	console.Start(ctx)
+	frames := e2etest.RecordWSFrames(ctx)
+
+	const observe = `(() => {
+		window.__loadSteps = [];
+		const pattern = document.getElementById('large-table-pattern');
+		const record = () => {
+			const rows = document.querySelectorAll('#large-table-body tr[data-key]').length;
+			const progress = document.getElementById('large-table-progress') !== null;
+			window.__loadSteps.push({rows, progress});
+		};
+		new MutationObserver(record).observe(pattern, {childList: true, subtree: true});
+		record();
+		return true;
+	})()`
+
+	var steps []struct {
+		Rows     int  `json:"rows"`
+		Progress bool `json:"progress"`
+	}
+	var hasSentinel bool
+	loadStart := time.Now()
+	err := chromedp.Run(ctx,
+		chromedp.Navigate(url),
+		chromedp.Evaluate(observe, nil),
+		e2etest.WaitForWebSocketReady(2*time.Minute),
+		e2etest.WaitForCount(`tbody tr[data-key]`, 500, 2*time.Minute),
+		e2etest.WaitForText(`#large-table-count`, "Showing 500 of 10000 rows.", 10*time.Second),
+		// No scroll has happened, so the count must hold at the cap.
+		chromedp.Sleep(2*time.Second),
+		e2etest.WaitForText(`#large-table-count`, "Showing 500 of 10000 rows.", 2*time.Second),
+		chromedp.Evaluate(`document.querySelector('#large-table-pattern [lvt-scroll-sentinel]') !== null`, &hasSentinel),
+		chromedp.Evaluate(`window.__loadSteps`, &steps),
+	)
+	if err != nil {
+		t.Fatalf("server push load failed: %v", err)
+	}
+	t.Logf("500 rows pushed in %s after navigation", time.Since(loadStart).Round(time.Millisecond))
+
+	sawProgress := false
+	sawPartial := false
+	maxRows := 0
+	for _, s := range steps {
+		if s.Progress {
+			sawProgress = true
+		}
+		if s.Rows > 100 && s.Rows < 500 {
+			sawPartial = true
+		}
+		maxRows = max(maxRows, s.Rows)
+	}
+	if !sawProgress {
+		t.Errorf("progress element never shown while rows were loading")
+	}
+	if !sawPartial {
+		t.Errorf("rows did not grow in steps; saw row counts %v", steps)
+	}
+	if maxRows != 500 {
+		t.Errorf("row count peaked at %d without scrolling, want the 500-row cap", maxRows)
+	}
+	if !hasSentinel {
+		t.Errorf("scroll sentinel missing while rows remain to load")
+	}
+	if console.HasErrors() {
+		t.Errorf("browser console errors during push load: %+v", console.GetErrors())
+	}
+	t.Logf("observed %d DOM changes, %d WebSocket frames received", len(steps), len(frames.GetReceived()))
+
+	t.Run("Scroll_Loads_Next_Page", func(t *testing.T) {
+		err := chromedp.Run(ctx,
+			chromedp.ScrollIntoView(`#large-table-pattern [lvt-scroll-sentinel]`, chromedp.ByQuery),
+			e2etest.WaitFor(`document.querySelectorAll('#large-table-body tr[data-key]').length >= 600`, 30*time.Second),
+		)
+		if err != nil {
+			t.Fatalf("scroll to sentinel did not load the next page: %v", err)
+		}
+	})
+
+	// A sort clicked while rows are still arriving restarts the push from the
+	// first page. The earlier push must stop, so the finished table holds each
+	// row once.
+	t.Run("Sort_During_Load_Ends_Complete", func(t *testing.T) {
+		err := chromedp.Run(ctx,
+			chromedp.Navigate(url),
+			e2etest.WaitForWebSocketReady(2*time.Minute),
+			e2etest.WaitFor(`document.getElementById('large-table-progress') !== null`, time.Minute),
+			chromedp.Click(`button[name="sort"][value="score"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`#large-table-count`, "Showing 500 of 10000 rows.", 2*time.Minute),
+			e2etest.WaitFor(`new Set([...document.querySelectorAll('#large-table-body tr[data-key]')].map(r => r.dataset.key)).size === 500`, 10*time.Second),
+		)
+		if err != nil {
+			var page string
+			_ = chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({rows: document.querySelectorAll('#large-table-body tr[data-key]').length, count: (document.getElementById('large-table-count') || {}).textContent, progress: document.getElementById('large-table-progress') !== null})`, &page))
+			received := frames.GetReceived()
+			for _, m := range received[max(0, len(received)-4):] {
+				t.Logf("last frame %s: %.800s", m.Timestamp.Format("15:04:05.000"), m.Data)
+			}
+			t.Fatalf("sort during load failed: %v\npage state: %s", err, page)
+		}
+		if console.HasErrors() {
+			t.Errorf("browser console errors during sort-during-load: %+v", console.GetErrors())
+		}
+	})
 }
 
 // --- Pattern #12: Active Search ---
