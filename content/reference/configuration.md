@@ -43,9 +43,7 @@ if err != nil {
 | `LVT_LOG_LEVEL` | `debug`, `info`, `warn` or `error`, in any case | `info` | None. See [the log level](#the-log-level). |
 | `LVT_METRICS_ENABLED` | boolean | `true` | `WithMetricsDisabled`, when `false` |
 
-The options tables below say what each one does.
-
-A boolean is `true`, `1`, `yes` or `on`, or `false`, `0`, `no` or `off`, in any case. An unset or empty variable keeps its default. `LoadEnvConfig` returns an error for any value it can't parse, such as `invalid LVT_MAX_CONNECTIONS: ...`.
+A boolean is `true`, `1`, `yes` or `on`, or `false`, `0`, `no` or `off`, in any case. An unset or empty variable keeps its default. `LoadEnvConfig` returns an error for any value it cannot parse.
 
 `LVT_ALLOWED_ORIGINS` trims the spaces around each comma.
 
@@ -81,7 +79,7 @@ export LVT_WS_BUFFER_SIZE=100
 | `WithTemplateBaseDir(dir)` | Found from the calling source file | Where discovery starts. Set it when a container runs the binary away from its source. |
 | `WithIgnoreTemplateDirs(dirs...)` | None | Directories that discovery skips |
 | `WithComponentTemplates(sets...)` | None | Registers component template sets |
-| `WithMaxTemplateDepth(n)` | `128` | How deep `{{template}}` calls may nest before the render fails with an error. It stops data that contains itself from overflowing the stack. See [recursion depth](/reference/template-support-matrix#recursion-depth). |
+| `WithMaxTemplateDepth(n)` | `128` | How deep `{{template}}` calls may nest before the render fails with an error. See [recursion depth](/reference/template-support-matrix#recursion-depth). |
 | `WithLoadingDisabled()` | Indicator on | Turns off the loading indicator shown while the page starts |
 | `WithProgressiveEnhancement(enabled)` | `true` | Whether a form `POST` from a browser with no JavaScript gets a redirect and a full page. See [Transports and no JavaScript](/recipes/progressive-enhancement/). |
 | `WithActionAttributes(names...)` | None | Declares [custom attributes](/guides/custom-attributes) whose value is an action name |
@@ -133,7 +131,7 @@ When a connection's queue is full, the server closes that connection. So the buf
 | Normal | 50 | 50 KB |
 | Bursts | 100 to 1000 | 100 KB to 1 MB |
 
-The memory figure is the worst case, a full queue. 1,000 connections with full queues of 50 hold about 50 MB.
+The memory figure is the worst case, a full queue.
 
 <details class="more">
 <summary>Options for the Gorilla upgrader</summary>
@@ -161,6 +159,6 @@ Pass these to `livetemplate.NewGorillaUpgrader`, then pass the upgrader to `With
 
 ## Next steps
 
-- [Authentication reference](/reference/authentication) — the origin check, the session cookie and authenticators.
-- [Session reference](/reference/session) — store options and connection limits.
-- [Scaling](/guides/scaling) — Redis and several instances.
+- [Authentication reference](/reference/authentication): the origin check, the session cookie and authenticators.
+- [Session reference](/reference/session): store options and connection limits.
+- [Scaling](/guides/scaling): Redis and several instances.

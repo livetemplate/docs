@@ -5,7 +5,7 @@ description: "Test an app in a real browser with lvttest: start the server and C
 
 # lvt testing helpers
 
-`github.com/livetemplate/lvt/testing` starts your app and a headless Chrome, and gives you assertions on the rendered page, the browser console and the WebSocket messages. This page shows a browser test first, then `StartServer` for tests that only need the server.
+`github.com/livetemplate/lvt/testing` starts your app and a headless Chrome, and gives you assertions on the rendered page, the browser console and the WebSocket messages.
 
 ## Write a browser test
 
@@ -46,9 +46,9 @@ func TestHome(t *testing.T) {
 }
 ```
 
-`Setup` builds the app, runs it on a free port and starts Chrome. `Navigate` loads the path and waits for the WebSocket to connect. `Cleanup` stops Chrome, and the server stops when the test ends.
+`Navigate` loads the path and waits for the WebSocket to connect. `Cleanup` stops Chrome, and the server stops when the test ends.
 
-Every assertion returns an `error` and never fails the test itself. The catch is to check each one. An assertion you don't check passes silently.
+Every assertion returns an `error` and never fails the test itself. The catch is to check each one. An assertion you do not check passes silently.
 
 `Setup` runs Chrome in Docker (`chromedp/headless-shell`) unless you ask for a local one:
 
@@ -151,7 +151,7 @@ Both take the record's id and find its button by action and `data-id`: `button[n
 
 `Edit` waits for the update form to show that record, fills the fields inside `form[name="update"]`, submits, and returns when the form is gone. A form that stays open, after a validation error for example, is an error.
 
-`Delete` opens the record's edit form first when the delete button lives there, as it does in a generated resource. It accepts the `confirm()` prompt and returns when the record's buttons are gone.
+`Delete` opens the record's edit form first when the delete button lives there. It accepts the `confirm()` prompt and returns when the record's buttons are gone.
 
 `Edit` needs the row's edit button, so it works with the default modal edit mode and not with `--edit-mode page`.
 
@@ -195,8 +195,6 @@ err := chromedp.Run(test.Context,
 )
 ```
 
-`WaitFor` takes any JavaScript expression and waits until it is true.
-
 ## Start only the server
 
 `StartServer` builds your server, runs it on a free port, waits until it answers, and stops it when the test ends. Use it when you drive the browser or an HTTP client yourself.
@@ -228,11 +226,9 @@ resp, err := http.Get(srv.URL + "/app/")
 | `Logs` | The server's stdout and stderr. A failed test prints them. |
 | `Stop()` | Stops the server before the test ends. |
 
-Because `go run` starts the compiled server as a child process, killing `go run` leaves the server running. `StartServer` runs the built binary itself, named `lvt-test-server`, so `pgrep -f lvt-test-server` after a test run should find nothing.
-
 ## Tests the generators write
 
-`lvt gen resource` and `lvt gen view` write a `_test.go` next to each handler. It starts the app, connects a WebSocket and sends the page's actions, with no browser. `lvt gen auth` writes a browser test that needs Docker.
+`lvt gen resource` and `lvt gen view` write a `_test.go` next to each handler. The tests need no browser. `lvt gen auth` writes a browser test that needs Docker.
 
 ```bash
 go test ./...                               # everything
@@ -242,12 +238,12 @@ go test ./app/auth -run TestAuthE2E -v      # the auth browser test
 
 ## Troubleshooting
 
-- **Docker isn't running.** `Setup` fails with "Failed to start Docker Chrome". Start Docker, or use `ChromeLocal`.
-- **`Navigate` times out.** It waits five seconds for the WebSocket. Print `test.Console.PrintErrors()` to see what the page logged.
-- **A test passes or fails at random.** Replace the sleeps with the waits above, then print `test.WebSocket.Print()` to see which update arrived late.
+- Docker is not running. `Setup` fails with "Failed to start Docker Chrome". Start Docker, or use `ChromeLocal`.
+- `Navigate` times out. It waits five seconds for the WebSocket. Print `test.Console.PrintErrors()` to see what the page logged.
+- A test passes or fails at random. Replace the sleeps with the waits above, then print `test.WebSocket.Print()` to see which update arrived late.
 
 ## Next steps
 
-- [lvt CLI](/cli/) — the generators that write these tests.
-- [Forms and actions](/guides/standard-html-reactivity) — what a form submit sends, which the WebSocket log shows.
-- [Observability](/guides/observability) — logs and metrics from the running server.
+- [lvt CLI](/cli/): the generators that write these tests.
+- [Forms and actions](/guides/standard-html-reactivity): what a form submit sends, which the WebSocket log shows.
+- [Observability](/guides/observability): logs and metrics from the running server.

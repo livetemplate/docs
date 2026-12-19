@@ -5,14 +5,14 @@ description: "Lookup pages: the Go API, client attributes, server actions, navig
 
 # Reference
 
-Lookup pages. Each one lists every option, signature and rule for its subject. The [Concepts](/getting-started/mental-model) pages explain how the parts work.
+Lookup pages. The [Concepts](/getting-started/mental-model) pages explain how the parts work.
 
 - [Server API (Go)](/reference/api): the signature of every exported function, type and option.
 - [Client Attributes](/reference/client-attributes): every `lvt-*` attribute the client reads.
 - [Server Actions](/reference/server-actions): the `Session` interface and `TriggerAction`, for running an action from server code.
 - [Navigate](/reference/navigate): the `__navigate__` action, which re-runs `Mount` when a link changes the query string.
 - [Template Support](/reference/template-support-matrix): which `html/template` constructs give fine-grained updates.
-- [Limitations](/reference/limitations): what the library can't do, and what to do in its place.
+- [Limitations](/reference/limitations): what the library cannot do, and what to do in its place.
 - [Uploads](/reference/uploads): the four upload modes, `UploadConfig`, template helpers and client events.
 
 ## Deploy and operate

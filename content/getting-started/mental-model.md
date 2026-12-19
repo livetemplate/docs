@@ -40,7 +40,7 @@ flowchart TD
     class patch result
 ```
 
-The first two steps run in the browser, the rest on the server. A [publish](/recipes/pubsub) or [server push](/recipes/server-push) starts at the method instead.
+A [publish](/recipes/pubsub) or [server push](/recipes/server-push) starts at the method instead.
 
 ## What the server sends
 
@@ -56,21 +56,14 @@ Each click after that sends:
 {"0": "2"}
 ```
 
-The statics under `"s"` are the HTML between template actions, and the browser keeps them. After that, only changed dynamic values travel. Statics come again when a part's structure changes, such as an `{{if}}` switching branch.
+The statics under `"s"` are the HTML between template actions, and the browser keeps them. Statics come again when a part's structure changes, such as an `{{if}}` switching branch.
 
 ## Watching it happen
 
 ```embed-lvt path="/apps/counter/" upstream="http://localhost:9091" height="220px"
 ```
 
-The client keeps a WebSocket open to the server. Open DevTools at Network, then WS, and click `+1`. One frame goes up, and one changed value comes back.
-
-<details class="more">
-<summary>What the client does with it</summary>
-
-The client patches the live page in place instead of replacing it, so a text input keeps its focus and cursor.
-
-</details>
+The client keeps a WebSocket open to the server. Open DevTools at Network, then WS, and click `+1`.
 
 ## Lists and keys
 
@@ -80,7 +73,7 @@ The client patches the live page in place instead of replacing it, so a text inp
 {{end}}
 ```
 
-A list changes by operations on its items: append, prepend, insert, remove, update, reorder. Without a `data-key` (or `id`), an item is keyed by its content, so editing a row replaces it. [Delete Row](/recipes/ui-patterns/lists/delete-row) shows a keyed list.
+Without a `data-key` (or `id`), an item is keyed by its content, so editing a row replaces it. [Delete Row](/recipes/ui-patterns/lists/delete-row) shows a keyed list.
 
 ## Where the state lives
 
@@ -88,16 +81,16 @@ The state stays on the server, one copy per [session](/guides/sessions). With Ja
 
 ## Next steps
 
-- [Install](/getting-started/install) — the client tags, and the `lvt` CLI.
-- [Forms and actions](/guides/standard-html-reactivity) — buttons, forms and their data.
+- [Install](/getting-started/install): the client tags, and the `lvt` CLI.
+- [Forms and actions](/guides/standard-html-reactivity): buttons, forms and their data.
 
 ## Recipes and patterns
 
-- [Delete Row](/recipes/ui-patterns/lists/delete-row) — a keyed list that removes one row.
-- [Highlight on Change](/recipes/ui-patterns/feedback/highlight) — flash the part of the page a patch touched.
-- [Large Table](/recipes/ui-patterns/lists/large-table) — a 10,000-row table that filters, sorts and updates.
+- [Delete Row](/recipes/ui-patterns/lists/delete-row): a keyed list that removes one row.
+- [Highlight on Change](/recipes/ui-patterns/feedback/highlight): flash the part of the page a patch touched.
+- [Large Table](/recipes/ui-patterns/lists/large-table): a 10,000-row table that filters, sorts and updates.
 
 ## Reference
 
-- [Template Support](/reference/template-support-matrix) — which template constructs the diff handles.
-- [Limitations](/reference/limitations) — what the model can't do.
+- [Template Support](/reference/template-support-matrix): which template constructs the diff handles.
+- [Limitations](/reference/limitations): what the model cannot do.

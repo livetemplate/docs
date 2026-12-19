@@ -5,7 +5,7 @@ description: "Run an app on more than one instance: what stops working, the Redi
 
 # Scaling
 
-Run an app on more than one instance. This page lists what stops working when you add the second one, the two Redis pieces that fix it, and the checks to run before going live.
+Run an app on more than one instance.
 
 ## What changes with several instances
 
@@ -51,22 +51,22 @@ handler := tmpl.Handle(&Controller{}, livetemplate.AsState(&State{}))
 
 Both constructors take a `redis.UniversalClient`, so a single node, Sentinel (`redis.NewFailoverClient`) and Cluster (`redis.NewClusterClient`) all work.
 
-`store.Close()` closes the Redis client, and `broadcaster.Close()` doesn't. With a shared client, close the broadcaster first. The two `defer` lines above run in that order.
+`store.Close()` closes the Redis client, and `broadcaster.Close()` does not. With a shared client, close the broadcaster first.
 
 An app with no `lvt:"persist"` fields saves nothing, so it can skip the store. Skip the broadcaster only if the app also never publishes and never calls `TriggerAction`: [`sync` fields](/guides/sessions#fields-that-follow-the-other-tabs) need it to reach a tab on another instance.
 
 ## Session state in Redis
 
-The store holds one Redis hash per session group, at `livetemplate:session:{groupID}`. It contains the group's `lvt:"persist"` fields as JSON. Nothing else from the state goes to Redis, and there are no types to register.
+The store keeps the group's `lvt:"persist"` fields as JSON. Nothing else from the state goes to Redis.
 
 | Behaviour | Detail |
 |---|---|
 | Expiry | 24 hours after the last read or write. Change it with `livetemplate.WithSessionTTL` |
 | A failed write | Three retries, then an error log: `Redis persistence failed`. The action still succeeds, and the user's other tabs keep their old value |
 | A failed read | The session starts from fresh state |
-| Moving from the memory store | Groups in memory don't move to Redis. Each one starts fresh on its next request |
+| Moving from the memory store | Groups in memory do not move to Redis. Each one starts fresh on its next request |
 
-There is no fallback to memory. While Redis is down, saved fields don't survive a reload.
+There is no fallback to memory. While Redis is down, saved fields do not survive a reload.
 
 [Sessions](/guides/sessions) explains groups and `lvt:"persist"`. The [session reference](/reference/session) lists every store option and the contract a custom store must keep.
 
@@ -93,23 +93,21 @@ flowchart TD
     class redis broker
 ```
 
-With a broadcaster configured, every publish and every `TriggerAction` also goes to a Redis channel. Each other instance that holds a matching connection runs the action for its own tabs. The calls in your controllers don't change ([Sync across tabs and users](/recipes/pubsub), [Server push](/recipes/server-push)).
-
-An instance subscribes to a channel when its first matching connection arrives and unsubscribes when the last one leaves. So an instance receives messages only for the groups, users and topics it has connections for.
+With a broadcaster configured, every publish and every `TriggerAction` also goes to a Redis channel. Each other instance that holds a matching connection runs the action for its own tabs. See [Sync across tabs and users](/recipes/pubsub) and [Server push](/recipes/server-push) for the calls.
 
 ### What an operator has to provide
 
-- **Redis reachable at startup.** `Handle()` waits for Redis to confirm the first subscription. If that fails, the handler logs a warning, `Pub/sub subscriber failed - cross-instance dispatch disabled`, and keeps serving. That instance then delivers to its own tabs only, until you restart it.
-- **One broadcaster per `Handle()` call.** A second handler that shares a broadcaster fails the same way and logs the same warning. Create one `RedisBroadcaster` for each handler. They can share a Redis client.
-- **A dial timeout on the Redis client.** An unreachable Redis delays startup by that long.
+- Redis reachable at startup: `Handle()` waits for Redis to confirm the first subscription. If that fails, the handler logs a warning, `Pub/sub subscriber failed - cross-instance dispatch disabled`, and keeps serving. That instance then delivers to its own tabs only, until you restart it.
+- One broadcaster per `Handle()` call. A second handler that shares a broadcaster fails the same way and logs the same warning. Create one `RedisBroadcaster` for each handler. They can share a Redis client.
+- A dial timeout on the Redis client. An unreachable Redis delays startup by that long.
 
 ### What Redis does not guarantee
 
 Redis Pub/Sub keeps no history. So delivery across instances is at most once.
 
-- **A dropped subscription.** The broadcaster waits (one second by default, `pubsub.WithReconnectDelay`), then subscribes to every channel again and logs `Reconnected successfully`. Messages published in between are lost for that instance. It tries once. If that attempt fails it logs `Reconnect failed` and stops listening, and the instance needs a restart.
-- **A failed publish.** The instance that published still delivers to its own tabs, and logs a warning: `Failed to publish topic action to PubSub` or `Session.TriggerAction pubsub publish failed`. `TriggerAction` returns `nil` in that case.
-- **A full queue.** Each connection queues up to 16 published actions. When the queue is full the server drops the action, logs `dispatch channel full, dropping broadcast action` and adds one to `livetemplate_websocket_dispatch_dropped_total`. Raise the limit with `livetemplate.WithDispatchBufferSize`.
+- A dropped subscription. The broadcaster waits (one second by default, `pubsub.WithReconnectDelay`), then subscribes to every channel again and logs `Reconnected successfully`. Messages published in between are lost for that instance. It tries once. If that attempt fails it logs `Reconnect failed` and stops listening, and the instance needs a restart.
+- A failed publish. The instance that published still delivers to its own tabs, and logs a warning: `Failed to publish topic action to PubSub` or `Session.TriggerAction pubsub publish failed`. `TriggerAction` returns `nil` in that case.
+- A full queue. Each connection queues up to 16 published actions. When the queue is full the server drops the action, logs `dispatch channel full, dropping broadcast action` and adds one to `livetemplate_websocket_dispatch_dropped_total`. Raise the limit with `livetemplate.WithDispatchBufferSize`.
 
 Treat a publish as a hint to refresh, and read the data from the database in the action that receives it. A tab that missed a publish then catches up on the next one.
 
@@ -117,7 +115,7 @@ Treat a publish as a hint to refresh, and read the data from the database in the
 
 A WebSocket stays on the instance that accepted it, so the load balancer has to pass the `Upgrade` request through and keep idle connections open.
 
-A browser without a WebSocket posts each action over HTTP. Each instance keeps the last tree it rendered for a session group and diffs the next response against it. So for those browsers, pin a group to one instance: use cookie affinity on `livetemplate-id`, or on your own session cookie if you set an authenticator.
+A browser without a WebSocket posts each action over HTTP. For those browsers, pin a group to one instance: use cookie affinity on `livetemplate-id`, or on your own session cookie if you set an authenticator.
 
 On a deploy, call `handler.Shutdown(ctx)` before `server.Shutdown(ctx)`. It refuses new connections with a 503 and sends each open WebSocket a close frame. The client reconnects, lands on another instance, and gets its saved fields back from Redis.
 
@@ -141,7 +139,7 @@ Run these against two instances behind the load balancer.
 |---|---|---|
 | A tab on another instance never updates | No broadcaster, or its startup subscription failed | The startup warning above, and that every instance uses the same Redis |
 | Updates stop after a Redis outage | The one reconnect attempt failed | A `Reconnect failed` error. Restart that instance. A recovery logs `Reconnected successfully` with a `dynamic_channels` count |
-| A reload loses saved fields | The instances don't share a store, or the group expired | `WithSessionStore` on every instance, and the session TTL |
+| A reload loses saved fields | The instances do not share a store, or the group expired | `WithSessionStore` on every instance, and the session TTL |
 | Some tabs miss a publish under load | The per-connection queue filled up | `livetemplate_websocket_dispatch_dropped_total` |
 | New connections get a 503 | An instance reached `WithMaxConnections` or `WithMaxConnectionsPerGroup` | `Connection rejected (at capacity)` warnings |
 
@@ -159,9 +157,7 @@ Run these against two instances behind the load balancer.
 | `livetemplate:broadcast:group:{groupID}` | `PublishToGroup` | A connection joins the group |
 | `livetemplate:broadcast:user:{userID}` | `PublishToUser` | A signed-in user connects |
 
-Messages are JSON. Each one carries the publishing instance's ID, and an instance ignores its own messages, because it has already delivered them locally.
-
-Redis matches `*` across `/`, so `room/*` also receives `room/alice/log` from Redis. The handler checks whole segments again before it runs the action, and the app sees only the topics its pattern matches.
+Redis matches `*` across `/`, so `room/*` also receives `room/alice/log` from Redis.
 
 ### Writing a broadcaster
 
@@ -192,16 +188,14 @@ The handler looks for six more interfaces with a type assertion. A broadcaster w
 
 What the handler expects from an implementation:
 
-- **`Subscribe` returns when the transport is ready.** The handler calls it once, inside `Handle()`, and calls the per-connection subscribe methods straight after.
-- **Subscriptions count references.** The handler calls a subscribe method once for each connection and the matching unsubscribe once when that connection closes. Open the channel on the first call and close it on the last.
-- **Drop your own messages.** The handler delivers locally before it publishes, so a message that returns to its sender would run twice.
-- **Drop the second copy of a topic message.** When an exact subscription and a wildcard both match, Redis delivers the message twice. `RedisBroadcaster` gives each message a `Seq` number and drops a repeat of the same instance ID and `Seq`.
-- **Publish to the exact topic.** `PublishToTopic` never receives a pattern. A publish to a wildcard topic fails before it reaches the broadcaster.
-
-The handler itself publishes through `PublishGroupAction` and `PublishToTopic` only. It receives on all four handlers.
+- `Subscribe` returns when the transport is ready. The handler calls it once, inside `Handle()`, and calls the per-connection subscribe methods straight after.
+- Subscriptions count references. The handler calls a subscribe method once for each connection and the matching unsubscribe once when that connection closes. Open the channel on the first call and close it on the last.
+- Drop your own messages. The handler delivers locally before it publishes, so a message that returns to its sender would run twice.
+- Drop the second copy of a topic message. When an exact subscription and a wildcard both match, Redis delivers the message twice. `RedisBroadcaster` gives each message a `Seq` number and drops a repeat of the same instance ID and `Seq`.
+- Publish to the exact topic: `PublishToTopic` never receives a pattern. A publish to a wildcard topic fails before it reaches the broadcaster.
 
 ## Next steps
 
-- [Observability](/guides/observability) — the metrics, log lines and health endpoints named on this page.
-- [Session reference](/reference/session) — store options and the custom store contract.
-- [Configuration](/reference/configuration) — connection limits and the shutdown timeout.
+- [Observability](/guides/observability): the metrics, log lines and health endpoints named on this page.
+- [Session reference](/reference/session): store options and the custom store contract.
+- [Configuration](/reference/configuration): connection limits and the shutdown timeout.

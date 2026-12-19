@@ -5,8 +5,6 @@ description: "A catalog of focused LiveTemplate UI recipes for forms, lists, loa
 
 # UI Pattern Recipes
 
-Each pattern is one handler that shows one idiom, with a live demo and its template, handler and state source.
-
 ```lvt
 <div lvt-source="patterns" class="patterns-catalog">
     {{if .Error}}

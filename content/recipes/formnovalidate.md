@@ -1,18 +1,16 @@
 ---
 title: "Skip validation with formnovalidate"
-description: "Let one button on a form bypass server-side validation — a 'Save draft' next to 'Publish' — using the standard HTML formnovalidate attribute, honored by the browser and by the server."
+description: "Let one button on a form bypass server-side validation (a 'Save draft' next to 'Publish') using the standard HTML formnovalidate attribute, honored by the browser and by the server."
 ---
 
 # Skip validation with `formnovalidate`
 
-Build a form with two buttons: **Publish** checks every rule, and **Save draft** saves whatever you have typed. The HTML attribute `formnovalidate` on the second button does it, in the browser and on the server.
+Build a form with two buttons: "Publish" checks every rule, and "Save draft" saves whatever you have typed. The HTML attribute `formnovalidate` on the second button does it, in the browser and on the server.
 
 ## Try it
 
 ```embed-lvt path="/apps/draft-form/" upstream="http://localhost:9091" height="320px"
 ```
-
-Leave the title empty and press **Publish**: the browser stops it as "required". Press **Save draft** with the same empty title, and it saves.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
@@ -53,5 +51,5 @@ It skips the form rules and nothing else. So put checks that must always hold, s
 
 ## Next steps
 
-- [Inline Validation](/recipes/ui-patterns/forms/inline-validation) — the rules checked as the user types.
-- [Login](/recipes/login/) — field errors and a flash on a sign-in form.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation): the rules checked as the user types.
+- [Login](/recipes/login/): field errors and a flash on a sign-in form.

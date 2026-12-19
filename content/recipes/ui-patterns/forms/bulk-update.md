@@ -15,8 +15,6 @@ One form holds a checkbox for every row, and one submit saves them all.
 ```html include="/examples/patterns/templates/forms/bulk-update.tmpl"
 ```
 
-Each checkbox's `name` is `active-<id>`, so the form carries every row's state in one request.
-
 ## Handler & state
 
 ```go include="/examples/patterns/handlers_forms.go" region="bulk-update"
@@ -25,7 +23,7 @@ Each checkbox's `name` is `active-<id>`, so the form carries every row's state i
 ```go include="/examples/patterns/state_forms.go" region="bulk-update-state"
 ```
 
-`BulkUpdate` reads each `active-<id>` with `ctx.GetBool`, counts the rows that changed, and [flashes](/reference/error-handling#flash-messages) the count or "No changes". A browser leaves an unchecked box out of the form, and `ctx.GetBool` reads a missing field as false.
+A browser leaves an unchecked box out of the form, and `ctx.GetBool` reads a missing field as false.
 
 ## When to use
 

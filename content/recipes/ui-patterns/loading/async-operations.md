@@ -34,8 +34,6 @@ flowchart TD
 ```html include="/examples/patterns/templates/loading/async-operations.tmpl"
 ```
 
-Every branch reads `.Status`. While it is `loading`, the button reads "Fetching..." and can't be pressed. The error string sits in an `aria-live` `<mark>` beside the `FlashTag` alert.
-
 ## Handler & state
 
 ```go include="/examples/patterns/handlers_loading.go" region="async-operations"
@@ -44,9 +42,7 @@ Every branch reads `.Status`. While it is `loading`, the button reads "Fetching.
 ```go include="/examples/patterns/state_loading.go" region="async-operations-state"
 ```
 
-`Fetch` ignores a second click while one fetch runs and checks the session before it changes state. The goroutine then sends `fetchResult` with `session.TriggerAction`.
-
-`FetchResult` sets a flash on both outcomes, and a flash needs the `*Context`. The `apply` function of `Async` gets none, so the demo uses two actions where [`Async`](/recipes/server-push#which-call-to-use) would take one.
+[`Async`](/recipes/server-push#which-call-to-use) would take one action, but its `apply` function gets no `*Context` for the flash, so the demo uses two.
 
 ## When to use
 
@@ -56,5 +52,5 @@ Every branch reads `.Status`. While it is `loading`, the button reads "Fetching.
 
 ## Next steps
 
-- [Progress Bar](/recipes/ui-patterns/loading/progress-bar) — when the work has a percentage to report.
-- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading) — when content loads after first paint, without a click.
+- [Progress Bar](/recipes/ui-patterns/loading/progress-bar): when the work has a percentage to report.
+- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading): when content loads after first paint, without a click.

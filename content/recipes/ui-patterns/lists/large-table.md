@@ -5,8 +5,6 @@ description: "A 10,000-row table with filter, sort, append, update, delete and r
 
 # Large Table
 
-A 10,000-row table you can filter, sort, append to, edit and delete from while it stays responsive.
-
 ```embed-lvt path="/apps/ui-patterns/lists/large-table" upstream="http://localhost:9091" height="480px"
 ```
 
@@ -15,7 +13,7 @@ A 10,000-row table you can filter, sort, append to, edit and delete from while i
 ```html include="/examples/patterns/templates/lists/large-table.tmpl"
 ```
 
-Each `<tr>` carries a [`data-key`](/getting-started/mental-model#lists-and-keys), so a change patches that one row instead of redrawing the table. The sort buttons carry their column in `value`. The filter has no button: typing runs [`Change`](/reference/controller-pattern#live-input-with-change).
+Each `<tr>` carries a [`data-key`](/getting-started/mental-model#lists-and-keys). The filter has no button: typing runs [`Change`](/reference/controller-pattern#live-input-with-change).
 
 ## Handler & state
 
@@ -26,8 +24,6 @@ Each `<tr>` carries a [`data-key`](/getting-started/mental-model#lists-and-keys)
 ```
 
 The rows live on the [controller](/reference/controller-pattern#controller-and-state-types), and `Filter`, `SortKey` and `SortDir` in each session's state. So one visitor's filter never changes what another sees, but a deleted row is gone for everyone.
-
-Every action changes the shared rows or the session's filter and sort, then calls `refreshView`, which filters and sorts a fresh snapshot.
 
 ## When to use
 

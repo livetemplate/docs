@@ -5,7 +5,7 @@ description: "Every exported type, function and method an app calls in the livet
 
 # Server API (Go)
 
-The signatures of the Go package `github.com/livetemplate/livetemplate`, with one line on each. The explanation of each group lives on the page linked under it.
+The signatures of the Go package `github.com/livetemplate/livetemplate`, with one line on each.
 
 ## Template
 
@@ -26,7 +26,7 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 | `New` | Creates a template and finds the template files in the caller's directory. |
 | `Must` | Wraps `New` and panics on an error, like `html/template.Must`. |
 | `Parse` | Parses a template string. `{{define}}`, `{{block}}` and `{{template}}` work. |
-| `ParseFiles` | Parses files. The first is the main template; the rest supply definitions. |
+| `ParseFiles` | Parses files. The first is the main template. The rest supply definitions. |
 | `ParseFS` | Same as `ParseFiles`, reading from an `fs.FS` such as an `embed.FS`. The first match is the main template. |
 | `ParseGlob` | Parses every file that matches the pattern. |
 | `Funcs` | Adds template functions. Call it before any `Parse`. |
@@ -36,7 +36,7 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 
 ### Options for `New`
 
-[Configuration](/reference/configuration) has the default of each option and the environment variable that sets it. `New` reads those variables itself, before the options in code. `LoadEnvConfig() (*EnvConfig, error)` reads them for your own use.
+[Configuration](/reference/configuration) has the default of each option and the environment variable that sets it. `LoadEnvConfig() (*EnvConfig, error)` reads them for your own use.
 
 | Option | Sets |
 |---|---|
@@ -144,11 +144,11 @@ Every lifecycle and action method gets a `*Context`. It embeds `context.Context`
 | `GetBool(key string) bool` | A field as a bool. Use it for checkboxes. |
 | `Has(key string) bool` | Whether the action sent the key. |
 | `Get(key string) interface{}` | The raw value. |
-| `Bind(v interface{}) error` | Copies the fields into a struct, converting each value to its field's type: `9.50` fills a `float64`, and `90210` fills a `string` as typed. An empty number or boolean input leaves the field at zero. |
+| `Bind(v interface{}) error` | Copies the fields into a struct, converting each value to its field's type. An empty number or boolean input leaves the field at zero. |
 | `BindAndValidate(v interface{}, validate *validator.Validate) error` | `Bind`, then the struct's `validate` tags. |
 | `ValidateForm() error` | Checks the fields against the form's HTML attributes (`required`, `pattern`, `min`). Returns a `MultiError` or `nil`. |
 
-A checkbox arrives as a bool over the WebSocket and as the string `"on"` or its `value` in a plain form post. An unchecked box sends nothing. `GetBool` reads all three, so one handler works with and without JavaScript. `GetString` doesn't.
+A checkbox arrives as a bool over the WebSocket and as the string `"on"` or its `value` in a plain form post. An unchecked box sends nothing. `GetBool` reads all three, so one handler works with and without JavaScript. `GetString` does not.
 
 ### Cookies and redirects
 
@@ -161,7 +161,7 @@ These return `ErrNoHTTPContext` in a WebSocket action. [Authentication](/referen
 | `DeleteCookie(name string) error` | Deletes a cookie. |
 | `Redirect(url string, code int) error` | Sends a redirect. |
 
-`Redirect` takes a 3xx code and a target on the same origin: a path (`/dashboard`), a relative reference (`settings`, `./settings`, `../list`) or `""`, which reloads the current URL. It refuses a target with a scheme or a host, and `//host`, with `ErrInvalidRedirectURL`.
+[Authentication](/reference/authentication#redirect-targets) lists the targets `Redirect` accepts.
 
 ### Flash messages
 
@@ -209,7 +209,7 @@ Each of these returns a copy with one value set: `WithUserID(userID string)`, `W
 
 ## Topics
 
-[Sync across tabs and users](/recipes/pubsub) teaches these calls. The rules below are the full list.
+[Sync across tabs and users](/recipes/pubsub) teaches these calls.
 
 ```go
 func (c *Context) SelfTopic() string
@@ -242,8 +242,8 @@ type TopicACLFunc func(topic string, userID string, r *http.Request) (allowed bo
 - `Publish` runs no ACL, and it accepts any `lvt:` topic.
 - An empty topic, an empty segment or an empty action name returns an error.
 - One action may queue 100 publishes (`MaxPublishesPerAction`). The next one returns an error and the library logs it.
-- An action that a `Publish` or `TriggerAction` started can't publish again. The library drops that call and logs it.
-- The same kind of action can't subscribe to a named topic either, because the ACL has no request to check. `Subscribe` returns a `TopicForbiddenError` whose `Cause` is `ErrNoRequestContext`.
+- An action that a `Publish` or `TriggerAction` started cannot publish again. The library drops that call and logs it.
+- The same kind of action cannot subscribe to a named topic either, because the ACL has no request to check. `Subscribe` returns a `TopicForbiddenError` whose `Cause` is `ErrNoRequestContext`.
 
 ### A refused `Subscribe`
 
@@ -263,7 +263,7 @@ What happens next depends on where `Mount` returned that error.
 | HTTP GET | An HTTP 500. Skip the `Subscribe` when `ctx.IsInitialMount()` is true to avoid it. |
 | WebSocket connect | The connection stays open and the page renders. The client gets `{"type":"error","code":"topic_forbidden","topic":"room/42"}` and the server logs a warning. |
 
-The client turns that message into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. Because the event doesn't bubble, listen on the wrapper, or on `document` in the capture phase:
+The client turns that message into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. Because the event does not bubble, listen on the wrapper, or on `document` in the capture phase:
 
 ```js
 document.addEventListener("lvt:error", (event) => {
@@ -305,7 +305,7 @@ func Async[S any, R any](
 - `apply` gets the state as it stands when `work` finishes, not a copy from when it started.
 - If the connection closes first, `apply` never runs.
 - Only the connection that called `Async` gets the second render. To reach the whole group, keep `ctx.Session()` in a variable and call `TriggerAction` inside `apply`.
-- `apply` has no `*Context`, so the second render can't set a flash, write a cookie or redirect.
+- `apply` has no `*Context`, so the second render cannot set a flash, write a cookie or redirect.
 - `Async` works in an action that arrived over the WebSocket. In `Mount`, `OnConnect`, an HTTP POST, an upload handler, or an action started by `Publish` or `TriggerAction`, the library logs a warning and drops the work.
 
 `{{.lvt.Pending}}` is `true` on the render that called `Async` and `false` on every other render. A render from another action while `work` is running sees `false`. Use a `Loading bool` field in the state when the indicator has to survive that.
@@ -364,7 +364,7 @@ A WebSocket upgrade needs the `http.ResponseWriter` to implement `http.Hijacker`
 type wrapped struct{ http.ResponseWriter }
 ```
 
-GET and POST keep working and only the upgrade fails with a 500, so it's easy to miss. The failed upgrade logs a `hint` that names middleware whenever the writer can't hijack. Either forward `Hijack`, or leave the writer unwrapped when `livetemplate.WSIsUpgrade(r)` is true.
+GET and POST keep working and only the upgrade fails with a 500, so it is easy to miss. The failed upgrade logs a `hint` that names middleware whenever the writer cannot hijack. Either forward `Hijack`, or leave the writer unwrapped when `livetemplate.WSIsUpgrade(r)` is true.
 
 The hint describes the writer. The `error` beside it may name something earlier, such as a refused `Origin`.
 
@@ -383,7 +383,7 @@ type Diagnostic struct {
 }
 ```
 
-`Validate` parses a template the way the server does and returns what's wrong with it. A template that fails to parse renders nothing when served and returns no error there, so call `Validate` first to reject it.
+`Validate` parses a template the way the server does and returns what is wrong with it. A template that fails to parse renders nothing when served and returns no error there, so call `Validate` first to reject it.
 
 ```go
 diags, err := livetemplate.Validate(text, livetemplate.WithValidateComponents(uiKit))
@@ -396,13 +396,13 @@ for _, d := range diags {
 ```
 
 - It checks syntax: unclosed or malformed `{{range}}`, `{{if}}` and `{{with}}`, unknown functions, and `{{template}}` calls that resolve to nothing.
-- It doesn't run the template, so it can't find a problem that depends on the data.
-- A bad template comes back as a `Diagnostic`. The `error` is for a component set that won't parse, or an internal fault.
+- It does not run the template, so it cannot find a problem that depends on the data.
+- A bad template comes back as a `Diagnostic`. The `error` is for a component set that will not parse, or an internal fault.
 - The slice holds zero or one entry, because the parser stops at the first problem.
 - Every diagnostic is a `SeverityError`. Nothing returns `SeverityWarning`.
 - Pass `WithValidateComponents` the same sets as `WithComponentTemplates`. Without them, `{{template "ns:name" .}}` comes back as unresolved.
-- Each call parses the component sets again. That's fine before serving and slow on every keystroke.
-- The server strips HTML comments before parsing, and so does `Validate`. A line number below a multi-line comment can be off by the comment's height.
+- Each call parses the component sets again. That is fine before serving and slow on every keystroke.
+- A line number below a multi-line HTML comment can be off by the comment's height.
 
 ## Authenticators and session stores
 

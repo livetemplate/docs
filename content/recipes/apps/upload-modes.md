@@ -1,6 +1,6 @@
 ---
 title: "Upload Modes"
-description: "One lvt-upload input, four destinations — Volume, Direct, Proxied, and Preview — chosen entirely by server config."
+description: "One lvt-upload input, four destinations (Volume, Direct, Proxied, and Preview), chosen entirely by server config."
 ---
 
 # Upload Modes
@@ -42,7 +42,7 @@ flowchart TD
 <input type="file" lvt-upload="preview" accept="image/*" />
 ```
 
-Four `WithUpload` calls, four identical inputs. `AutoUpload: true` starts each upload when the user picks a file. Every mode reports its result through `ctx.GetCompletedUploads(name)`.
+`AutoUpload: true` starts each upload when the user picks a file. Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 
 ## Volume
 
@@ -60,7 +60,7 @@ An `External` presigner hands the browser a presigned URL, and the browser PUTs 
 ```html include="/examples/upload-modes/upload-modes.tmpl" lines="36-39"
 ```
 
-The controller implements `UploadStreamer`, and `OnUpload` streams the bytes on to storage with nothing staged on local disk. `part.SetResult` records the reference, which comes back as `entry.ExternalRef`. The `record_id` field reaches `OnUpload` mid-stream because it carries [`lvt-upload-with`](/reference/uploads#sending-form-fields-with-an-upload) and comes before the file input. Of the four modes, only Proxied [delivers a marked field every time](/reference/uploads#marked-fields-are-multipart-only).
+The controller implements `UploadStreamer`, and `OnUpload` streams the bytes on to storage with nothing staged on local disk. The `record_id` field carries [`lvt-upload-with`](/reference/uploads#sending-form-fields-with-an-upload) and comes before the file input. Of the four modes, only Proxied [delivers a marked field every time](/reference/uploads#marked-fields-are-multipart-only).
 
 ## Preview
 
@@ -69,19 +69,19 @@ The controller implements `UploadStreamer`, and `OnUpload` streams the bytes on 
 {{.lvt.UploadPreview "preview"}}
 ```
 
-The file stays in the browser, and only its name, type and size reach the server. The client fills the placeholder from `URL.createObjectURL`. The server's entry has `entry.Preview == true` and no `TempPath` or `ExternalRef`.
+The file stays in the browser, and only its name, type and size reach the server. The server's entry has `entry.Preview == true` and no `TempPath` or `ExternalRef`.
 
 <details class="more">
 <summary>Uploads without a WebSocket</summary>
 
-Every mode completes over plain HTTP when the socket is down, with no change to the controller. Volume falls back to one multipart POST that the server writes to `Dir`. Direct presigns over HTTP, the browser PUTs, and the client sends the entry metadata in an HTTP completion request, so `upload_<field>_complete` still runs. Proxied and Preview make single requests and don't use the socket.
+Every mode completes over plain HTTP when the socket is down, with no change to the controller. `upload_<field>_complete` still runs.
 
 </details>
 
 ## Next steps
 
-- [File Upload](/recipes/ui-patterns/forms/file-upload) — a plain multipart form, and a chunked one with live progress.
-- [S3 and external uploads](/reference/uploads#s3--external-uploads) — a real presigner for Direct.
+- [File Upload](/recipes/ui-patterns/forms/file-upload): a plain multipart form, and a chunked one with live progress.
+- [S3 and external uploads](/reference/uploads#s3--external-uploads): a real presigner for Direct.
 
 ## Appendix
 

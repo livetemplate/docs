@@ -5,7 +5,7 @@ description: "Use the lvt component library: register the templates, keep a comp
 
 # lvt components
 
-`github.com/livetemplate/lvt/components` is a Go library of dropdowns, modals, tabs, tables and other UI parts. Each one is a Go struct you keep in your state and a named template you render. This page shows how to use one, lists them all, and covers the ways to change how one looks.
+`github.com/livetemplate/lvt/components` is a Go library of dropdowns, modals, tabs, tables and other UI parts. Each one is a Go struct you keep in your state and a named template you render.
 
 ## Use a component
 
@@ -62,11 +62,9 @@ func (c *Controller) SelectCountry(state State, ctx *livetemplate.Context) (Stat
 }
 ```
 
-The dropdown opens and closes in the browser. Picking an option sends the action `select_country`, built from the ID you passed to `dropdown.New`, and that reaches `SelectCountry`. The component templates use `lvt-el:` and `lvt-on:` attributes for this, which [Client attributes](/reference/client-attributes) lists.
+The dropdown opens and closes in the browser. Picking an option sends the action `select_country`, built from the ID you passed to `dropdown.New`, and that reaches `SelectCountry`.
 
 To register every component at once, pass `components.All()...` from `github.com/livetemplate/lvt/components` to `WithComponentTemplates`.
-
-The library is its own Go module. Importing it doesn't pull in the `lvt` CLI, and you don't need the CLI installed to use it.
 
 ## Template names
 
@@ -103,13 +101,11 @@ Every template name follows `lvt:<component>:<variant>:v<version>`:
 | Breadcrumbs | `breadcrumbs` | `default` |
 | Menu | `menu` | `default`, `context`, `nav` |
 
-`lvt component list` prints the same list from the CLI.
-
 ## Change how a component looks
 
 Four ways, from the smallest change to the largest.
 
-**Pass options.** Each constructor takes options for the common settings. A searchable dropdown takes its search settings through `WithSearchOptions`:
+Pass options. A searchable dropdown takes its search settings through `WithSearchOptions`:
 
 ```go
 dropdown.NewSearchable("country", countries,
@@ -119,13 +115,13 @@ dropdown.NewSearchable("country", countries,
 )
 ```
 
-**Drop the Tailwind classes.** Components render with Tailwind CSS classes by default. `WithStyled(false)` renders plain semantic HTML for your own CSS:
+Drop the Tailwind classes. Components render with Tailwind CSS classes by default. `WithStyled(false)` renders plain semantic HTML for your own CSS:
 
 ```go
 dropdown.New("country", countries, dropdown.WithStyled(false))
 ```
 
-**Replace one template.** Define a template with the same name in your app, and yours wins. `eject-template` copies the library's version to `internal/templates/dropdown-searchable.tmpl` as a starting point:
+Replace one template. Define a template with the same name in your app, and yours wins. `eject-template` copies the library's version to `internal/templates/dropdown-searchable.tmpl` as a starting point:
 
 ```bash
 lvt component eject-template dropdown searchable
@@ -133,17 +129,17 @@ lvt component eject-template dropdown searchable
 
 The Go code stays in the library, so you still get its updates.
 
-**Copy the whole component.** `eject` copies the Go source and the templates into `internal/components/dropdown/`:
+Copy the whole component. `eject` copies the Go source and the templates into `internal/components/dropdown/`:
 
 ```bash
 lvt component eject dropdown
 lvt component eject dropdown --dest internal/ui/dropdown
 ```
 
-Change your imports from `github.com/livetemplate/lvt/components/dropdown` to the new path. From then on the code is yours, and library updates don't reach it.
+Change your imports from `github.com/livetemplate/lvt/components/dropdown` to the new path. From then on the code is yours, and library updates do not reach it.
 
 ## Next steps
 
-- [lvt CLI](/cli/) — the generators, which use `modal` and `toast` in the pages they write.
-- [When HTML isn't enough](/guides/progressive-complexity) — which pages need `lvt-*` attributes.
-- [Client attributes](/reference/client-attributes) — every attribute the component templates use.
+- [lvt CLI](/cli/): the generators.
+- [When HTML is not enough](/guides/progressive-complexity): which pages need `lvt-*` attributes.
+- [Client attributes](/reference/client-attributes): every attribute the component templates use.

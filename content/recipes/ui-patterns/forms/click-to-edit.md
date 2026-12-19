@@ -1,6 +1,6 @@
 ---
 title: "Click to Edit"
-description: "Swap a record between a read-only view and an inline edit form — all server-rendered, no client state."
+description: "Swap a record between a read-only view and an inline edit form: all server-rendered, no client state."
 ---
 
 # Click to Edit
@@ -15,7 +15,7 @@ A record shows read-only until the user clicks Edit, and then the same region be
 ```html include="/examples/patterns/templates/forms/click-to-edit.tmpl"
 ```
 
-One `{{if .Editing}}` picks the branch: a table and an Edit button, or the form with Save and Cancel. Each button [calls the method it's named for](/guides/standard-html-reactivity#a-button-calls-a-method).
+Each button [calls the method its name points to](/guides/standard-html-reactivity#a-button-calls-a-method).
 
 ## Handler & state
 
@@ -24,8 +24,6 @@ One `{{if .Editing}}` picks the branch: a table and an Edit button, or the form 
 
 ```go include="/examples/patterns/state_forms.go" region="click-to-edit-state"
 ```
-
-`Edit` and `Cancel` only flip `Editing`. `Save` also stores the submitted fields.
 
 ## When to use
 

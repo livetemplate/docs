@@ -5,8 +5,6 @@ description: "What the library exposes to an operator: a Prometheus metrics endp
 
 # Observability
 
-This page lists what the library exposes to an operator: a Prometheus endpoint, logs through `log/slog`, and two health endpoints.
-
 ```go
 slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
     Level: slog.LevelInfo,
@@ -50,7 +48,7 @@ mux.HandleFunc("/health/ready", health.Ready)
 | `livetemplate_groups_active` | gauge | Session groups with at least one open WebSocket |
 | `livetemplate_actions_processed_total` | counter | Controller actions run, whether or not they return an error. It covers actions over the WebSocket and HTTP, a navigate, a delivered publish and an upload's completion |
 | `livetemplate_action_duration_seconds` | summary | How long each of those took |
-| `livetemplate_errors_total` | counter | Actions and navigates that returned an error, failed `Mount` calls and failed renders. A `FieldError`, a `MultiError` and an unknown action name don't count |
+| `livetemplate_errors_total` | counter | Actions and navigates that returned an error, failed `Mount` calls and failed renders. A `FieldError`, a `MultiError` and an unknown action name do not count |
 
 ### Rendering and updates
 
@@ -89,7 +87,7 @@ These messages are the ones to alert on.
 |---|---|---|
 | WARN | `Pub/sub subscriber failed - cross-instance dispatch disabled` | Redis was unreachable at startup. This instance delivers to its own tabs only, until a restart |
 | ERROR | `Reconnect failed` | The broadcaster stopped listening to Redis. Restart the instance |
-| ERROR | `Failed to subscribe to topic actions` (`event=topic_action_subscribe_failed`) | Publishes from other instances don't reach this handler |
+| ERROR | `Failed to subscribe to topic actions` (`event=topic_action_subscribe_failed`) | Publishes from other instances do not reach this handler |
 | ERROR | `Redis persistence failed` | A write of saved state failed after its retries |
 | WARN | `Connection rejected (at capacity)` | A connection limit refused a client |
 | WARN | `dispatch channel full, dropping broadcast action` | A connection's queue was full and the server dropped a published action |
@@ -105,7 +103,7 @@ The library has no request-ID middleware, and its own log lines carry no request
 | `Live` | A liveness probe | Always 200 |
 | `Ready` | A readiness probe | 200 when every registered checker passes, 503 when one fails. With no checkers it returns 200 |
 
-`Ready` runs the checkers concurrently and reports each one:
+`Ready` reports each checker:
 
 ```json
 {
@@ -124,10 +122,9 @@ The library has no request-ID middleware, and its own log lines carry no request
 | `NewSessionStoreHealthChecker(store)` | Writes, reads and deletes the key `__livetemplate_health_check__`. It works with the memory store, the Redis store and a store of your own |
 | Your own | Any type with `Check(ctx context.Context) error`. Return within the handler's timeout |
 
-Register a checker for the database too, so an instance that can't reach it stops receiving traffic. `RegisterChecker` is safe to call while the server runs.
-
+Register a checker for the database too, so an instance that cannot reach it stops receiving traffic.
 ## Next steps
 
-- [Scaling](/guides/scaling) — the Redis setup these checks and log lines belong to.
-- [Configuration](/reference/configuration) — connection limits and buffer sizes.
-- [Go slog documentation](https://pkg.go.dev/log/slog) — handlers, levels and attributes.
+- [Scaling](/guides/scaling): the Redis setup these checks and log lines belong to.
+- [Configuration](/reference/configuration): connection limits and buffer sizes.
+- [Go slog documentation](https://pkg.go.dev/log/slog): handlers, levels and attributes.

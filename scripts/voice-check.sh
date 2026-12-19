@@ -21,8 +21,8 @@ MAX_META_COMMENTARY=0    # 3 -> 0
 MAX_HYPE=0               # 1 -> 0
 MAX_TRIADIC_NEGATION=0   # 5 -> 1 -> 0. The landing's hx-post/onClick/route list is now one
                          # negation ("no hx-post, onClick or route"), which doesn't match.
-MAX_EXCLAMATION=2        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
-MAX_PASSIVE=24           # 114 -> 34 -> 31 -> 28 -> 25, then 27 when the mirrored pages joined the
+MAX_EXCLAMATION=1        # 11 -> 3. All three are quoted UI copy ("Changes saved!")
+MAX_PASSIVE=17           # 114 -> 34 -> 31 -> 28 -> 25, then 27 when the mirrored pages joined the
                          # check (three "is open" / "be open" adjectives). What remains is mostly
                          # legitimate: HTML attributes
                          # ("is required"), Go terms ("are exported"), quoted strings,

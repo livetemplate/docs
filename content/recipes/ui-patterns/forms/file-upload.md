@@ -15,7 +15,7 @@ One handler takes a file two ways: a plain multipart form, or a chunked upload w
 ```html include="/examples/patterns/templates/forms/file-upload.tmpl"
 ```
 
-The first form is a standard `multipart/form-data` form, so it [works without JavaScript](/recipes/progressive-enhancement/). The second adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket, and `{{range .lvt.Uploads "chunked-doc"}}` renders each file's progress.
+The first form is a standard `multipart/form-data` form, so it [works without JavaScript](/recipes/progressive-enhancement/). The second adds `lvt-upload="chunked-doc"`, which sends the file in chunks over the WebSocket.
 
 ## Handler & state
 
@@ -24,8 +24,6 @@ The first form is a standard `multipart/form-data` form, so it [works without Ja
 
 ```go include="/examples/patterns/state_forms.go" region="file-upload-state"
 ```
-
-`WithUpload` declares each field and its size caps. `chunked-doc` uses 1 KB chunks so the progress bar moves on small files. `Upload` reads the completed entries and flashes the file name.
 
 Neither field sets `Mode`, so the bytes land on the server's disk, the default of the four [upload modes](/reference/uploads#upload-modes).
 

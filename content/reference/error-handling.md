@@ -18,7 +18,7 @@ Check a form on the server, show each error next to its field, and tell the user
 ```go include="/examples/greet-validate/greet.go" lines="31-41"
 ```
 
-Type `admin` and press the button. `required` is one rule, and `ctx.ValidateForm()` checks it again on the server. Refusing `admin` is a rule HTML can't say, so the action returns it with `NewFieldError`. `ErrorTag` and `AriaInvalid` put the message by the input.
+Refusing `admin` is a rule HTML cannot say, so the action returns it with `NewFieldError`.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#CED6DF", "primaryTextColor": "#0F1A2B", "lineColor": "#5A6472", "fontFamily": "Go, sans-serif", "fontSize": "15px"}}}%%
@@ -55,15 +55,14 @@ if err := ctx.ValidateForm(); err != nil {
 }
 ```
 
-`ValidateForm` reads the rules from the template's inputs: `required`, `minlength`, `maxlength`, `min`, `max`, `pattern`, and `type="email"` or `type="url"`. Messages use the input's name: "email is required", "age must be at least 18". You wire nothing up; the library extracts the rules when it parses the template.
-
+`ValidateForm` reads the rules from the template's inputs: `required`, `minlength`, `maxlength`, `min`, `max`, `pattern`, and `type="email"` or `type="url"`. Messages use the input's name: "email is required", "age must be at least 18".
 <details class="more">
 <summary>Shared schemas, key names, numbers and formnovalidate</summary>
 
-- **One schema per template.** The server merges the rules of every form in a template, so a page with a login form and a search form validates both against each. Use [`BindAndValidate`](#rules-from-struct-tags) on such pages.
-- **Error keys are snake_case.** `name="Email"` reports under `email`. Name inputs in lowercase and the keys match.
-- **`type="number"` checks nothing.** `min` and `max` compare only a value that parses as a number, so `abc` passes both. Check the number in Go when it matters.
-- **`formnovalidate` skips it.** A submit button with `formnovalidate` skips `ValidateForm` for that press, which suits a "save draft" button ([formnovalidate](/recipes/formnovalidate)). The browser decides that, so enforce the rules that matter some other way too.
+- One schema per template. The server merges the rules of every form in a template, so a page with a login form and a search form validates both against each. Use [`BindAndValidate`](#rules-from-struct-tags) on such pages.
+- Error keys are snake_case: `name="Email"` reports under `email`. Name inputs in lowercase and the keys match.
+- `type="number"` checks nothing: `min` and `max` compare only a value that parses as a number, so `abc` passes both. Check the number in Go when it matters.
+- `formnovalidate` skips it. A submit button with `formnovalidate` skips `ValidateForm` for that press, which suits a "save draft" button ([formnovalidate](/recipes/formnovalidate)). The browser decides that, so enforce the rules that matter some other way too.
 
 </details>
 
@@ -88,7 +87,7 @@ func (c *AuthController) Signup(state AuthState, ctx *livetemplate.Context) (Aut
 }
 ```
 
-`BindAndValidate` fills the struct from the form and runs [validator](https://pkg.go.dev/github.com/go-playground/validator/v10) tags on it. It matches fields by their `json` tag, so `phone_number` fills `PhoneNumber`, and it converts each value to the field's type. Each failure becomes a field error keyed by the snake_case field name, `phone_number`, with a message such as "Phone Number is required". Use it when a rule is more than HTML can say, or when a template has several forms.
+`BindAndValidate` fills the struct from the form and runs [validator](https://pkg.go.dev/github.com/go-playground/validator/v10) tags on it. Each failure becomes a field error keyed by the snake_case field name, `phone_number`, with a message such as "Phone Number is required". Use it when a rule is more than HTML can say, or when a template has several forms.
 
 ## Errors an action returns
 
@@ -108,7 +107,7 @@ return state, fmt.Errorf("save failed: %w", err)
 
 A `FieldError` lands under its field. A `MultiError` lands one entry per field. Any other error lands under `_general`, so show it with `{{.lvt.ErrorTag "_general"}}`.
 
-An error whose type is a map from field name to error also lands one entry per field, sorted by field name. Validation libraries return this shape, for example `validation.Errors` from ozzo-validation, which the `app.Save` of PocketBase returns. So an action can return such an error as it is:
+An error whose type is a map from field name to error also lands one entry per field, sorted by field name. Some validation libraries return this shape, so an action can return such an error as it is:
 
 ```go
 return state, c.app.Save(rec) // a blank title shows under the title input
@@ -116,7 +115,7 @@ return state, c.app.Save(rec) // a blank title shows under the title input
 
 This works through `%w` wrapping and `errors.Join`, and in an `errors.Join` the first map wins. The field errors replace the whole error, so a wrapping message such as `save task:` goes to the debug log and not to the page. Each message is the `Error()` text of its entry, so a nested map gives one message for its top-level field. It applies to actions. An error from `Mount` works as before. It needs livetemplate v0.29.0 or later.
 
-The catch: when an action returns an error, the server drops the state it returns and the session keeps the state from before. So a half-finished change never sticks. A flash the action set before failing still shows.
+The catch: when an action returns an error, the server drops the state it returns and the session keeps the state from before. A flash the action set before failing still shows.
 
 ## Showing errors
 
@@ -148,9 +147,9 @@ Use `ErrorTag` and `AriaInvalid` first. Reach for `HasError` and `Error` when th
 <details class="more">
 <summary>AriaInvalid, AriaDisabled and the browser events</summary>
 
-Put `AriaInvalid` in the template. A response over plain HTTP adds `aria-invalid` on its own as a fallback, but a WebSocket update doesn't, so the attribute comes only from the template there.
+Put `AriaInvalid` in the template. A WebSocket update does not add `aria-invalid` on its own.
 
-`AriaDisabled` goes on something else, such as the submit button, never the field with the error, which the user still has to fix. It tells assistive technology the button is unavailable but doesn't stop a click. Add `disabled` for that.
+`AriaDisabled` goes on something else, such as the submit button, never the field with the error, which the user still has to fix. It tells assistive technology the button is unavailable but does not stop a click. Add `disabled` for that.
 
 Each response also fires an `lvt:error` or `lvt:success` event on the form, with the field errors in `event.detail.errors`. Use it to focus the first invalid field ([client attributes](/reference/client-attributes)).
 
@@ -182,22 +181,18 @@ A flash is a message about the page, not a field: "Saved", "Connection lost". `F
 | Read with | `.lvt.Flash "key"` | `.lvt.Error "field"` |
 | Lasts | until cleared or expired, on a WebSocket | until the next action |
 
-Over a WebSocket a flash stays until `ctx.ClearFlash(key)` or `ctx.ClearAllFlash()` removes it, or until `FlashExpiry` runs out. Over HTTP each request starts empty, so a flash shows once ([Transports and no JavaScript](/recipes/progressive-enhancement/)). The [lifecycle](#flash-message-lifecycle) in the appendix has the rest.
-
-## Next steps
-
-- [Transports and no JavaScript](/recipes/progressive-enhancement/) — how errors and flash behave without JavaScript.
+Over HTTP each request starts empty, so a flash shows once ([Transports and no JavaScript](/recipes/progressive-enhancement/)).
 
 ## Recipes and patterns
 
-- [Inline Validation](/recipes/ui-patterns/forms/inline-validation) — check each field as the user types.
-- [Flash Messages](/recipes/ui-patterns/feedback/flash-messages) — toasts that set, expire and dismiss.
-- [Skip validation with `formnovalidate`](/recipes/formnovalidate) — a draft button that skips validation.
+- [Inline Validation](/recipes/ui-patterns/forms/inline-validation): check each field as the user types.
+- [Flash Messages](/recipes/ui-patterns/feedback/flash-messages): toasts that set, expire and dismiss.
+- [Skip validation with `formnovalidate`](/recipes/formnovalidate): a draft button that skips validation.
 
 ## Reference
 
-- [Error types](/reference/api#error-types) — `FieldError`, `MultiError` and the sentinel errors.
-- [Flash methods](/reference/api#flash-messages) — every flash method on `ctx`.
+- [Error types](/reference/api#error-types): `FieldError`, `MultiError` and the sentinel errors.
+- [Flash methods](/reference/api#flash-messages): every flash method on `ctx`.
 
 ## Appendix
 
@@ -211,7 +206,7 @@ Over a WebSocket a flash stays until `ctx.ClearFlash(key)` or `ctx.ClearAllFlash
 | `.lvt.HasAnyFlash` | `true` if any key is set |
 | `.lvt.AllFlash` | every flash, as a map from key to message |
 
-Keys are free-form. `success`, `error`, `warning` and `info` are the usual ones; keys starting with `_flash:` are reserved.
+Keys are free-form. `success`, `error`, `warning` and `info` are the usual ones. The library reserves keys starting with `_flash:`.
 
 ### Flash message lifecycle
 
@@ -222,7 +217,7 @@ Keys are free-form. `success`, `error`, `warning` and `info` are the usual ones;
 | Persist | it survives later renders on the same WebSocket, pushes included |
 | Clear | `ClearFlash(key)`, `ClearAllFlash()`, or the `FlashExpiry` time passing |
 
-- **One connection.** A flash belongs to the connection that set it. Another tab doesn't see it, even one whose state follows along ([Sync across tabs and users](/recipes/pubsub)).
-- **Not saved.** A reload or a new WebSocket starts with no flash.
-- **Expiry needs a render.** An expired flash goes on the next render after its time, not on a timer. Nothing renders, nothing goes.
-- **Over HTTP, one request.** A flash shows once. The no-JavaScript submit carries it across its own redirect in a cookie ([Transports and no JavaScript](/recipes/progressive-enhancement/)), but a flash set in an action that calls `ctx.Redirect()` is lost.
+- One connection. A flash belongs to the connection that set it. Another tab does not see it, even one whose state follows along ([Sync across tabs and users](/recipes/pubsub)).
+- Not saved. A reload or a new WebSocket starts with no flash.
+- Expiry needs a render. An expired flash goes on the next render after its time, not on a timer.
+- Over HTTP, one request. The no-JavaScript submit carries it across its own redirect in a cookie ([Transports and no JavaScript](/recipes/progressive-enhancement/)), but a flash set in an action that calls `ctx.Redirect()` is lost.

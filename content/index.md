@@ -32,7 +32,6 @@ layout: landing
     <div class="eyebrow">Alpha · a Go library for server-rendered apps</div>
     <h1>Build reactive web apps in Go with plain HTML.</h1>
     <p class="sub">You write the page in plain HTML and the logic in Go methods. For behavior that HTML cannot express, for example a debounce, you use custom HTML attributes (<code>lvt-*</code>).</p>
-    <p class="sub">Like Phoenix LiveView, the server sends only what changed.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="/getting-started/introduction">Get started →</a>
       <code class="get">go get github.com/livetemplate/livetemplate</code>
@@ -150,7 +149,7 @@ layout: landing
     </div>
   </div>
 
-  <p class="note">These are the two WebSocket messages for one new title. The <code>meta</code> field is not shown. <a href="/getting-started/mental-model">How an update works</a></p>
+  <p class="note"><a href="/getting-started/mental-model">How an update works</a></p>
 </section>
 
 <section id="read" class="step">
@@ -190,7 +189,7 @@ layout: landing
     <div class="cta-row">
       <a class="btn btn-primary" href="/getting-started/introduction">Get started →</a>
     </div>
-    <p class="note">LiveTemplate is in alpha. The core works and has tests. The API can change before v1.0.</p>
+    <p class="note">LiveTemplate is in alpha. The API can change before v1.0.</p>
   </div>
   <img class="gopher" src="/assets/gopher-front.svg" alt="The Go gopher" width="132">
 </section>

@@ -34,14 +34,12 @@ The messages and the list of who is online sit on the [controller](/reference/co
 ```html include="/examples/chat/chat.tmpl" lines="26-54"
 ```
 
-The join form shows until the tab has a user. `lvt-fx:scroll="bottom-sticky"` keeps the message list scrolled to the newest message.
+`lvt-fx:scroll="bottom-sticky"` keeps the message list scrolled to the newest message.
 
 ## The tab title counts the messages
 
 ```html include="/examples/chat/chat.tmpl" lines="7"
 ```
-
-The `<title>` reads `TotalMessages`, so after three messages the tab says "(3) Chat". When another tab sends a message, the update that brings it also brings the new title. The browser changes the tab title with no reload. A title with no template action never changes, so LiveTemplate never sends it.
 
 ## Rooms other people can join
 
@@ -54,7 +52,7 @@ func (c *ChatController) JoinRoom(state ChatState, ctx *livetemplate.Context) (C
 }
 ```
 
-The catch is the reconnect. A subscription made in an action ends when the connection drops. On the reconnect `Mount` runs again and `JoinRoom` doesn't. So tag `CurrentRoom` with [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload) and subscribe to it in `Mount` too. The room topics also need an entry in the topic ACL.
+The catch is the reconnect. A subscription made in an action ends when the connection drops. On the reconnect `Mount` runs again and `JoinRoom` does not. So tag `CurrentRoom` with [`lvt:"persist"`](/guides/sessions#fields-that-survive-a-reload) and subscribe to it in `Mount` too. The room topics also need an entry in the topic ACL.
 
 For real usernames in place of the typed one, swap in an [authenticator](/guides/sessions#choosing-an-authenticator) that checks credentials.
 
@@ -110,9 +108,9 @@ if len(c.messages) > 100 {
 
 ## Next steps
 
-- [Seat Picker](/recipes/apps/seat-picker) — a named topic that every visitor shares.
-- [Todos](/recipes/todos/) — sign-in and a database.
-- [Server push](/recipes/server-push) — updates the server starts on its own.
+- [Seat Picker](/recipes/apps/seat-picker): a named topic that every visitor shares.
+- [Todos](/recipes/todos/): sign-in and a database.
+- [Server push](/recipes/server-push): updates the server starts on its own.
 
 ## Appendix
 
