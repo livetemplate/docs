@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/client"
 source_path: "CHANGELOG.md"
-source_ref: "v0.27.1"
-source_commit: "8c8cab3d08aafea34208724522f9bc0ad319b782"
+source_ref: "v0.39.8"
+source_commit: "8eeb8ac8694f7453b301fe0f2f00e04cc3294446"
 ---
 
 # Changelog
@@ -12,6 +12,143 @@ All notable changes to @livetemplate/client will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.39.8] - 2026-12-21
+
+### Added
+
+- **An embedded app can leave the title of the host page alone.** A page that embeds a LiveTemplate app that it does not own, such as a widget in a docs page, creates the client with `updateDocumentTitle: false`. The client then never changes `document.title`, neither for a live `<title>` in an update nor after a link navigation. The default keeps the title updates as before. Fixes #196.
+
+## [v0.39.7] - 2026-12-21
+
+### Fixed
+
+- **A field marked `data-lvt-redact` keeps its value in the browser in every message the client sends.** The client now sends the placeholder instead of the value in all of these:
+  - an `lvt-on:input` on a field with no `name`;
+  - a field tied to its form with `form=`;
+  - a field sent with an upload by `lvt-upload-with`;
+  - a message sent before the socket opens;
+  - `client.send`.
+
+  The `lvt:pending` event gets the placeholder too, also the one that a form submit fires.
+- **An empty `data-lvt-redact` now redacts.** Because the attribute names no field, the client uses the field's `name` as the field. A field with no `name` uses `value`, but only in its own action, so other actions still send their `value`.
+
+### Changed
+
+- **Redaction matches a field by its name across the page.** When a message holds a key that is the `name` or the `data-lvt-redact` field of a marked field, the client sends the placeholder. A field with the same `name` in another form is then also sent as the placeholder.
+- **A marked field with no `name` is sent under its `data-lvt-redact` field.** Before, its key was `value`.
+- **The action data no longer holds an `lvt-redact` key.** The client no longer copies the `data-lvt-redact` attribute into the data of an action.
+- **The automatic `change` action skips a marked field.** Typing in a field marked `data-lvt-redact` no longer sends `change`.
+- **The automatic `change` action also skips a field that shares a key with a marked field.** That is a field whose `name` is the `name` or the `data-lvt-redact` field of a marked field on the page. Because the client would send the placeholder for that key, the field no longer sends `change`.
+
+## [v0.39.6] - 2026-12-20
+
+### Fixed
+
+- **A checkbox or radio shows the server's change.** When the server changed whether a box was ticked, for example because another tab saved, the open page kept the old state. The next submit could then send the old state back. A box that the user has changed still keeps the user's choice.
+
+## [v0.39.5] - 2026-12-20
+
+### Fixed
+
+- **Rows keep the whitespace between them.** When a live update added, moved or removed a row, the line break or space between two rows could go missing, and inline rows ran together.
+- **Focus stays where it was.** When an update compares the whole page, the focused button or field keeps its focus. It no longer jumps to another field with the same name.
+- **A key can be on the page twice.** Rows went stale, or disappeared, when two lists had the same keys. They are now told apart by their place.
+- **Keys with an escaped character work.** A row with a key such as `a&b` was lost in a reorder.
+- **A forced update in a list row is not held back.** A row with `data-lvt-force-update` used to wait while a field with a datalist had focus.
+
+### Changed
+
+- **Two lists with the same keys update faster.** An update of one of them compared the whole page. It now changes only that list's rows: with 1,000 rows in each, it takes about 5 ms instead of 16 ms.
+
+## [v0.39.4] - 2026-12-19
+
+### Changes
+
+- fix: a keyed list is updated in place whatever is beside it (#193) (d6078ca)
+
+
+
+## [v0.39.3] - 2026-12-19
+
+### Changes
+
+- fix: a link whose server answer is a redirect shows the final address (#192) (b0ed9ac)
+
+
+
+## [v0.37.0] - 2026-12-18
+
+### Changes
+
+- fix: a successful submit unticks the checkboxes the user ticked (#191) (9d9ff25)
+
+
+
+## [v0.36.2] - 2026-12-18
+
+### Changes
+
+- fix: a successful submit clears a field the render moved into a new form (#189) (4d6e2a9)
+
+
+
+## [v0.36.1] - 2026-12-18
+
+### Changes
+
+- fix: typed values survive an element inserted mid-form (#188) (262fe68)
+
+
+
+## [v0.33.1] - 2026-12-15
+
+### Changes
+
+- feat: set the page title from an update's "title" field (#187) (42a6e97)
+
+
+
+## [v0.33.0] - 2026-12-13
+
+### Changes
+
+- fix: keep a keyed range's rows when the same update adds content before it (#186) (95de74b)
+
+
+
+## [v0.30.0] - 2026-12-08
+
+### Changes
+
+- feat: warn in debug mode when two elements share a key (c4f8fc6)
+- fix: an unknown lvt-fx:animate mode no longer blocks a later correction (#184) (d0a1f98)
+
+
+
+## [v0.29.3] - 2026-12-07
+
+### Changes
+
+- fix: a form with a control named reset no longer stays locked (#183) (41a2d36)
+
+
+
+## [v0.29.2] - 2026-12-06
+
+### Changes
+
+- fix: keep the submit lock on when a render lands mid-request (#182) (23ebf5c)
+
+
+
+## [v0.29.1] - 2026-12-04
+
+### Changes
+
+- lvt-guard, and a range insert that adopts an existing row (#180) (c45ccf9)
+
+
 
 ## [v0.27.1] - 2026-12-03
 
