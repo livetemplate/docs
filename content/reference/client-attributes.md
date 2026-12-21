@@ -278,9 +278,19 @@ A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-tr
 | `data-*` | an element with `lvt-on:`, or a button | travels with the action as data |
 | `data-lvt-target` | an element with `lvt-el:`, `lvt-fx:…:on:{event}` or `lvt-scroll-away` | names the element to act on: `#id` or `closest:selector` |
 | `data-lvt-force-update` | any element | makes the server's version win over [state the client would keep](#what-survives-an-update) |
-| `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder |
+| `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder. See [Redacted fields](#redacted-fields). |
 | `data-lvt-loading-debounce-ms` | `<body>` | shows the loading bar when an action takes longer than that many milliseconds |
 | `data-lvt-heartbeat-ms` | `<body>` | sets the WebSocket ping interval. `0` turns it off, the minimum is `1000` and the default is `20000`. |
+
+### Redacted fields
+
+The client sends the placeholder in every message that leaves the browser. This includes a form submit, an `lvt-on:` action, an upload, a message sent before the socket opens and a call to `client.send`. The `lvt:pending` event also gets the placeholder.
+
+The client matches a key by name, across the whole page. If a message has a key that is the `name` or the `data-lvt-redact` field of a marked input, the client sends the placeholder for that key. Thus a field with the same `name` in another form is also sent as the placeholder.
+
+- An empty `data-lvt-redact` uses the input's `name` as the field.
+- A marked input with no `name` is sent under its `data-lvt-redact` field. If that is empty too, the client uses `value`, but only in the input's own action.
+- The automatic `change` action does not run for a marked input, or for an input that shares a key with one.
 
 ## Next steps
 

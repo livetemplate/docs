@@ -46,6 +46,9 @@ import (
 
 const rawPassport = "X1234567" // the secret that must never reach the server
 
+// typedSuffix is typed into the redacted field after the submit.
+const typedSuffix = "Q98765"
+
 func TestMain(m *testing.M) {
 	e2etest.CleanupChromeContainers()
 	code := m.Run()
@@ -147,6 +150,9 @@ func TestRedactedForm_E2E(t *testing.T) {
 	}
 
 	clientJS := findRepoAsset(filepath.Join("dist", "livetemplate-client.browser.js"))
+	if p := os.Getenv("LVT_LOCAL_CLIENT_JS"); p != "" {
+		clientJS = p
+	}
 	clientCSS := findRepoAsset("livetemplate.css")
 	if clientJS == "" || clientCSS == "" {
 		t.Skip("local client bundle not found (run `npm run build` in client/); skipping unreleased-client E2E")
@@ -218,6 +224,15 @@ func TestRedactedForm_E2E(t *testing.T) {
 		chromedp.OuterHTML(`#echo-passport`, &echoPassportHTML, chromedp.ByQuery),
 		chromedp.Evaluate(`JSON.stringify(Object.fromEntries(Object.entries(localStorage)))`, &localStorageDump),
 		chromedp.FullScreenshot(&screenshot, 90),
+		// Type into the redacted field again and fire its change event. A
+		// client that wires change events or reports pending input must still
+		// send no raw value.
+		chromedp.SendKeys(`#passport`, typedSuffix, chromedp.ByQuery),
+		chromedp.Evaluate(`document.getElementById("passport").dispatchEvent(new Event("change", {bubbles: true}))`, nil),
+		// A page script that sends the field through the client API must also
+		// send the placeholder, not the value.
+		chromedp.Evaluate(`window.liveTemplateClient.send({action: "save", data: {passport: document.getElementById("passport").value}})`, nil),
+		chromedp.Sleep(1000*time.Millisecond),
 	)
 
 	// Always dump diagnostics on failure (per E2E standards).
@@ -268,9 +283,10 @@ func TestRedactedForm_E2E(t *testing.T) {
 		t.Error("no WebSocket frame carried the passport redact sentinel — redaction did not run on the send path")
 	}
 
-	// 2. The raw passport value must NEVER appear in any sent frame.
+	// 2. The raw passport value must NEVER appear in any sent frame, also
+	//    after the typing and the change event.
 	for i, f := range frames {
-		if strings.Contains(f, rawPassport) {
+		if strings.Contains(f, rawPassport) || strings.Contains(f, typedSuffix) {
 			dumpDiag()
 			t.Errorf("raw passport value leaked in WebSocket frame [%d]: %s", i, f)
 		}
