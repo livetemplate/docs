@@ -140,7 +140,7 @@ PocketBase's rate limits, MFA, auth rule, login alerts and request hooks also ap
 The sign-in page shows only the methods that you turn on for `users` in the dashboard:
 
 - A password.
-- A code sent by email: turn on OTP.
+- A code sent by email: turn on OTP. The email holds the code and a link. The link opens a page that names the account, and its button signs in. The link works once, also on a phone that did not ask for it.
 - Another site, such as Google or GitHub: turn on its OAuth2 provider. Register `<app URL>/signin/oauth2/return` with the provider as the redirect URL. The page shows a "Continue with" button for each provider except Apple.
 - MFA: a sign-in needs two of the methods above.
 
@@ -213,6 +213,41 @@ Live: lvtpb.Queries{
 `.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up. A reload keeps the rows already shown.
 
 A page can also show a view collection as `.Live.<name>`. It updates when a record changes in a collection that the view's query reads.
+
+## Show data that is not in a collection
+
+`Config.Mount` adds values to every page, the sign-in pages and the not-found page included:
+
+```go
+var notice atomic.Value
+
+lvtpb.Register(app, lvtpb.Config{
+    Pages: pages,
+    Mount: addNotice,
+})
+
+func addNotice(
+    s lvtpb.State,
+    r *http.Request,
+) lvtpb.State {
+    text, _ := notice.Load().(string)
+    s.Live["notice"] = []lvtpb.Row{
+        {"text": text},
+    }
+    return s
+}
+```
+
+The layout shows it with `{{range .Live.notice}}<p>{{.text}}</p>{{end}}`. `Mount` gets the request that opened the page, so it can also read a cookie.
+
+A page updates by itself only when a record changes. When other data changes, call `lvtpb.Remount` with the page's name. It runs `Mount` again on every open copy of that page and sends each its changes:
+
+```go
+notice.Store("Back at 3 pm")
+_ = lvtpb.Remount(app, "tasks")
+```
+
+`Remount` does nothing when nobody has the page open, or when no page has that name.
 
 ## Add a Go action
 
