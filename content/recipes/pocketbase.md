@@ -219,16 +219,23 @@ A page can also show a view collection as `.Live.<name>`. It updates when a reco
 `Config.Mount` adds values to every page, the sign-in pages and the not-found page included:
 
 ```go
-var notice atomic.Value // string
+var notice atomic.Value
 
 lvtpb.Register(app, lvtpb.Config{
     Pages: pages,
-    Mount: func(s lvtpb.State, r *http.Request) lvtpb.State {
-        text, _ := notice.Load().(string)
-        s.Live["notice"] = []lvtpb.Row{{"text": text}}
-        return s
-    },
+    Mount: addNotice,
 })
+
+func addNotice(
+    s lvtpb.State,
+    r *http.Request,
+) lvtpb.State {
+    text, _ := notice.Load().(string)
+    s.Live["notice"] = []lvtpb.Row{
+        {"text": text},
+    }
+    return s
+}
 ```
 
 The layout shows it with `{{range .Live.notice}}<p>{{.text}}</p>{{end}}`. `Mount` gets the request that opened the page, so it can also read a cookie.
