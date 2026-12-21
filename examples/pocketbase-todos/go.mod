@@ -7,8 +7,8 @@ require (
 	github.com/chromedp/cdproto v0.0.0-20250803210736-d308e07a266d
 	github.com/chromedp/chromedp v0.14.2
 	github.com/livetemplate/livetemplate v0.39.9
-	github.com/livetemplate/lvt v0.7.2
-	github.com/livetemplate/lvt/lvtpb v0.7.2
+	github.com/livetemplate/lvt v0.15.3
+	github.com/livetemplate/lvt/lvtpb v0.15.3
 )
 
 require (

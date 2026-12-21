@@ -75,6 +75,10 @@ func startServer(t *testing.T) *server {
 	s := &server{port: port, log: e2etest.NewSafeBuffer()}
 	cmd := exec.Command(appBinary, "serve", fmt.Sprintf("--http=0.0.0.0:%d", port), "--dir="+data)
 	cmd.Env = append(os.Environ(), "LVT_DEV_MODE=true")
+	// A built binary in a temp dir looks like `go run` to PocketBase, which
+	// then writes a migration for each collection change into its working
+	// dir. A test's changes stay out of the example's pb_migrations/.
+	cmd.Dir = t.TempDir()
 	cmd.Stdout, cmd.Stderr = s.log, s.log
 	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Start(); err != nil {
