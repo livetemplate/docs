@@ -44,7 +44,7 @@ import (
 	redactedform "github.com/livetemplate/docs/examples/redacted-form"
 )
 
-const rawPassport = "X1234567" // the secret that must never reach the server
+const rawPassport = "Y7654321" // the secret that must never reach the server
 
 // typedSuffix is typed into the redacted field after the submit.
 const typedSuffix = "Q98765"

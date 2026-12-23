@@ -48,7 +48,7 @@ The log has the keys of your rows. It has no other value of your app.
 
 | The log says | What to do |
 |---|---|
-| `The page is correct.` | If you see wrong data, look at the action, the state and the template. LiveTemplate showed what they say. If all slots are `not sent: equal`, the action did not change the state. |
+| `The page is correct.` | If you see wrong data, look at the action, the state and the template. The page shows what they make. If all slots are `not sent: equal`, the action did not change the state. |
 | `THE PAGE IS WRONG.` | Read the places below it. If a rule says `NOT sent`, it is a bug in LiveTemplate: [report it](https://github.com/livetemplate/livetemplate/issues). If no rule says this, a script of your app probably changed the page. Put [`lvt-ignore`](/reference/client-attributes) on an element that the script owns. |
 | `TOO LARGE.` | More than half of the message did not change. The page is correct. Rule `j1` is the usual cause: when one value of a row changes, the server sends all values of the row. If a rule sends the full list, look for two rows with the same key. |
 | Something else | The next line says why the server has no page to compare. |

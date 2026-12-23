@@ -36,7 +36,8 @@ type responsiveCase struct {
 // (/cli/), wide tables (/reference/template-support-matrix), pre blocks
 // with negative-margin bleed (most pages), prerendered SVG diagrams
 // (/getting-started/mental-model), the Learn entry page (/getting-started/
-// introduction), and a thin landing page (/).
+// introduction), a page with an app, long log lines and a table
+// (/guides/read-an-update), and a thin landing page (/).
 var representativePages = []string{
 	"/",
 	"/getting-started/introduction",
@@ -44,6 +45,7 @@ var representativePages = []string{
 	"/reference/template-support-matrix",
 	"/getting-started/mental-model",
 	"/getting-started/install",
+	"/guides/read-an-update",
 }
 
 // TestResponsiveLayoutAcrossViewports walks each representativePage at
