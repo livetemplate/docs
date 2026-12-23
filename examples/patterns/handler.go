@@ -6,22 +6,8 @@
 //
 // Architecture notes:
 //
-//   - Templates ship as embed.FS and extract once to a tmpdir at
-//     Handler() time, mirroring the counter recipe pattern. livetemplate
-//     parses templates by filesystem path, so the extract is required.
-//
-//   - {{basePath}} in templates is a literal token, NOT a template func.
-//     extractTemplates() does a string substitution as each template is
-//     written from the embedded FS to the tmpdir. We can't use a Funcs-
-//     based approach because livetemplate.New parses immediately when
-//     given WithParseFiles, and html/template's parser rejects unknown
-//     funcs at parse time — by the time you could call .Funcs() the
-//     parse has already failed.
-//
-//   - relPath is exposed as a method on PatternLink (data.go) for the
-//     same reason: html/template can call methods on values without
-//     prior registration, but a template func has to be registered
-//     before parse, which we don't get with livetemplate.New.
+//   - The templates ship as an embed.FS, and livetemplate reads them from it.
+//     {{basePath}} in a template is a function of newLayoutTmplWithOpts.
 //
 //   - Inner mux registrations DROP the public recipe prefix. cmd/site
 //     StripPrefix strips "/apps/ui-patterns" so a request
@@ -32,11 +18,7 @@ package patterns
 import (
 	"embed"
 	"html/template"
-	"io/fs"
-	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -56,11 +38,8 @@ func stripPatternsPrefix(p string) string {
 var templateFS embed.FS
 
 var (
-	tmplRoot    string
-	tmplOnce    sync.Once
 	pkgBasePath string
 	pkgBaseOpts []livetemplate.Option
-	pkgFuncs    template.FuncMap
 	handlerOnce sync.Once
 	rootHandler http.Handler
 )
@@ -70,11 +49,7 @@ var (
 // http.StripPrefix; the basePath argument is the prefix the docs
 // container exposes externally (e.g. "/apps/ui-patterns").
 //
-// basePath has no trailing slash. Templates were authored with the
-// literal token "{{basePath}}" which extractTemplates rewrites to the
-// runtime value before livetemplate parses them — the substitution
-// has to happen at extract time because livetemplate.New parses
-// immediately and rejects unknown template funcs.
+// basePath has no trailing slash. A template reads it as {{basePath}}.
 //
 // Calling Handler more than once returns the same first-call handler
 // (handlerOnce); the package-level state is one-shot per process.
@@ -92,80 +67,26 @@ func Handler(basePath string, opts ...livetemplate.Option) http.Handler {
 	handlerOnce.Do(func() {
 		pkgBasePath = basePath
 		pkgBaseOpts = opts
-		// pkgFuncs is unused for now — every template-time helper this
-		// package needs is either a literal token substitution at
-		// extract time (basePath) or a method on a state-typed value
-		// (PatternLink.RelPath). Kept declared so a future helper that
-		// genuinely needs a func registration has a slot.
-		pkgFuncs = template.FuncMap{}
-		extractTemplates()
 		rootHandler = buildMux()
 	})
 	return rootHandler
 }
 
-// extractTemplates walks templateFS and writes every embedded file to
-// a tmpdir whose path is captured in tmplRoot. The literal token
-// "{{basePath}}" is substituted with pkgBasePath as each file is
-// written — html/template's Parse rejects unknown funcs, so we have
-// to bake basePath into the template source before livetemplate sees
-// it. Cross-pattern hrefs that need a runtime computation (stripping
-// "/patterns" off PatternLink.Path) call PatternLink.RelPath() — a
-// method, not a template func, so html/template doesn't need it
-// pre-registered. Idempotent — guarded by tmplOnce. The tmpdir
-// survives until the OS reaps /tmp; the binary's lifecycle equals the
-// container's.
-func extractTemplates() {
-	tmplOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "patterns-tmpl-*")
-		if err != nil {
-			log.Fatalf("patterns: mkdtemp: %v", err)
-		}
-		err = fs.WalkDir(templateFS, "templates", func(path string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			outPath := filepath.Join(dir, path)
-			if d.IsDir() {
-				return os.MkdirAll(outPath, 0o755)
-			}
-			data, readErr := templateFS.ReadFile(path)
-			if readErr != nil {
-				return readErr
-			}
-			out := strings.ReplaceAll(string(data), "{{basePath}}", pkgBasePath)
-			return os.WriteFile(outPath, []byte(out), 0o644)
-		})
-		if err != nil {
-			log.Fatalf("patterns: extract templates: %v", err)
-		}
-		tmplRoot = dir
-	})
-}
-
 // newLayoutTmpl is the canonical template constructor used by every
-// handler factory. It joins relative template paths to tmplRoot,
-// builds with pkgBaseOpts + WithParseFiles, then registers pkgFuncs
-// so {{basePath}} resolves at render time.
+// handler factory. files are paths in templateFS.
 func newLayoutTmpl(files ...string) *livetemplate.Template {
 	return newLayoutTmplWithOpts(files)
 }
 
 // newLayoutTmplWithOpts is the variant for handlers that need extra
-// options beyond WithParseFiles — file-upload + preserve-inputs use
+// options — file-upload + preserve-inputs use
 // it to add WithUpload configs.
 func newLayoutTmplWithOpts(files []string, extra ...livetemplate.Option) *livetemplate.Template {
-	full := make([]string, len(files))
-	for i, f := range files {
-		full[i] = filepath.Join(tmplRoot, f)
+	opts := []livetemplate.Option{
+		livetemplate.WithParseFS(templateFS, files...),
+		livetemplate.WithFuncs(template.FuncMap{"basePath": func() string { return pkgBasePath }}),
 	}
-	opts := append(slices.Clone(pkgBaseOpts),
-		livetemplate.WithParseFiles(full...),
-	)
-	opts = append(opts, extra...)
-	tmpl := livetemplate.Must(livetemplate.New("layout", opts...))
-	tmpl.Funcs(pkgFuncs)
-	return tmpl
+	return livetemplate.Must(livetemplate.New("layout", slices.Concat(opts, pkgBaseOpts, extra)...))
 }
 
 // allowTopic admits one named topic past the library's deny-all topic

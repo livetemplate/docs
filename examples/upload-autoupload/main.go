@@ -30,7 +30,7 @@ func main() {
 		port = "8080"
 	}
 
-	lt := livetemplate.Must(livetemplate.New("upload-autoupload",
+	opts := []livetemplate.Option{
 		livetemplate.WithParseFiles("upload-autoupload.tmpl"),
 		livetemplate.WithDevMode(true),
 		livetemplate.WithUpload("avatar", livetemplate.UploadConfig{
@@ -39,18 +39,18 @@ func main() {
 			MaxEntries:  1,
 			AutoUpload:  true, // upload starts on file select — needs the bound change handler
 		}),
-	))
+	}
 
 	// The template renders {{lvtClientScriptURL}} — the pinned CDN bundle — by
 	// default. For the #453 regression the browser MUST instead load a locally
 	// built bundle (published @latest predates the fix): when LVT_LOCAL_CLIENT_JS
 	// points at a built dist, serve it same-origin with no caching and repoint
-	// the framework's lvtClientScriptURL func at it (funcs merge by name, so this
-	// override wins over the pinned default).
+	// the framework's lvtClientScriptURL func at it (a function of the app replaces
+	// the one of the framework with the same name).
 	if bundle := os.Getenv("LVT_LOCAL_CLIENT_JS"); bundle != "" {
-		lt.Funcs(map[string]any{
+		opts = append(opts, livetemplate.WithFuncs(map[string]any{
 			"lvtClientScriptURL": func() string { return "/livetemplate-client.js" },
-		})
+		}))
 		http.HandleFunc("/livetemplate-client.js", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/javascript")
 			w.Header().Set("Cache-Control", "no-store")
@@ -58,6 +58,7 @@ func main() {
 		})
 	}
 
+	lt := livetemplate.Must(livetemplate.New("upload-autoupload", opts...))
 	controller := &UploadController{}
 	handler := lt.Handle(controller, livetemplate.AsState(&UploadState{}))
 

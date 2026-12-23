@@ -4,13 +4,12 @@ title: "Template Support"
 
 # Template Support
 
-Which `html/template` constructs produce fine-grained updates, and the few that do not. Every construct on this page renders correct HTML. The difference is in the [update](/getting-started/mental-model): most constructs send only the values that changed.
+A template can use everything that Go's `html/template` accepts, because `html/template` renders the first page and each [update](/getting-started/mental-model). An update sends only the values that changed.
 
 | Mark | Meaning |
 |------|---------|
 | ✅ | Renders, and updates send only what changed |
-| ⚠️ | Works with the caveat in the Notes column |
-| ❌ | Returns an error |
+| ❌ | `New` returns an error |
 
 ## Output and comments
 
@@ -18,8 +17,10 @@ Which `html/template` constructs produce fine-grained updates, and the few that 
 |-----------|--------|---------|-------|
 | Field | ✅ | `{{.Name}}` | |
 | Nested field | ✅ | `{{.User.Name}}` | |
+| The full state | ✅ | `{{.}}` | Shows each field, also one with `json:"-"` |
 | Template comment | ✅ | `{{/* comment */}}` | A template holding only a comment is valid |
 | HTML comment | ✅ | `<!-- comment -->` | Removed from the output, as `html/template` does |
+| Part of a block in an HTML comment | ❌ | `<!-- {{if .A}} -->` | Put the whole block in the comment, or none of it |
 | Empty template | ✅ | `""` | |
 
 <details class="more">
@@ -27,11 +28,11 @@ Which `html/template` constructs produce fine-grained updates, and the few that 
 
 The parser removes HTML comments. A comment that wraps an action, such as `<!-- {{.X}} -->`, goes in full, action included.
 
-Three places keep the text:
+Three places keep it:
 
 - Inside an action. `{{"<!--"}}` is a string, so it stays.
 - Inside an attribute value. `title="<!-- x -->"` is content, so it stays.
-- Inside `<script>`, `<style>` and `<textarea>`. The text stays verbatim.
+- Inside `<style>`, `<textarea>`, or a string of a `<script>`.
 </details>
 
 ## Whitespace trimming
@@ -68,8 +69,9 @@ Three places keep the text:
 | Nested ranges | ✅ | `{{range .Outer}}{{range .Inner}} ... {{end}}{{end}}` | |
 | `if` or `with` inside a range | ✅ | `{{range .Items}}{{if .Active}} ... {{end}}{{end}}` | |
 | A range next to other values | ✅ | `{{.Title}}{{range .Items}} ... {{end}}{{.Footer}}` | Several ranges in one template stay independent |
-| `{{break}}`, `{{continue}}` | ⚠️ | `{{range .Items}}{{if .Done}}{{break}}{{end}} ... {{end}}` | [Falls back](#constructs-that-fall-back) |
-| Integer, channel or iterator | ⚠️ | `{{range 3}}` | [Falls back](#constructs-that-fall-back) |
+| `{{break}}`, `{{continue}}` | ✅ | `{{range .Items}}{{if .Done}}{{break}}{{end}} ... {{end}}` | A `{{continue}}` at the start of a row leaves the row out |
+| Integer or iterator | ✅ | `{{range 3}}` | A number has no limit, so do not take it from a user |
+| Channel | ✅ | `{{range .Stream}}` | A channel gives each value one time, so the next update no longer shows it. Use a slice for a list that stays |
 
 ## Variables
 
@@ -80,7 +82,7 @@ Three places keep the text:
 | Reassignment | ✅ | `{{$x := ""}}{{$x = "new"}}{{$x}}` | Also inside `if` and `else` |
 | Several variables | ✅ | `{{$a := .A}}{{$b := .B}}{{$a}}{{$b}}` | |
 | Shadowing | ✅ | `{{$v := .Name}}{{range .Items}}{{$v := .}}{{end}}` | The inner `$v` ends with the range |
-| Root data inside a range | ✅ | `{{range .Items}}{{$.Title}}{{end}}` | `$` is the data passed to the template |
+| The state inside a range | ✅ | `{{range .Items}}{{$.Title}}{{end}}` | `$` is the state, also inside a `{{define}}` |
 
 ## Pipelines and functions
 
@@ -92,9 +94,8 @@ Three places keep the text:
 | `len`, `index` | ✅ | `{{len .Items}}`, `{{index .Items 0}}` | |
 | Nested calls | ✅ | `{{if and (gt .Count 0) (lt .Count 10)}} ... {{end}}` | |
 | Other built-in functions | ✅ | `{{printf "%d" .Count}}` | Every function `html/template` defines |
-| Your own function | ⚠️ | `{{money .Total}}` | Register it with `tmpl.Funcs(template.FuncMap{...})` before parsing |
-| Method with no arguments | ✅ | `{{.Count}}` | An exported method on the state |
-| Method with arguments | ⚠️ | `{{.Views.Class .ID}}` | Only on a struct field of the state. `{{.Class .ID}}` on the state itself does not work. See [view helpers](/reference/controller-pattern#methods-that-take-arguments-view-helpers) |
+| Your own function | ✅ | `{{money .Total}}` | Give it to `New` with [`WithFuncs`](/reference/configuration#template-options) |
+| Method | ✅ | `{{.Count}}`, `{{$.Class .ID}}` | An exported method on the state, with or without arguments. See [state methods](/reference/controller-pattern#state-methods-in-templates) |
 
 ## Data types
 
@@ -122,42 +123,30 @@ Three places keep the text:
 | `{{define}}` and `{{template "name" .}}` | ✅ | |
 | `{{block}}` | ✅ | The same as `{{define}}` followed by `{{template}}` |
 | A template that calls itself | ✅ | Direct recursion, two templates that call each other, and longer cycles. See [Recursion depth](#recursion-depth) |
-| `{{template (printf ...) .}}` | ⚠️ | A computed name [falls back](#constructs-that-fall-back) |
-| A name with no `{{define}}` | ❌ | `html/template` returns the error |
+| `{{template (printf ...) .}}` | ❌ | Go has no computed names. Use `{{if}}` around fixed names |
+| A name with no `{{define}}` | ❌ | The error names the file and the line |
 
 ### Recursion depth
 
 A recursive template stops at 128 nested calls by default. The limit turns runaway recursion into an error. Raise it with `WithMaxTemplateDepth(n)` or [`LVT_MAX_TEMPLATE_DEPTH`](/reference/configuration), and only when the data is that deep.
 
-What happens at the limit depends on when the data reaches it:
+A page load past the limit fails with status 500. An update past the limit sends nothing, and the browser keeps the last correct page.
 
-| When | Result |
-|------|--------|
-| An update goes past the limit | The update returns a `ParseError` that names the template and the limit |
-| The first render has finite data deeper than the limit | No error. The page renders with keys, so a limit set too low can go unnoticed until the first update fails |
-| The first render has data that contains itself | The template [falls back](#constructs-that-fall-back) and stays there |
+## Errors
 
-## Constructs that fall back
-
-Seven constructs render correctly but give up the fine-grained update. Updates then carry larger pieces of HTML, and a list loses its per-row insert, remove and reorder operations.
-
-| Construct | Example | Use this to keep fine-grained updates |
-|-----------|---------|-----------|
-| `{{break}}` | `{{range .Items}}{{if .Done}}{{break}}{{end}} ... {{end}}` | Cut the slice in Go before rendering |
-| `{{continue}}` | `{{range .Items}}{{if .Hidden}}{{continue}}{{end}} ... {{end}}` | Filter the slice in Go, or wrap the row in `{{if}}` |
-| Range over an integer | `{{range 3}}` | Range over a slice |
-| Range over a channel | `{{range .Stream}}` | Collect the channel into a slice |
-| Range over an iterator (`iter.Seq`) | `{{range seq}}` | Collect the iterator into a slice |
-| Computed template name | `{{template (printf "%s" .Name) .}}` | A fixed name inside `{{if}}` branches |
-| `{{block}}` whose body has a computed name | `{{block "region" .}}{{template (printf "%s" .Name) .}}{{end}}` | A fixed name |
-
-The fallback covers the whole template and lasts as long as the template does. Each time it happens the server logs a warning:
-
-```
-Template parsing failed, falling back to HTML structure-based tree
+```text
+Handle: template "shop" does not fit its state:
+shop.tmpl:4: {{.Totl}}: main.State has no field or method Totl
 ```
 
-A list that renders but resends itself whole on every change is the symptom. That line in the server log confirms it.
+`Handle` compares the names in the template with the type of the state, and panics for a name that is not there. The app does not start with a typing error in a template. A template reads a field by its Go name: `{{.UserName}}`, not the name in its `json` tag.
+
+| Problem | When you see it |
+|---------|-----------------|
+| Wrong syntax, or an unknown function or template | `New` returns an error with the file and the line |
+| A name that the state does not have | `Handle` panics |
+| A wrong name inside a map or an `any` | When the page or the update runs |
+| A nil pointer, as in `{{.User.Name}}` without a user | When the page or the update runs. Put `{{with .User}}` around it |
 
 ## Next steps
 

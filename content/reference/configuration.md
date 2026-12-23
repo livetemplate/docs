@@ -77,14 +77,16 @@ export LVT_WS_BUFFER_SIZE=100
 |---|---|---|
 | `WithParseFiles(files...)` | Auto-discovery | Parses these files and skips discovery |
 | `WithParseFS(fsys, patterns...)` | Auto-discovery | Parses the files in an `fs.FS`, such as an `embed.FS`, that match the patterns. It wins over `WithParseFiles`, and the next two options then have no effect. |
+| `WithParseText(text)` | None | Takes the template as a string and reads no page files. It does not go with `WithParseFiles` or `WithParseFS`. |
+| `WithFuncs(funcs)` | None | Adds functions of your own to the templates. A function with the name of a built-in one replaces it. |
 | `WithTemplateBaseDir(dir)` | Found from the calling source file | Where discovery starts. Set it when a container runs the binary away from its source. |
 | `WithIgnoreTemplateDirs(dirs...)` | None | Directories that discovery skips |
 | `WithComponentTemplates(sets...)` | None | Registers component template sets |
-| `WithMaxTemplateDepth(n)` | `128` | How deep `{{template}}` calls may nest before the render fails with an error. See [recursion depth](/reference/template-support-matrix#recursion-depth). |
+| `WithMaxTemplateDepth(n)` | `128` | How deep `{{template}}` calls may nest before the page load or the update stops with an error. See [recursion depth](/reference/template-support-matrix#recursion-depth). |
 | `WithLoadingDisabled()` | Indicator on | Turns off the loading indicator shown while the page starts |
 | `WithProgressiveEnhancement(enabled)` | `true` | Whether a form `POST` from a browser with no JavaScript gets a redirect and a full page. See [Transports and no JavaScript](/recipes/progressive-enhancement/). |
 | `WithActionAttributes(names...)` | None | Declares [custom attributes](/guides/custom-attributes) whose value is an action name |
-| `WithDevMode(enabled)` | `false` | Lets every origin through the [origin check](/reference/authentication#cross-site-requests), sets `{{.lvt.DevMode}}` and logs more at debug level. Never use it in production. |
+| `WithDevMode(enabled)` | `false` | Lets every origin through the [origin check](/reference/authentication#cross-site-requests) and sets `{{.lvt.DevMode}}`. Never use it in production. |
 
 ## Session options
 

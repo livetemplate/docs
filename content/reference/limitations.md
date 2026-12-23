@@ -4,10 +4,7 @@ title: "Limitations"
 
 # Limitations
 
-What the library cannot do, and what to do in its place.
-## Templates
-
-Seven `html/template` constructs, `{{break}}` and `{{continue}}` among them, render correctly but lose the fine-grained update. [Template Support](/reference/template-support-matrix#constructs-that-fall-back) lists them with a replacement for each.
+What the library cannot do, and what to do in its place. In a template there is no such limit: [everything that `html/template` accepts](/reference/template-support-matrix) works, and an update sends only what changed.
 
 ## Without JavaScript
 

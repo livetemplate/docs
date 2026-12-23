@@ -13,24 +13,14 @@ The signatures of the Go package `github.com/livetemplate/livetemplate`, with on
 func New(name string, opts ...Option) (*Template, error)
 func Must(t *Template, err error) *Template
 
-func (t *Template) Parse(text string) (*Template, error)
-func (t *Template) ParseFiles(filenames ...string) (*Template, error)
-func (t *Template) ParseFS(fsys fs.FS, patterns ...string) (*Template, error)
-func (t *Template) ParseGlob(pattern string) (*Template, error)
-func (t *Template) Funcs(funcMap template.FuncMap) *Template
 func (t *Template) Handle(controller interface{}, state State, opts ...HandleOption) LiveHandler
 ```
 
 | Function | What it does |
 |---|---|
-| `New` | Creates a template and finds the template files in the caller's directory. |
+| `New` | Reads the template files and compiles the page. Without an option, it finds the files in the caller's directory. A fault in a file is an error with its name and line. |
 | `Must` | Wraps `New` and panics on an error, like `html/template.Must`. |
-| `Parse` | Parses a template string. `{{define}}`, `{{block}}` and `{{template}}` work. |
-| `ParseFiles` | Parses files. The first is the main template. The rest supply definitions. |
-| `ParseFS` | Same as `ParseFiles`, reading from an `fs.FS` such as an `embed.FS`. The first match is the main template. |
-| `ParseGlob` | Parses every file that matches the pattern. |
-| `Funcs` | Adds template functions. Call it before any `Parse`. |
-| `Handle` | Returns the [`LiveHandler`](#livehandler) for a controller and its starting state. |
+| `Handle` | Returns the [`LiveHandler`](#livehandler) for a controller and its starting state. It panics if the template reads a name that the state does not have. |
 
 `Handle` takes one option, `WithEphemeralSweepTTL(ttl time.Duration)`: how long an idle HTTP cache entry lives when the state has no `lvt:"persist"` field. The default is 30 minutes.
 
@@ -40,9 +30,11 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 
 | Option | Sets |
 |---|---|
-| `WithDevMode(enabled bool)` | Development mode: any WebSocket origin, verbose logs, `{{.lvt.DevMode}}` |
+| `WithDevMode(enabled bool)` | Development mode: any WebSocket origin, `{{.lvt.DevMode}}` |
 | `WithParseFiles(files ...string)` | The template files, skipping discovery |
 | `WithParseFS(fsys fs.FS, patterns ...string)` | Templates from an `fs.FS`. Wins over `WithParseFiles` |
+| `WithParseText(text string)` | The template as a string, in place of files |
+| `WithFuncs(funcs template.FuncMap)` | Functions of your own for the templates |
 | `WithTemplateBaseDir(dir string)` | Where discovery starts |
 | `WithIgnoreTemplateDirs(dirs ...string)` | Directories discovery skips |
 | `WithMaxTemplateDepth(depth int)` | How deep `{{template}}` calls may nest |

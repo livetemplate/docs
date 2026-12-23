@@ -106,7 +106,7 @@ func (c *UploadModesController) UploadVolumeComplete(state UploadModesState, ctx
 // after the server starts (the presigner reads it lazily), which lets tests use
 // an httptest server with a dynamic address.
 func newApp(ctrl *UploadModesController) http.Handler {
-	tmpl := livetemplate.Must(livetemplate.New("upload-modes",
+	opts := []livetemplate.Option{
 		livetemplate.WithParseFiles("upload-modes.tmpl"),
 		livetemplate.WithDevMode(true),
 		// One field per mode — identical markup, server config picks the mode.
@@ -135,19 +135,21 @@ func newApp(ctrl *UploadModesController) http.Handler {
 			AutoUpload: true,
 			Accept:     []string{"image/*"},
 		}),
-	))
+	}
 
 	// When LVT_LOCAL_CLIENT points at a locally-built client bundle (for
 	// developing against unreleased client changes), repoint the framework's
 	// lvtClientScriptURL func at a same-origin route serving it; otherwise the
-	// template renders the pinned CDN bundle. Funcs merge by name, so this wins.
+	// template renders the pinned CDN bundle. A function of the
+	// app replaces the one of the framework with the same name.
 	localClient := os.Getenv("LVT_LOCAL_CLIENT")
 	if localClient != "" {
-		tmpl.Funcs(map[string]any{
+		opts = append(opts, livetemplate.WithFuncs(map[string]any{
 			"lvtClientScriptURL": func() string { return "/livetemplate-client.js" },
-		})
+		}))
 	}
 
+	tmpl := livetemplate.Must(livetemplate.New("upload-modes", opts...))
 	handler := tmpl.Handle(ctrl, livetemplate.AsState(&UploadModesState{}))
 
 	mux := http.NewServeMux()

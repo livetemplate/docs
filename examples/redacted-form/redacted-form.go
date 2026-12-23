@@ -24,42 +24,14 @@ package redactedform
 import (
 	"embed"
 	"html/template"
-	"log"
 	"net/http"
 	"os"
-	"path/filepath"
-	"sync"
 
 	"github.com/livetemplate/livetemplate"
 )
 
 //go:embed redacted-form.html
 var templateFS embed.FS
-
-var (
-	tmplPath string
-	tmplOnce sync.Once
-)
-
-// extractTemplate writes the embedded template to a temp file because
-// livetemplate parses templates by filesystem path. Done once per process.
-func extractTemplate() string {
-	tmplOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "redacted-form-tmpl-*")
-		if err != nil {
-			log.Fatalf("redacted-form: mkdtemp: %v", err)
-		}
-		data, err := templateFS.ReadFile("redacted-form.html")
-		if err != nil {
-			log.Fatalf("redacted-form: read embedded tmpl: %v", err)
-		}
-		tmplPath = filepath.Join(dir, "redacted-form.html")
-		if err := os.WriteFile(tmplPath, data, 0o644); err != nil {
-			log.Fatalf("redacted-form: write tmpl: %v", err)
-		}
-	})
-	return tmplPath
-}
 
 // FormState is pure data, cloned per session.
 //
@@ -108,29 +80,19 @@ func (c *FormController) Save(state FormState, ctx *livetemplate.Context) (FormS
 // instead — the only way to exercise unreleased client changes end-to-end.
 func LiveHandler(opts ...livetemplate.Option) http.Handler {
 	baseOpts := []livetemplate.Option{
-		livetemplate.WithParseFiles(extractTemplate()),
+		livetemplate.WithParseFS(templateFS, "redacted-form.html"),
 		livetemplate.WithAuthenticator(&livetemplate.AnonymousAuthenticator{}),
 	}
-	tmpl := livetemplate.Must(livetemplate.New("redacted-form", append(baseOpts, opts...)...))
-	overrideClientURLsFromEnv(tmpl)
-	return tmpl.Handle(&FormController{}, livetemplate.AsState(&FormState{}))
-}
-
-// overrideClientURLsFromEnv repoints the framework's lvtClientScriptURL /
-// lvtClientStyleURL funcs at LVT_CLIENT_JS_URL / LVT_CLIENT_CSS_URL when either
-// is set. This dogfoods livetemplate's own Funcs override (funcs merge by name,
-// so a user func wins over the framework default) to let the e2e suite serve a
-// locally-built client bundle from a same-origin route. Production leaves the
-// funcs at their pinned CDN defaults.
-func overrideClientURLsFromEnv(tmpl *livetemplate.Template) {
+	// A function of the app replaces the one of the framework with the same name.
 	js, css := os.Getenv("LVT_CLIENT_JS_URL"), os.Getenv("LVT_CLIENT_CSS_URL")
-	if js == "" && css == "" {
-		return
+	if js != "" || css != "" {
+		baseOpts = append(baseOpts, livetemplate.WithFuncs(template.FuncMap{
+			"lvtClientScriptURL": func() string { return js },
+			"lvtClientStyleURL":  func() string { return css },
+		}))
 	}
-	tmpl.Funcs(template.FuncMap{
-		"lvtClientScriptURL": func() string { return js },
-		"lvtClientStyleURL":  func() string { return css },
-	})
+	tmpl := livetemplate.Must(livetemplate.New("redacted-form", append(baseOpts, opts...)...))
+	return tmpl.Handle(&FormController{}, livetemplate.AsState(&FormState{}))
 }
 
 // Handler returns the redacted-form app as an http.Handler ready to mount.

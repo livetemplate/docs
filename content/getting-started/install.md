@@ -62,8 +62,8 @@ npm install @livetemplate/client@<version>   # match livetemplate.ClientVersion
 Serve the files from your own origin, and point the template functions at them. Your functions replace the built-in ones by name, so no template changes:
 
 ```go
-tmpl.Funcs(template.FuncMap{
+tmpl, err := livetemplate.New("app", livetemplate.WithFuncs(template.FuncMap{
     "lvtClientScriptURL": func() string { return "/assets/livetemplate-client.browser.js" },
     "lvtClientStyleURL":  func() string { return "/assets/livetemplate.css" },
-})
+}))
 ```

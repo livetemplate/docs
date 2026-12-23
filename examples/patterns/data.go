@@ -272,10 +272,7 @@ type PatternLink struct {
 
 // RelPath returns Path with the historical "/patterns" prefix
 // stripped, used by templates rendering hrefs that need to compose
-// with a runtime mount basePath. Defined as a method so templates
-// can call it via {{.RelPath}} without needing a registered
-// template.FuncMap (livetemplate.New parses immediately and rejects
-// unknown funcs — see handler.go's extractTemplates note).
+// with a runtime mount basePath.
 func (p PatternLink) RelPath() string {
 	return stripPatternsPrefix(p.Path)
 }

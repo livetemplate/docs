@@ -179,17 +179,26 @@ func (s TodoState) ActiveCount() int {
 <p>{{.ActiveCount}} left</p>
 ```
 
-A zero-argument method on the state renders like a field. It runs before each render, and only if a template names it. A method that returns `(T, error)` and fails is left out, with a warning in the log.
+A method without arguments renders like a field. It runs one time in an update, when the first part of the page needs it. If it returns an error, the page load or the update stops, and the browser keeps the last correct page.
 
-<details class="more">
-<summary>Conditional references and side effects</summary>
+Give a method arguments to compute something for each row:
 
-- A name in the template is enough to run it: `{{if .Show}}{{.Expensive}}{{end}}` calls `Expensive()` on every render even while `.Show` is false. Keep slow work in an action.
-- Keep them free of side effects. A state method should compute a view of the state, not write anything.
+```go
+func (s BoardState) Class(id string) string {
+    if s.Selected[id] {
+        return "row selected"
+    }
+    return "row"
+}
+```
 
-Methods that take an argument work differently. The [appendix](#methods-that-take-arguments-view-helpers) has them.
+```html
+{{range .Rows}}
+  <div data-key="{{.ID}}" class="{{$.Class .ID}}">{{.Label}}</div>
+{{end}}
+```
 
-</details>
+`$` is the state, also inside a range. A method must only read the state. Do slow work, such as a database query, in an action.
 
 ## Live input with Change
 
@@ -223,32 +232,6 @@ Give the controller a `Change` method and every input whose value comes from the
 - [Lifecycle methods](/reference/api#lifecycle-methods): the signatures of `Mount`, `OnConnect` and `OnDisconnect`.
 
 ## Appendix
-
-### Methods that take arguments (view helpers)
-
-```go
-type RowViews struct{ selected map[string]bool }
-
-func (v RowViews) Class(id string) string {
-    if v.selected[id] {
-        return "row selected"
-    }
-    return "row"
-}
-
-type BoardState struct {
-    Rows  []Row
-    Views RowViews
-}
-```
-
-```html
-{{range .Rows}}
-  <div class="{{$.Views.Class .ID}}">{{.Label}}</div>
-{{end}}
-```
-
-Put a method that takes an argument on a struct field, not on the state itself, and call it through the field. `html/template` cannot call an argument-taking method on the state, so `{{.Class .ID}}` fails with "Class is not a method but has arguments". The error helpers, such as `{{.lvt.AriaInvalid "field"}}` ([Validation and errors](/reference/error-handling#showing-errors)), work the same way.
 
 ### Static files next to the app
 
