@@ -50,6 +50,8 @@ navigation:
         path: "guides/progressive-complexity.md"
       - title: "Custom attributes"
         path: "guides/custom-attributes.md"
+      - title: "Read an update"
+        path: "guides/read-an-update.md"
 
   # Recipes — short, copyable idioms.
   - title: "Recipes"

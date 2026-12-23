@@ -1580,10 +1580,10 @@ func TestLargeTable(t *testing.T) {
 		// fallback also happens to be ~OK". This guards the predicate.
 		var hits int
 		err := chromedp.Run(ctx,
-			chromedp.Evaluate(`window.__lvtTargetedHits = 0`, nil),
+			chromedp.Evaluate(countRowUpdates, nil),
 			chromedp.Click(`tbody tr[data-key="row-00100"] button[name="delete"]`, chromedp.ByQuery),
 			e2etest.WaitForText(`#large-table-count`, "Showing 199 of 199 rows.", 5*time.Second),
-			chromedp.Evaluate(`window.__lvtTargetedHits || 0`, &hits),
+			chromedp.Evaluate(`window.__rowUpdates`, &hits),
 		)
 		if err != nil {
 			t.Fatalf("Delete failed: %v", err)
@@ -1594,6 +1594,15 @@ func TestLargeTable(t *testing.T) {
 		t.Logf("Delete (N=199): targeted-apply hits=%d", hits)
 	})
 }
+
+// countRowUpdates counts in window.__rowUpdates the updates in which the client
+// changed only rows. The client names its rules in lvt:updated: y8 means that
+// only the rows of a list change, and z7 means that the page around them does
+// not have to be compared as a whole.
+const countRowUpdates = `window.__rowUpdates = 0;
+document.addEventListener("lvt:updated", ({detail: {rules}}) => {
+	if (rules.y.length > 0 && rules.y.every(d => d.rule === "y8") && rules.z.map(d => d.rule).join() === "z7") window.__rowUpdates++;
+}, true)`
 
 // TestLargeTable_DeleteLatency_10k stress-tests the client-side targeted DOM
 // mutation path with the demo's default 10,000-row dataset. The page pushes
@@ -1664,7 +1673,7 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 
 	err = chromedp.Run(ctx,
 		e2etest.WaitForText(`#large-table-count`, "Showing 10000 of 10000 rows.", 10*time.Second),
-		chromedp.Evaluate(`window.__lvtTargetedHits = 0`, nil),
+		chromedp.Evaluate(countRowUpdates, nil),
 		// Bracket the click-to-DOM-removal interval. Wait specifically for
 		// the row's data-key to be gone from the DOM, not the count text —
 		// the count update is a sibling scalar that flows through morphdom
@@ -1673,7 +1682,7 @@ func TestLargeTable_DeleteLatency_10k(t *testing.T) {
 		chromedp.Click(`tbody tr[data-key="row-00100"] button[name="delete"]`, chromedp.ByQuery),
 		e2etest.WaitFor(`document.querySelector('tbody tr[data-key="row-00100"]') === null`, 30*time.Second),
 		chromedp.Evaluate(`performance.now() - window.__lvtT0`, &elapsedMs),
-		chromedp.Evaluate(`window.__lvtTargetedHits || 0`, &targetedHits),
+		chromedp.Evaluate(`window.__rowUpdates`, &targetedHits),
 	)
 	if err != nil {
 		t.Fatalf("10k delete flow failed: %v", err)

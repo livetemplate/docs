@@ -315,7 +315,7 @@ document.addEventListener("lvt:success", (e) => {
 | `lvt:success` | the form | the same, with `success: true` |
 | `lvt:error` | the form | the same, with `errors` by field name |
 | `lvt:error` | the wrapper | `{code, topic}`, for an error on a pubsub topic |
-| `lvt:updated` | the wrapper | `{messageCount, action, success}`, after every update |
+| `lvt:updated` | the wrapper | `{messageCount, action, success, rules}`, after every update. `rules` says how the client changed the page |
 | `lvt:connected`, `lvt:disconnected`, `lvt:reconnected` | the wrapper | none |
 | `lvt:upload:progress`, `lvt:upload:complete`, `lvt:upload:error` | the wrapper | see [Uploads](/reference/uploads) |
 

@@ -43,6 +43,7 @@ import (
 	notepad "github.com/livetemplate/docs/examples/shared-notepad"
 	streamticker "github.com/livetemplate/docs/examples/stream-ticker"
 	"github.com/livetemplate/docs/examples/todos"
+	updatereadout "github.com/livetemplate/docs/examples/update-readout"
 	uploadlimits "github.com/livetemplate/docs/examples/upload-limits"
 )
 
@@ -143,6 +144,12 @@ func main() {
 	// service status and calls Remount on that board's topic. The form only
 	// picks from fixed values, so the public demo takes no free text.
 	mux.Handle("/apps/remount-board/", http.StripPrefix("/apps/remount-board", remountboard.Handler(
+		livetemplate.WithAllowedOrigins(allowedOrigins),
+	)))
+
+	// update-readout shows the message and the record of a change of its own
+	// list. It makes the record in the action, so no visitor sees another one's.
+	mux.Handle("/apps/update-readout/", http.StripPrefix("/apps/update-readout", updatereadout.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 	)))
 

@@ -42,6 +42,7 @@ if err != nil {
 | `LVT_SHUTDOWN_TIMEOUT` | Go duration, such as `30s` or `1m30s`. `0` means no limit | `0`, no limit | `WithShutdownTimeout` |
 | `LVT_LOG_LEVEL` | `debug`, `info`, `warn` or `error`, in any case | `info` | None. See [the log level](#the-log-level). |
 | `LVT_METRICS_ENABLED` | boolean | `true` | `WithMetricsDisabled`, when `false` |
+| `LVT_INSPECT` | `log` or `json` | none | None. Writes a [record of each update](/guides/read-an-update) to stderr. Do not use it in an app with real users. |
 
 A boolean is `true`, `1`, `yes` or `on`, or `false`, `0`, `no` or `off`, in any case. An unset or empty variable keeps its default. `LoadEnvConfig` returns an error for any value it cannot parse.
 
