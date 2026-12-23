@@ -37,11 +37,12 @@ func readout(from, to []Row) (message, record string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	if err := tmpl.ExecuteUpdates(io.Discard, from); err != nil {
+	page := tmpl.NewPage()
+	if err := page.Update(io.Discard, from); err != nil {
 		return "", "", err
 	}
 	var msg, text bytes.Buffer
-	if err := tmpl.ExecuteUpdates(&msg, to); err != nil {
+	if err := page.Update(&msg, to); err != nil {
 		return "", "", err
 	}
 	records := rec.Records()
