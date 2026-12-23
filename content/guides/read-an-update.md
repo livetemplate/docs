@@ -14,7 +14,7 @@ LiveTemplate can write a record of each update of your app. A record says if the
 
 Click a button. The message has only the change, and not the full list. The record names the rule for each change.
 
-- A **slot** is a location in the template for a value. In this template, the list is in slot 0.
+- A **slot** is a location in the template for a value. The record names it with its file, its line and its action, such as `list.tmpl:2 {{range .}}`.
 - A **rule** is one "if this, do that" in the code of LiveTemplate. `l2` is the name of the rule that updates a row.
 
 "Change nothing" sends an empty message.
@@ -32,7 +32,7 @@ Then use the app in a browser. The records go to stderr:
 ```text
 update 2 of counter: increment, 86 bytes
   The page is correct.
-  slot 0, the text in <p>: 3 bytes
+  counter.tmpl:1 {{.Count}} in <p>: 3 bytes
     c8 sent: the new value
        because the value changed
   reply and number: 83 bytes
@@ -42,7 +42,7 @@ The browser sends its page back after each update. The server compares it with t
 
 **CAUTION:** Do not use `LVT_INSPECT` in an app with real users. Each browser then sends its full page back, and the updates are slower.
 
-The log has the keys of your rows. It has no other value of your app.
+The log has the keys of your rows and the actions of your template. It has no other value of your app.
 
 ## What the second line means
 
@@ -50,6 +50,7 @@ The log has the keys of your rows. It has no other value of your app.
 |---|---|
 | `The page is correct.` | If you see wrong data, look at the action, the state and the template. The page shows what they make. If all slots are `not sent: equal`, the action did not change the state. |
 | `THE PAGE IS WRONG.` | Read the places below it. If a rule says `NOT sent`, it is a bug in LiveTemplate: [report it](https://github.com/livetemplate/livetemplate/issues). If no rule says this, a script of your app probably changed the page. Put [`lvt-ignore`](/reference/client-attributes) on an element that the script owns. |
+| `THE NEW TREE IS WRONG` | LiveTemplate read a value of the page wrong. It is a bug in LiveTemplate: [report it](https://github.com/livetemplate/livetemplate/issues). |
 | `TOO LARGE.` | More than half of the message did not change. The page is correct. Rule `j1` is the usual cause: when one value of a row changes, the server sends all values of the row. If a rule sends the full list, look for two rows with the same key. |
 | Something else | The next line says why the server has no page to compare. |
 
@@ -64,7 +65,7 @@ In a browser test, start your app with `WithInspect(rec)`, click, and read `rec.
 
 ## See the update on a page
 
-The recorder is also a web page. It shows each step of an update, with the page before, the page after and the correct page. Serve it only on your own computer:
+The recorder is also a web page. It shows each step of an update, with the page before, the page after and the correct page. Click on a location such as `list.tmpl:2` to see that line of your template. Serve it only on your own computer:
 
 ```go
 rec := inspect.NewRecorder(inspect.Info{}, nil)
