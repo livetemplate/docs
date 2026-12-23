@@ -4,7 +4,7 @@
     <form method="POST" lvt-form:preserve>
         <fieldset>
             <label>Name
-                <input name="name" value="{{.Name}}" required>
+                <input name="name" value="{{.Name}}" required {{.lvt.AriaInvalid "name"}}>
             </label>
             <label>Description
                 <textarea name="description">{{.Description}}</textarea>

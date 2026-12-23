@@ -16,7 +16,7 @@
             <header>Admin</header>
             <form method="POST" name="setLimit">
                 <fieldset role="group">
-                    <select id="kb" name="kb" aria-label="Largest file">
+                    <select id="kb" name="kb" aria-label="Largest file" {{.lvt.AriaInvalid "kb"}}>
                         <option value="10" {{if eq .LimitKB 10}}selected{{end}}>10 KB</option>
                         <option value="100" {{if eq .LimitKB 100}}selected{{end}}>100 KB</option>
                     </select>
