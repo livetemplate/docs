@@ -315,11 +315,13 @@ document.addEventListener("lvt:success", (e) => {
 | `lvt:success` | the form | the same, with `success: true` |
 | `lvt:error` | the form | the same, with `errors` by field name |
 | `lvt:error` | the wrapper | `{code, topic}`, for an error on a pubsub topic |
-| `lvt:updated` | the wrapper | `{messageCount, action, success, rules}`, after every update. `rules` says how the client changed the page |
+| `lvt:updated` | the wrapper | `{messageCount, action, success, rules}`, after every update, and after a request that failed. `action` and `success` are `undefined` when the update answers no action of this page, for example a change from another tab. `rules` says how the client changed the page |
 | `lvt:connected`, `lvt:disconnected`, `lvt:reconnected` | the wrapper | none |
 | `lvt:upload:progress`, `lvt:upload:complete`, `lvt:upload:error` | the wrapper | see [Uploads](/reference/uploads) |
 
 None of them bubble. Listen on the form or the wrapper, or on `document` in the capture phase as above. The wrapper is the element with `data-lvt-id`.
+
+In `errors`, an error that belongs to no field has the name `_general`. When the user sends too many messages, the name is `_rate_limit`.
 
 Two different events share the name `lvt:error`. A capture listener on `document` sees both, so check `e.target`.
 

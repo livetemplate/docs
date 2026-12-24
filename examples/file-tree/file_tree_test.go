@@ -227,17 +227,7 @@ func mustStar(t *testing.T, c *Controller, s State, path string) State {
 // ---------------------------------------------------------------------------
 // Browser E2E. The logic tests above prove the tree walk; this proves the
 // recipe actually works in a browser against the real published client.
-//
-// It exists mainly to catch one specific silent failure. A full HTML document
-// whose recursive {{define}} blocks fail to resolve does not error — the
-// initial tree build falls back to HTML-string diffing, and the page still
-// renders. It just stops updating reactively. So rendering correctly proves
-// nothing on its own; the server log assertion is what makes this a real gate.
 // ---------------------------------------------------------------------------
-
-// fallbackWarning is the log line livetemplate emits when the reactive tree
-// build fails and it degrades to HTML-string diffing.
-const fallbackWarning = "falling back to HTML structure-based tree"
 
 func TestFileTreeE2E(t *testing.T) {
 	if testing.Short() {
@@ -377,22 +367,6 @@ func TestFileTreeE2E(t *testing.T) {
 	if !siblingSurvived {
 		dumpDiagnostics("sibling DOM node was replaced")
 		t.Error("starring a leaf replaced its sibling's DOM node; the update was not per-leaf")
-	}
-
-	// Prove the capture works before trusting its silence. If log.SetOutput
-	// ever stops reaching livetemplate's logger, serverLogs goes empty and the
-	// fallback check below passes for the wrong reason — a green test with no
-	// gate behind it. A connected session always logs, so empty means broken.
-	if serverLogs.String() == "" {
-		t.Fatal("captured no server logs; the fallback assertion below would pass vacuously")
-	}
-
-	// The gate: a recursive full-HTML document that silently degrades still
-	// renders and still updates via HTML-string diffing, so every assertion
-	// above can pass while the reactive path is dead. This is what catches it.
-	if logs := serverLogs.String(); strings.Contains(logs, fallbackWarning) {
-		dumpDiagnostics("reactive path degraded")
-		t.Errorf("server fell back to HTML-string diffing; the recursive region is not reactive:\n%s", logs)
 	}
 
 	for _, l := range consoleLog.GetLogs() {

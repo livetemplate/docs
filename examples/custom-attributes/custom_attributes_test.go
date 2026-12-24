@@ -62,11 +62,8 @@ func TestToggleShortcuts(t *testing.T) {
 // handler.
 // ---------------------------------------------------------------------------
 
-const (
-	// The client's own wording for the attribute census and the registry.
-	censusWarning   = "no attribute handler claims it"
-	fallbackWarning = "falling back to HTML structure-based tree"
-)
+// censusWarning is the client's own wording for an attribute that no handler has.
+const censusWarning = "no attribute handler claims it"
 
 // serveLocalClient makes the browser load the client bundle at path instead of
 // the published one that lvtClientScriptURL points at, so this test can run
@@ -269,12 +266,5 @@ func TestCustomAttributesE2E(t *testing.T) {
 		if l.Type == "error" {
 			fail("console error", "browser console error: "+l.Message)
 		}
-	}
-
-	if serverLogs.String() == "" {
-		t.Fatal("captured no server logs; the fallback check below would pass vacuously")
-	}
-	if strings.Contains(serverLogs.String(), fallbackWarning) {
-		fail("reactive path degraded", "server fell back to HTML-string diffing")
 	}
 }

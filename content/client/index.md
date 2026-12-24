@@ -44,7 +44,7 @@ document.addEventListener("lvt:updated", (e) => {
 }, true);
 ```
 
-The client dispatches `lvt:updated` on the wrapper after every update. Because none of its events bubble, a listener on `document` needs the capture phase. [Events the client dispatches](/reference/client-attributes#events-the-client-dispatches) lists all of them with their `detail`.
+The client dispatches `lvt:updated` on the wrapper after every update. When the update answers no action of this page, for example a change from another tab, `action` and `success` are `undefined`. Because none of its events bubble, a listener on `document` needs the capture phase. [Events the client dispatches](/reference/client-attributes#events-the-client-dispatches) lists all of them with their `detail`.
 
 ## Build it into a bundle
 
