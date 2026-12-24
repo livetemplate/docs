@@ -97,7 +97,7 @@ With a broadcaster configured, every publish and every `TriggerAction` also goes
 
 ### What an operator has to provide
 
-- Redis reachable at startup: `Handle()` waits for Redis to confirm the first subscription. If that fails, the handler logs a warning, `Pub/sub subscriber failed - cross-instance dispatch disabled`, and keeps serving. That instance then delivers to its own tabs only, until you restart it.
+- Redis reachable at startup: `Handle()` waits for Redis to confirm the first subscription. If that fails, the handler logs a warning, `Pub/sub subscriber failed - cross-instance dispatch disabled`, and keeps serving. Until you restart that instance, messages from the others do not reach its tabs.
 - One broadcaster per `Handle()` call. A second handler that shares a broadcaster fails the same way and logs the same warning. Create one `RedisBroadcaster` for each handler. They can share a Redis client.
 - A dial timeout on the Redis client. An unreachable Redis delays startup by that long.
 
@@ -153,9 +153,7 @@ Run these against two instances behind the load balancer.
 | `livetemplate:topic:{topic}` | `ctx.Publish` and `handler.Publish` | A connection subscribes to the topic. A wildcard topic becomes one `PSUBSCRIBE` |
 | `livetemplate:groupaction:group:{groupID}` | `Session.TriggerAction` | A connection joins the group |
 | `livetemplate:action:user:{userID}` | Actions addressed to a user | A signed-in user connects |
-| `livetemplate:broadcast:global` | `PublishGlobal` | The handler starts |
-| `livetemplate:broadcast:group:{groupID}` | `PublishToGroup` | A connection joins the group |
-| `livetemplate:broadcast:user:{userID}` | `PublishToUser` | A signed-in user connects |
+| `livetemplate:start` | Nothing. The answer shows that Redis works | The handler starts |
 
 Redis matches `*` across `/`, so `room/*` also receives `room/alice/log` from Redis.
 
@@ -165,11 +163,8 @@ Redis matches `*` across `/`, so `room/*` also receives `room/alice/log` from Re
 
 ```go
 type Broadcaster interface {
-    PublishGlobal(payload []byte) error
-    PublishToGroup(groupID string, payload []byte) error
-    PublishToUser(userID string, payload []byte) error
     PublishServerAction(userID string, action string, data map[string]interface{}) error
-    Subscribe(handler MessageHandler) error
+    Start() error
     RegisterServerActionHandler(handler ServerActionHandler) error
     Close() error
 }
@@ -181,14 +176,14 @@ The handler looks for six more interfaces with a type assertion. A broadcaster w
 |---|---|---|
 | `GroupActionBroadcaster` | `PublishGroupAction`, `RegisterGroupActionHandler` | `TriggerAction` reaches local connections only |
 | `TopicActionBroadcaster` | `PublishToTopic`, `RegisterTopicActionHandler` | `Publish` reaches local connections only |
-| `DynamicSubscriber` | `SubscribeToGroup`, `SubscribeToUser`, `SubscribeToServerAction` and an `UnsubscribeFrom…` for each | No group or user channels |
-| `GroupActionSubscriber` | `SubscribeToGroupAction`, `UnsubscribeFromGroupAction` | No group action channels. Needs `DynamicSubscriber` too |
+| `DynamicSubscriber` | `SubscribeToServerAction`, `UnsubscribeFromServerAction` | No user channels |
+| `GroupActionSubscriber` | `SubscribeToGroupAction`, `UnsubscribeFromGroupAction` | No group action channels |
 | `TopicChannelSubscriber` | `SubscribeToTopicChannel`, `UnsubscribeFromTopicChannel` | No exact topic channels |
 | `TopicPatternSubscriber` | `SubscribeToTopicPattern`, `UnsubscribeFromTopicPattern` | No wildcard topics across instances |
 
 What the handler expects from an implementation:
 
-- `Subscribe` returns when the transport is ready. The handler calls it once, inside `Handle()`, and calls the per-connection subscribe methods straight after.
+- `Start` returns when the transport is ready. The handler calls it once, inside `Handle()`, and calls the per-connection subscribe methods straight after.
 - Subscriptions count references. The handler calls a subscribe method once for each connection and the matching unsubscribe once when that connection closes. Open the channel on the first call and close it on the last.
 - Drop your own messages. The handler delivers locally before it publishes, so a message that returns to its sender would run twice.
 - Drop the second copy of a topic message. When an exact subscription and a wildcard both match, Redis delivers the message twice. `RedisBroadcaster` gives each message a `Seq` number and drops a repeat of the same instance ID and `Seq`.
