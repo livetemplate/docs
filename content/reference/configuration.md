@@ -76,7 +76,7 @@ export LVT_WS_BUFFER_SIZE=100
 | Option | Default | Effect |
 |---|---|---|
 | `WithParseFiles(files...)` | Auto-discovery | Parses these files and skips discovery |
-| `WithParseFS(fsys, patterns...)` | Auto-discovery | Parses the files in an `fs.FS`, such as an `embed.FS`, that match the patterns. It wins over `WithParseFiles`, and the next two options then have no effect. |
+| `WithParseFS(fsys, patterns...)` | Auto-discovery | Parses the files in an `fs.FS`, such as an `embed.FS`, that match the patterns. An app cannot use it together with `WithParseFiles`. |
 | `WithParseText(text)` | None | Takes the template as a string and reads no page files. It does not go with `WithParseFiles` or `WithParseFS`. |
 | `WithFuncs(funcs)` | None | Adds functions of your own to the templates. A function with the name of a built-in one replaces it. |
 | `WithTemplateBaseDir(dir)` | Found from the calling source file | Where discovery starts. Set it when a container runs the binary away from its source. |

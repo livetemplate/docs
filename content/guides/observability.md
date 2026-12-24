@@ -55,9 +55,8 @@ mux.HandleFunc("/health/ready", health.Ready)
 | Metric | Type | Counts |
 |---|---|---|
 | `livetemplate_templates_executed_total`, `livetemplate_template_duration_seconds` | counter, summary | Template executions: one for each update, two for a full page load |
-| `livetemplate_trees_built_total`, `livetemplate_build_duration_seconds` | counter, summary | Update trees built from the rendered HTML |
+| `livetemplate_trees_built_total` | counter | Update trees built. `livetemplate_template_duration_seconds` has the time |
 | `livetemplate_trees_diffed_total`, `livetemplate_diff_duration_seconds` | counter, summary | Diffs against the previous tree: every render after a session's first |
-| `livetemplate_fingerprint_mismatches_total` | counter | Diffs that found the page's structure changed |
 | `livetemplate_full_tree_sends_total` | counter | Updates sent with the static HTML included |
 | `livetemplate_dynamics_only_sends_total` | counter | Updates sent with only the changed values |
 | `livetemplate_update_payload_bytes` | summary | The size of each update sent, over the WebSocket or as HTTP JSON |

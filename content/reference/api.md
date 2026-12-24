@@ -32,7 +32,7 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 |---|---|
 | `WithDevMode(enabled bool)` | Development mode: any WebSocket origin, `{{.lvt.DevMode}}` |
 | `WithParseFiles(files ...string)` | The template files, skipping discovery |
-| `WithParseFS(fsys fs.FS, patterns ...string)` | Templates from an `fs.FS`. Wins over `WithParseFiles` |
+| `WithParseFS(fsys fs.FS, patterns ...string)` | Templates from an `fs.FS`. An error together with `WithParseFiles` |
 | `WithParseText(text string)` | The template as a string, in place of files |
 | `WithFuncs(funcs template.FuncMap)` | Functions of your own for the templates |
 | `WithTemplateBaseDir(dir string)` | Where discovery starts |
