@@ -17,7 +17,7 @@ Click a button. The message has only the change, and not the full list. The reco
 - A **slot** is a location in the template for a value. The record names it with its file, its line and its action, such as `list.tmpl:2 {{range .}}`.
 - A **rule** is one "if this, do that" in the code of LiveTemplate. `l2` is the name of the rule that updates a row.
 
-"Change nothing" sends an empty message.
+"Change nothing" sends a message with an empty `tree`.
 
 ## Turn it on for your app
 

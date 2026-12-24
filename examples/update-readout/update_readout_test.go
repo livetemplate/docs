@@ -21,10 +21,10 @@ func TestReadout(t *testing.T) {
 		message string
 		record  []string
 	}{
-		{"rename", renamed, `{"0":[["u","b",{"1":"Bread!"}]]}`, []string{"l2 sent: update the row", `a value in row "b" changed`}},
-		{"move", append([]Row{rows[3]}, rows[:3]...), `{"0":[["o",["d","a","b","c"]]]}`, []string{"l4 sent: the new order"}},
-		{"remove", rows[1:], `{"0":[["r","a"]]}`, []string{"l1 sent: remove the row", `row "a" is not in the new list`}},
-		{"nothing", rows, `{}`, []string{"1 slot not sent: equal"}},
+		{"rename", renamed, `{"tree":{"0":[["u","b",{"1":"Bread!"}]]}}`, []string{"l2 sent: update the row", `a value in row "b" changed`}},
+		{"move", append([]Row{rows[3]}, rows[:3]...), `{"tree":{"0":[["o",["d","a","b","c"]]]}}`, []string{"l4 sent: the new order"}},
+		{"remove", rows[1:], `{"tree":{"0":[["r","a"]]}}`, []string{"l1 sent: remove the row", `row "a" is not in the new list`}},
+		{"nothing", rows, `{"tree":{}}`, []string{"1 slot not sent: equal"}},
 	} {
 		message, record, err := readout(rows, c.to)
 		if err != nil {
