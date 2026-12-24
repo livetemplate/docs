@@ -40,4 +40,4 @@ Set `--lvt-highlight-duration` (default 500ms) and `--lvt-highlight-color` (defa
 ## Next steps
 
 - [Animations](/recipes/ui-patterns/feedback/animations): an effect for elements that appear, not change.
-- [Scrolling and motion](/guides/progressive-complexity#scrolling-and-motion): run the highlight on one action or on a click.
+- [Scrolling and motion](/guides/progressive-complexity#scrolling-and-motion): follow new rows in a list that scrolls.

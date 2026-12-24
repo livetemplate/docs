@@ -25,7 +25,7 @@ Each `<tr>` carries a [`data-key`](/getting-started/mental-model#lists-and-keys)
 
 The rows live on the [controller](/reference/controller-pattern#controller-and-state-types), and `Filter`, `SortKey` and `SortDir` in each session's state. So one visitor's filter never changes what another sees, but a deleted row is gone for everyone.
 
-The page renders the first 100 rows. When the WebSocket connects, `OnConnect` starts a push that adds 100 rows every 100 ms until 500 are shown. The count then waits for the reader. Scrolling to the sentinel below the table calls `LoadMore`, which adds 100 more. See [Scroll Sentinel](/reference/client-attributes#scroll-sentinel-and-scroll-away). Sort, filter and reset rework every rendered row in the browser, so a small rendered set keeps them fast.
+The page renders the first 100 rows. When the WebSocket connects, `OnConnect` starts a push that adds 100 rows every 100 ms until 500 are shown. The count then waits for the reader. Scrolling to the sentinel below the table calls `LoadMore`, which adds 100 more. See [Scroll Sentinel](/reference/client-attributes#scroll-sentinel). Sort, filter and reset rework every rendered row in the browser, so a small rendered set keeps them fast.
 
 ## When to use
 

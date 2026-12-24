@@ -71,7 +71,7 @@ Every attribute is a little JavaScript in the user's browser: something that can
 | `lvt-el:` | a class or attribute change on an action's lifecycle | `lvt-el:addClass:on:save:pending="busy"` |
 | `lvt-fx:` | scrolling, highlighting and animating after an update | `lvt-fx:scroll="bottom-sticky"` |
 | `lvt-form:`, `lvt-nav:` | changing what a form or link does by default | `lvt-form:preserve` |
-| `lvt-scroll-sentinel`, `lvt-scroll-away` | infinite scroll and a scroll-to-bottom button | `<div lvt-scroll-sentinel>` |
+| `lvt-scroll-sentinel` | infinite scroll | `<div lvt-scroll-sentinel>` |
 | `lvt-ignore`, `lvt-ignore-attrs` | parts of the page an update must not touch | `<div lvt-ignore>` |
 
 ### Events a form does not send
@@ -133,7 +133,7 @@ The `lvt-el` state lives in one browser tab. A patch from the server does not wi
 ```
 
 `bottom-sticky` follows new rows while the user is near the bottom and stays put once they scroll up.
-Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:on:save:success` runs when one action succeeds, and `lvt-fx:highlight:on:click` on a DOM event, with no server round trip.
+Scroll and highlight run after every update.
 
 ### Forms and links
 
@@ -162,8 +162,6 @@ Without `:on:`, scroll and highlight run after every update. `lvt-fx:highlight:o
 
 - `lvt-autofocus` focuses an element when it first appears, and not again on later updates.
 - `lvt-focus-trap` keeps <kbd>Tab</kbd> inside an element.
-- `lvt-mounted`, `lvt-updated` and `lvt-destroyed` run a line of JavaScript when the client adds, patches or removes the element. A custom attribute is usually the better home for that code.
-- `lvt-scroll-away="bottom"` with `data-lvt-target="#log"` shows a button only while the user has scrolled `#log` away from its bottom.
 
 </details>
 

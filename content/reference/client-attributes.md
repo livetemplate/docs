@@ -15,11 +15,10 @@ Every `lvt-*` attribute the client reads. [When HTML is not enough](/guides/prog
 | [`lvt-mod:`](#rate-limits-with-lvt-mod) | `lvt-mod:debounce`, `lvt-mod:throttle`, `lvt-mod:skip-when-typing` | limits how often an `lvt-on:` binding sends |
 | [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) | `lvt-el:{method}:on:{trigger}` | changes a class or attribute in the browser |
 | [`lvt-fx:`](#scroll-highlight-and-animation-with-lvt-fx) | `lvt-fx:scroll`, `lvt-fx:highlight`, `lvt-fx:animate` | scrolls, flashes or animates an element |
-| [`lvt-form:`, `lvt-nav:`](#forms-and-links) | `lvt-form:action`, `lvt-form:preserve`, `lvt-form:disable-with`, `lvt-form:no-intercept`, `lvt-form:emit-submitter`, `lvt-nav:no-intercept` | changes what a form or a link does by default |
-| [Scroll position](#scroll-sentinel-and-scroll-away) | `lvt-scroll-sentinel`, `lvt-scroll-away` | infinite scroll, and a button that shows once the user scrolls away |
+| [`lvt-form:`, `lvt-nav:`](#forms-and-links) | `lvt-form:action`, `lvt-form:preserve`, `lvt-form:disable-with`, `lvt-form:no-intercept`, `lvt-nav:no-intercept` | changes what a form or a link does by default |
+| [Scroll position](#scroll-sentinel) | `lvt-scroll-sentinel` | infinite scroll |
 | [Skipping updates](#skipping-updates-with-lvt-ignore) | `lvt-ignore`, `lvt-ignore-attrs` | keeps a server update off an element |
-| [Inputs and focus](#inputs-focus-and-hooks) | `lvt-debounce`, `lvt-autofocus`, `lvt-focus-trap` | tunes `Change()`, moves focus |
-| [Hooks](#inputs-focus-and-hooks) | `lvt-mounted`, `lvt-updated`, `lvt-destroyed` | runs JavaScript when the client adds, patches or removes an element |
+| [Inputs and focus](#inputs-and-focus) | `lvt-debounce`, `lvt-autofocus`, `lvt-focus-trap` | tunes `Change()`, moves focus |
 | [Uploads](#uploads) | `lvt-upload`, `lvt-upload-with` | ties a file input to an upload the server configured |
 
 The client also reads a few [`data-*` attributes](#data-attributes-the-client-reads). To add an attribute of your own, see [Custom attributes](/guides/custom-attributes).
@@ -74,7 +73,7 @@ Drag events: `dragstart` stores the nearest `data-key`. `drop` sends it as `drag
 
 These apply only to `lvt-on:` bindings, on the same element. With both `debounce` and `throttle` set, `throttle` wins. The `search` event (the clear button on `<input type="search">`) skips both.
 
-`lvt-mod:debounce` does nothing for `Change()`. Its override is [`lvt-debounce`](#inputs-focus-and-hooks).
+`lvt-mod:debounce` does nothing for `Change()`. Its override is [`lvt-debounce`](#inputs-and-focus).
 
 ## Class and attribute changes with `lvt-el:`
 
@@ -133,7 +132,7 @@ A class or attribute set this way [survives the next server update](#what-surviv
 <div class="chat" lvt-fx:scroll="bottom-sticky" style="--lvt-scroll-threshold: 80">
     {{range .Messages}}<p data-key="{{.ID}}" lvt-fx:animate="fade">{{.Text}}</p>{{end}}
 </div>
-<span lvt-fx:highlight:on:save:success="flash">Saved</span>
+<span lvt-fx:highlight="flash">{{.Total}}</span>
 ```
 
 | Attribute | Values | CSS custom properties (default) |
@@ -153,21 +152,11 @@ Durations are milliseconds and the threshold is pixels.
 | `preserve` | leaves the position alone |
 | `reset-on:{attribute}` | scrolls back to the top left when that attribute's value changes between updates |
 
-| Trigger | Written as | Fires |
-|---|---|---|
-| none | `lvt-fx:scroll="bottom"` | after each update |
-| a state | `lvt-fx:highlight:on:success="flash"`, `lvt-fx:highlight:on:save:success="flash"` | on [that state](#class-and-attribute-changes-with-lvt-el), for every action or for one |
-| a DOM event | `lvt-fx:scroll:on:click="bottom"` | on that event, on the element itself |
+Each one runs after every update. To change the look of an element on a DOM event or on a state of an action, use a class with [`lvt-el:`](#class-and-attribute-changes-with-lvt-el).
 
 `lvt-fx:animate` plays once per element. A new row gets a new element, so it animates. A row the client patches in place does not animate again. For a flash on every change, use `lvt-fx:highlight`.
 
 `lvt-fx:highlight` skips a flash that starts while another is still running on the same element.
-
-A DOM event trigger honours `data-lvt-target`, so a button can scroll a different element:
-
-```html
-<button lvt-fx:scroll:on:click="bottom" data-lvt-target="#chat-log">↓</button>
-```
 
 ## Forms and links
 
@@ -186,41 +175,27 @@ A DOM event trigger honours `data-lvt-target`, so a button can scroll a differen
 | `lvt-form:preserve` | `<form>` | keeps the inputs after a successful action |
 | `lvt-form:disable-with="text"` | the submit button | disables the button and shows the text until the response arrives |
 | `lvt-form:no-intercept` | `<form>` | hands the form back to the browser. `Change()` skips its fields too. |
-| `lvt-form:emit-submitter` | a `<form>` with `lvt-form:no-intercept` | adds a hidden `lvt-submitter` field with the clicked button's name, so the server can route a native POST |
 | `lvt-nav:no-intercept` | `<a>` | lets the browser follow the link with a full page load |
 
 A form resets after a successful action unless it has `lvt-form:preserve`. [Validation and errors](/reference/error-handling) covers the errors.
 
 While an action is in flight the client also sets `aria-busy="true"` on the form and disables its first `<fieldset>`.
 
-On a `GET` form, `lvt-form:emit-submitter` puts `lvt-submitter` in the URL. The client warns once per form.
-
 [Navigation](/reference/navigate) lists the links the client leaves alone.
 
-## Scroll sentinel and scroll-away
+## Scroll sentinel
 
 ```html
 {{if .HasMore}}
 <div lvt-scroll-sentinel data-key="sentinel">Loading…</div>
 {{end}}
-
-<button lvt-scroll-away="bottom" data-lvt-target="#chat-log"
-        lvt-fx:scroll:on:click="bottom">↓</button>
 ```
 
 | Attribute | Value | Does |
 |---|---|---|
 | `lvt-scroll-sentinel` | none | sends the `load_more` action when the element comes within 200px of the viewport |
-| `lvt-scroll-away` | `bottom` or `top` | adds the class `visible` while the target sits further than the threshold from that edge |
 
-Sentinel. The action name never varies, and it runs `LoadMore()`. If the sentinel is still on screen after the new rows land, it fires again. Render it inside `{{if .HasMore}}` so it leaves when the list ends.
-
-Scroll-away. It needs `data-lvt-target` pointing at the scrolling container, as `#id` or `closest:selector`. The threshold comes from `--lvt-scroll-threshold` on the element and defaults to `200`. The class is all it sets. Your CSS does the showing:
-
-```css
-.scroll-btn { display: none; }
-.scroll-btn.visible { display: flex; }
-```
+The action name never varies, and it runs `LoadMore()`. If the sentinel is still on screen after the new rows land, it fires again. Render it inside `{{if .HasMore}}` so it leaves when the list ends.
 
 ## Skipping updates with `lvt-ignore`
 
@@ -234,17 +209,16 @@ Scroll-away. It needs `data-lvt-target` pointing at the scrolling container, as 
 | `lvt-ignore` | skips the element and everything inside it. For a map or an editor another script draws. |
 | `lvt-ignore-attrs` | keeps attributes the browser has and the server did not send, and still updates the children. On `<details>`, the user's open or closed state wins both ways. |
 
-The client checks both on the live element, so a script can add or remove them. `data-lvt-force-update` on the server's copy of the element overrides either for that update.
+The client checks both on the live element, so a script can add or remove them. When the server stops sending one, the live element keeps it. A script must remove it, or the element needs another `data-key`.
 
 `lvt-ignore-attrs` is not for `lvt-el:` state. The client keeps that [without it](#what-survives-an-update).
 
-## Inputs, focus and hooks
+## Inputs and focus
 
 ```html
 <input name="Title" value="{{.Title}}" lvt-debounce="500">
 <input name="query" lvt-autofocus>
 <div class="drawer" lvt-focus-trap>…</div>
-<canvas lvt-mounted="drawChart(element)"></canvas>
 ```
 
 | Attribute | Value | Does |
@@ -252,11 +226,8 @@ The client checks both on the live element, so a script can add or remove them. 
 | `lvt-debounce` | milliseconds | sets the delay before this input sends [`Change()`](/reference/controller-pattern#live-input-with-change). The default is 300. |
 | `lvt-autofocus` | none | focuses the element when it becomes visible. It does not take focus again until the element hides and shows once more. |
 | `lvt-focus-trap` | none | keeps <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> cycling inside the element |
-| `lvt-mounted` | JavaScript | runs when the client adds the element |
-| `lvt-updated` | JavaScript | runs when the client patches the element |
-| `lvt-destroyed` | JavaScript | runs when the client removes the element |
 
-A hook's code gets the element as `element` and as `this`. `lvt-updated` does not run for an element the client skipped: one that did not change, or an input that has focus. A [custom attribute](/guides/custom-attributes) is usually the better home for that code.
+To run JavaScript when an element comes, changes or goes, write a [custom attribute](/guides/custom-attributes).
 
 A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-trap` is for a panel that is not one.
 
@@ -276,8 +247,7 @@ A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-tr
 |---|---|---|
 | `data-key` | a `{{range}}` row, or any element | gives the element a stable identity across updates. See [Lists and keys](/getting-started/mental-model#lists-and-keys). |
 | `data-*` | an element with `lvt-on:`, or a button | travels with the action as data |
-| `data-lvt-target` | an element with `lvt-el:`, `lvt-fx:…:on:{event}` or `lvt-scroll-away` | names the element to act on: `#id` or `closest:selector` |
-| `data-lvt-force-update` | any element | makes the server's version win over [state the client would keep](#what-survives-an-update) |
+| `data-lvt-target` | an element with `lvt-el:` | names the element to act on: `#id` or `closest:selector` |
 | `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder. See [Redacted fields](#redacted-fields). |
 | `data-lvt-loading-debounce-ms` | `<body>` | shows the loading bar when an action takes longer than that many milliseconds |
 | `data-lvt-heartbeat-ms` | `<body>` | sets the WebSocket ping interval. `0` turns it off, the minimum is `1000` and the default is `20000`. |
@@ -329,20 +299,18 @@ Two different events share the name `lvt:error`. A capture listener on `document
 
 The client keeps some browser state when a server update arrives.
 
-| State | What the client does | To let the server win |
+| State | What the client does | When the server's value wins |
 |---|---|---|
-| Text in the focused input, the focused `<select>` | skips that element | `data-lvt-force-update` on it |
-| A checkbox or radio the user changed | keeps the user's choice | `data-lvt-force-update`, or `lvt-on:click` on the input |
-| An open `<dialog>` | keeps it open | `data-lvt-force-update` on the dialog |
-| An open popover | skips it | `data-lvt-force-update` on it |
-| An open `<datalist>` dropdown | holds the whole update until the input loses focus | `data-lvt-force-update` anywhere in the update |
+| Text in the focused input, the focused `<select>` | skips that element | it has no focus, and the server renders another value than last time |
+| A checkbox or radio the user changed | keeps the user's choice | the input has `lvt-on:click`. With `lvt-on:change` on it or around it, also when the server renders another `checked` than last time |
+| An open `<dialog>` | keeps it open and updates its content | after it closes |
+| An open popover | skips it | at the next update after it closes |
+| An open `<datalist>` dropdown | holds the whole update until the input loses focus | at the next update after that |
 | Classes and attributes from `lvt-el:` | puts them back after the update | nothing to do: once the server renders the same value, the server owns it again |
 
 A checkbox with `lvt-on:click` sends its own toggle to the server, so the server's `checked` wins there. With `lvt-on:change` on the checkbox or an ancestor, the user's choice stays until the server renders a different `checked` than it did last time.
 
-A radio group needs the server's state on every radio in the group. Forcing one can uncheck a sibling the client already passed.
-
-The client removes `data-lvt-force-update` from the page after it applies the update. The template sends it again on the next render.
+A radio group needs the server's state on every radio in the group. A change of one can uncheck a sibling the client already passed.
 
 `lvt-el:` state lives with the element. When an update replaces the element, the state goes with it.
 
@@ -376,7 +344,7 @@ On the first render the server sends the name of every `lvt-*` attribute in the 
 {"meta": {"attributes": ["lvt-fx:scroll", "lvt-mod:debounce", "lvt-on:click"]}}
 ```
 
-Each name stops before `:on:`, so `lvt-fx:animate:on:save:pending` reports as `lvt-fx:animate`.
+Each name stops before `:on:`, so `lvt-el:addClass:on:save:pending` reports as `lvt-el:addClass`. A name with `lvt-fx:` stays whole, because `lvt-fx:` takes no `:on:`.
 
 No warning does not prove the template is right. The census misses:
 
@@ -397,7 +365,8 @@ The client no longer reads these. Each one does nothing, and the census warns ab
 | `lvt-on:click-away` | `lvt-el:{method}:on:click-away` |
 | `lvt-data-*`, `lvt-value-*` | `data-*` |
 | `lvt-disable-with` | `lvt-form:disable-with` |
+| `lvt-no-intercept` | `lvt-form:no-intercept` or `lvt-nav:no-intercept` |
+| `lvt-fx:{effect}:on:{trigger}` | a class with `lvt-el:addClass:on:{trigger}`, or a [custom attribute](/guides/custom-attributes) |
+| `lvt-mounted`, `lvt-updated`, `lvt-destroyed`, `lvt-scroll-away` | a [custom attribute](/guides/custom-attributes) |
 
-`lvt-no-intercept` still works on a form or a link and logs a deprecation warning. Write `lvt-form:no-intercept` or `lvt-nav:no-intercept`.
-
-`lvt-persist` is gone, with no replacement.
+`lvt-persist`, `lvt-form:emit-submitter` and `data-lvt-force-update` are gone, with no replacement. The census does not warn about the last two.
