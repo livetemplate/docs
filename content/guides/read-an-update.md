@@ -51,7 +51,7 @@ The log has the keys of your rows and the actions of your template. It has no ot
 | `The page is correct.` | If you see wrong data, look at the action, the state and the template. The page shows what they make. If all slots are `not sent: equal`, the action did not change the state. |
 | `THE PAGE IS WRONG.` | Read the places below it. If a rule says `NOT sent`, it is a bug in LiveTemplate: [report it](https://github.com/livetemplate/livetemplate/issues). If no rule says this, a script of your app probably changed the page. Put [`lvt-ignore`](/reference/client-attributes) on an element that the script owns. |
 | `THE NEW TREE IS WRONG` | LiveTemplate read a value of the page wrong. It is a bug in LiveTemplate: [report it](https://github.com/livetemplate/livetemplate/issues). |
-| `TOO LARGE.` | More than half of the message did not change. The page is correct. Rule `j1` is the usual cause: when one value of a row changes, the server sends all values of the row. If a rule sends the full list, look for two rows with the same key. |
+| `TOO LARGE.` | More than half of the message did not change. The page is correct. The usual cause is a rule that sends a full list. Its reason is on the next line, for example that two rows have the same key. |
 | Something else | The next line says why the server has no page to compare. |
 
 ## Use the records in a test
