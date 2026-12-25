@@ -245,12 +245,12 @@ A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-tr
 
 | Attribute | On | Does |
 |---|---|---|
-| `data-key` | a `{{range}}` row, or any element | gives the element a stable identity across updates. See [Lists and keys](/getting-started/mental-model#lists-and-keys). |
+| `data-key` | a `{{range}}` row, or any element | gives the element a stable identity across updates. A row without it uses its `id`. See [Lists and keys](/getting-started/mental-model#lists-and-keys). |
 | `data-*` | an element with `lvt-on:`, or a button | travels with the action as data |
 | `data-lvt-target` | an element with `lvt-el:` | names the element to act on: `#id` or `closest:selector` |
 | `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder. See [Redacted fields](#redacted-fields). |
 | `data-lvt-loading-debounce-ms` | `<body>` | shows the loading bar when an action takes longer than that many milliseconds |
-| `data-lvt-heartbeat-ms` | `<body>` | sets the WebSocket ping interval. `0` turns it off, the minimum is `1000` and the default is `20000`. |
+| `data-lvt-heartbeat-ms` | the wrapper or `<body>` | sets the WebSocket ping interval. `0` turns it off, the minimum is `1000` and the default is `20000`. |
 
 ### Redacted fields
 
@@ -284,7 +284,7 @@ document.addEventListener("lvt:success", (e) => {
 | `lvt:done` | the form | `{success, errors, action}` |
 | `lvt:success` | the form | the same, with `success: true` |
 | `lvt:error` | the form | the same, with `errors` by field name |
-| `lvt:error` | the wrapper | `{code, topic}`, for an error on a pubsub topic. With the code `update_failed`, the page can show old values |
+| `lvt:error` | the wrapper | `{code, topic}` for an error on a pubsub topic, or `{code: "update_failed"}`. See [When an update fails](#when-an-update-fails) |
 | `lvt:updated` | the wrapper | `{messageCount, action, success, rules}`, after every update, and after a request that failed. `action` and `success` are `undefined` when the update answers no action of this page, for example a change from another tab. `rules` says how the client changed the page |
 | `lvt:connected`, `lvt:disconnected`, `lvt:reconnected` | the wrapper | none |
 | `lvt:upload:progress`, `lvt:upload:complete`, `lvt:upload:error` | the wrapper | see [Uploads](/reference/uploads) |
@@ -295,7 +295,11 @@ In `errors`, an error that belongs to no field has the name `_general`. When the
 
 Two different events share the name `lvt:error`. A capture listener on `document` sees both, so check `e.target`.
 
-When the client cannot apply an update, it asks the server for the full page once, and the page is right again. Text in other fields stays. The code `update_failed` means that this failed too. The client asks again after the user's next action.
+### When an update fails
+
+When the client cannot apply an update, it asks the server for the full content of the page, without a reload of the browser. The answer is an update like any other, so [what survives an update](#what-survives-an-update) also survives here.
+
+If this answer fails too, the page can show old values. Then the wrapper gets `lvt:error` with the code `update_failed`, and the browser's console has an error. The client asks again after the user's next action.
 
 ### What survives an update
 

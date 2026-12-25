@@ -255,7 +255,7 @@ What happens next depends on where `Mount` returned that error.
 | HTTP GET | An HTTP 500. Skip the `Subscribe` when `ctx.IsInitialMount()` is true to avoid it. |
 | WebSocket connect | The connection stays open and the page renders. The client gets `{"type":"error","code":"topic_forbidden","topic":"room/42"}` and the server logs a warning. |
 
-The client turns that message into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. Because the event does not bubble, listen on the wrapper, or on `document` in the capture phase:
+The client turns that message into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. The same event with the code `update_failed` has another cause: [an update failed](/reference/client-attributes#when-an-update-fails). Because the event does not bubble, listen on the wrapper, or on `document` in the capture phase:
 
 ```js
 document.addEventListener("lvt:error", (event) => {

@@ -4,7 +4,7 @@ title: "Template Support"
 
 # Template Support
 
-A template can use everything that Go's `html/template` accepts, because `html/template` renders the first page and each [update](/getting-started/mental-model). An update sends only the values that changed.
+A template can use everything that Go's `html/template` accepts, because `html/template` renders the first page and each [update](/getting-started/mental-model). An update sends only the values that changed. The tables below name the few exceptions.
 
 | Mark | Meaning |
 |------|---------|
@@ -58,6 +58,8 @@ Three places keep it:
 | `with` / `else` | ✅ | `{{with .User}}user{{else}}no user{{end}}` | `nil` and `""` take the `else` branch |
 
 ## Ranges
+
+Give each row a `data-key`, so that an update changes only the rows that changed. See [Lists and keys](/getting-started/mental-model#lists-and-keys).
 
 | Construct | Status | Example | Notes |
 |-----------|--------|---------|-------|
@@ -130,10 +132,10 @@ An action in one of these tags follows the state, so a click can change the lang
 
 | Construct | Status | Example | Notes |
 |-----------|--------|---------|-------|
-| An action in `<html>` or `<body>` | ✅ | `<html lang="{{.Lang}}">` | An update changes only the attributes that the server changed. A class or an attribute that a script added stays |
+| An action in `<html>` or `<body>` | ✅ | `<html lang="{{.Lang}}">` | An update changes only the attributes that the server changed. In `class`, it changes only the classes that the server changed, so the class of a script stays |
 | A tag with no action | ✅ | `<html lang="en">` | It changes only when a link goes to another page of the app |
 
-When a script and the server change the same attribute, the last change wins.
+When a script and the server change the same attribute, the last change wins. `class` is the exception above.
 
 ## Template composition
 
