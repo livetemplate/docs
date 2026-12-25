@@ -61,7 +61,7 @@ if err := ctx.ValidateForm(); err != nil {
 
 - One schema per template. The server merges the rules of every form in a template, so a page with a login form and a search form validates both against each. Use [`BindAndValidate`](#rules-from-struct-tags) on such pages.
 - Error keys are snake_case: `name="Email"` reports under `email`. Name inputs in lowercase and the keys match.
-- `type="number"` checks nothing: `min` and `max` compare only a value that parses as a number, so `abc` passes both. Check the number in Go when it matters.
+- `type="number"` alone checks nothing. A field with `min` or `max` also refuses text that is not a number: "age must be a number".
 - `formnovalidate` skips it. A submit button with `formnovalidate` skips `ValidateForm` for that press, which suits a "save draft" button ([formnovalidate](/recipes/formnovalidate)). The browser decides that, so enforce the rules that matter some other way too.
 
 </details>

@@ -43,7 +43,7 @@ Both branches push the new URL onto the history.
 
 If the fetch fails, the browser loads the URL itself. Same-path links also fetch when there is no open WebSocket, and Back and Forward always fetch.
 
-The client skips links to another origin. For a same-origin link the browser should load itself, add `lvt-nav:no-intercept`.
+The client skips links to another origin, and a click with Ctrl or Cmd opens a new tab. For a same-origin link the browser should load itself, add `lvt-nav:no-intercept`.
 
 </details>
 

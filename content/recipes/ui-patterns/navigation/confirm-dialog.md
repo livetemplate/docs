@@ -18,7 +18,8 @@ The dialogs sit after the table: a `<dialog>` inside `<tbody>` is invalid HTML.
 <details class="more">
 <summary>Why there is no inline JavaScript</summary>
 
-An `onclick="return confirm(…)"` handler is inline script, and a strict Content-Security-Policy blocks it.
+An `onclick="return confirm(…)"` handler is inline script, and a strict Content-Security-Policy blocks it. The `<dialog>` above and `data-confirm` work with such a policy.
+
 </details>
 
 ## Handler & state
@@ -32,6 +33,7 @@ An `onclick="return confirm(…)"` handler is inline script, and a strict Conten
 ## When to use
 
 - A destructive action that cannot be undone.
+- A question with your own text and buttons. For one short question, put [`data-confirm`](/reference/client-attributes#ask-before-an-action) on the button, and the browser draws the dialog.
 
 ## Next steps
 

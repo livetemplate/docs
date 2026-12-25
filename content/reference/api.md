@@ -22,7 +22,17 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 | `Must` | Wraps `New` and panics on an error, like `html/template.Must`. |
 | `Handle` | Returns the [`LiveHandler`](#livehandler) for a controller and its starting state. It panics if the template reads a name that the state does not have. |
 
-`Handle` takes one option, `WithEphemeralSweepTTL(ttl time.Duration)`: how long an idle HTTP cache entry lives when the state has no `lvt:"persist"` field. The default is 30 minutes.
+### Options for `Handle`
+
+| Option | Sets |
+|---|---|
+| `WithActionGuard(guard func(ctx *Context) error)` | A check before each action that a client sends. An error refuses the action: the method does not run, and the state stays as it was. |
+| `WithNotFoundHandler(notFound http.Handler)` | The page for a 404, in place of the plain text from Go. A request for JSON, as the client sends, still gets the plain text. |
+| `WithEphemeralSweepTTL(ttl time.Duration)` | How long an idle HTTP cache entry lives when the state has no `lvt:"persist"` field. The default is 30 minutes. |
+
+The guard also runs for uploads ([Uploads](/reference/uploads#limit-who-can-upload)). It does not run for `Mount`, for a navigate, or for an action that the server starts with `Publish` or `TriggerAction`.
+
+If the guard returns `ErrNotFound`, an HTTP POST gets a 404. Every other refusal of an action, also over the WebSocket, shows its error as `_general`. A refused upload does not show the text of the error. Over HTTP it gets a 403, and over the WebSocket the server writes a warning to its log.
 
 ### Options for `New`
 
@@ -476,6 +486,7 @@ func ValidationToMultiError(err error) MultiError
 | `ErrNoRequestContext` | The `Cause` when an action started by `Publish` or `TriggerAction` subscribes to a named topic. The ACL needs a request and there is none. |
 | `ErrAuthUnavailable` | What a `CookieAuthenticator` lookup returns when it cannot check the token. The request fails with 401. |
 | `ErrSessionDisconnected` | `TriggerAction` found no connection in the group, and no broadcaster is set. |
+| `ErrNotFound` | What `Mount` returns on a page load, or the action guard on an HTTP POST, to answer with a 404. |
 | `ErrUploadTooLarge` | A streamed upload went past `MaxFileSize`. |
 
 ## Next steps

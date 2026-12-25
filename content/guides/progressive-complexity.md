@@ -60,7 +60,8 @@ Every attribute is a little JavaScript in the user's browser: something that can
 | A `<fieldset>` inside a form | While the action runs, the client disables the fieldset and sets `aria-busy="true"` on the form. Style that. |
 | A form whose action succeeds | The form resets. |
 | A `Change()` method on the controller | Inputs whose value comes from the template send `change` as the user types, debounced 300 ms ([Controller and state](/reference/controller-pattern)). |
-| A `details` element, or `onsubmit="return confirm(…)"` | The browser does it. |
+| `<button name="delete" data-confirm="Delete this item?">` | The client asks first in a dialog of the browser, and after No nothing runs ([Ask before an action](/reference/client-attributes#ask-before-an-action)). |
+| A `<details>` element | The browser opens and closes it. |
 
 ## The attribute families
 
@@ -107,7 +108,7 @@ Use a `<button name>`, which inside a form works without JavaScript too.
 
 These fire for a form submit, so the button sits in a form. `pending` fires on the submit, before the server gets the message. `success`, `error` and `done` follow the response. The methods are `addClass`, `removeClass`, `toggleClass`, `setAttr`, `toggleAttr` and `reset`.
 
-Name the action in the attribute. Without it, `lvt-el:addClass:on:pending` reacts to every action on the page. The browser lowercases attribute names, so a scoped attribute only matches a lowercase action name such as `save` or `save-draft`, never `saveDraft`.
+Name the action in the attribute. Without it, `lvt-el:addClass:on:pending` reacts to every action on the page. Capital letters, `-` and `_` make no difference: `lvt-el:addClass:on:save-draft:pending` also fires for an action named `saveDraft`.
 
 <details class="more">
 <summary>Which loading state to pick</summary>

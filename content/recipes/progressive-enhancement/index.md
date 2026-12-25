@@ -59,6 +59,8 @@ With this option the server refuses the WebSocket upgrade with a `400`.
 
 Use it behind a proxy, a firewall or a host that blocks WebSocket upgrades. It also spares you a WebSocket-aware load balancer.
 
+The page and its patches have the same address. So that no cache mixes them, each answer has `Vary: Accept`, and a patch has `Cache-Control: no-store`.
+
 ## With no JavaScript
 
 ```text

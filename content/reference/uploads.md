@@ -23,6 +23,10 @@ tmpl := livetemplate.New("profile",
 
 The markup is the same in every mode. Only the config changes.
 
+With `AutoUpload: false`, the upload starts when the user submits the form of the input. An input outside the form belongs to it with `form="form-id"`.
+
+If two forms have an input with the same `lvt-upload` value and no `name`, give each form an `id` or a `name`. Then each input keeps its file when the page updates.
+
 ## Upload modes
 
 `UploadConfig.Mode` picks where the bytes go.
@@ -50,6 +54,17 @@ Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 `UploadModeDirect` needs an `External` presigner. The server asks the presigner for a URL, and the browser PUTs the bytes to S3, GCS or similar. Read the presigned URL from `entry.ExternalRef`.
 
 A config that sets `External` and no `Mode` also uses Direct. [S3 / external uploads](#s3--external-uploads) has the presigner.
+
+An action gets only an address that the presigner gave to this session, for this file and field. For any other address, the field shows an error. The browser sends the file itself, so read its real size and type from the storage.
+
+The server keeps a hash of each address in the [session store](/reference/session#session-store-interface), because the upload can end without a WebSocket. Then these limits apply:
+
+| Limit | Detail |
+|-------|--------|
+| Time | The upload must end within 24 hours, or within the lifetime of a group in your store if that is shorter |
+| Number | A session has room for 1,000 addresses. The oldest go first. One choice can have 1,000 files, or `MaxEntries` if that is less |
+| Several instances | They need one store that they share, such as `RedisSessionStore` |
+| A store of your own | It must return the `[]byte` that it took. If it does not, the server refuses a Direct upload without a WebSocket at its start |
 
 ### Proxied: stream through the server with zero local disk
 
@@ -243,7 +258,7 @@ Text fields from the same form arrive in the same action through `ctx.GetString(
 
 | Helper | Returns |
 |--------|---------|
-| `.lvt.Uploads "name"` | The field's entries, for `{{range}}` |
+| `.lvt.Uploads "name"` | The field's entries, for `{{range}}` and `len`. An empty list when there are none |
 | `.lvt.HasUploadError "name"` | True when an entry has an error |
 | `.lvt.UploadError "name"` | The error message |
 | `.lvt.UploadPreview "name"` | The `<img>` placeholder for Preview mode |
@@ -360,9 +375,29 @@ The server checks each file against the field's `UploadConfig` before any action
 |-------|------|
 | Type | The file passes when its extension or its MIME type matches one `Accept` entry |
 | Size | The size the browser reported is at most `MaxFileSize`. Proxied also counts the bytes as they stream |
-| Count | The field holds at most `MaxEntries` files |
+| Count | The field holds at most `MaxEntries` files. If the user picks too many at once in an input with `lvt-upload`, none of them uploads, and one error names the limit |
 
-A file that fails gets `Valid: false` and a reason in `Error`. It shows in `.lvt.Uploads` so that the page can display the error, and it never appears in `GetCompletedUploads`.
+A file that fails gets `Valid: false` and a reason in `Error`. It shows in `.lvt.Uploads` so that the page can display the error, and it never appears in `GetCompletedUploads`. If the input has `lvt-upload`, the client also takes the file out of it, so the user can pick the same file again.
+
+### Limit who can upload
+
+```go
+handler := tmpl.Handle(&Controller{}, livetemplate.AsState(&State{}),
+    livetemplate.WithActionGuard(func(ctx *livetemplate.Context) error {
+        switch ctx.Action() {
+        case "upload_start", "upload":
+            if ctx.UserID() == "" {
+                return errors.New("sign in to upload a file")
+            }
+        }
+        return nil
+    }),
+)
+```
+
+The [action guard](/reference/api#options-for-handle) runs before the server takes a file. It sees the action `upload_start` when the client starts an upload, with or without a WebSocket. It sees `upload` for a multipart POST, before the server reads the files.
+
+The page does not show the text of this error. So render the file input only for a user who can upload.
 
 ### Content validation
 
@@ -405,6 +440,7 @@ func detectContentType(path string) (string, error) {
 | Progress never moves | Progress comes from chunks over the WebSocket. Check that the socket is open |
 | The server rejects the file | `MaxFileSize` is in bytes: `5 << 20` is 5 MB. `Accept` needs the extension with its dot, such as `".pdf"` |
 | A staged file disappeared | With no `Dir`, the server removes staged files when the WebSocket closes. Set `Dir`, or move the file in the action |
+| The field shows "the upload is not known or too old" | A Direct upload ended without a WebSocket. All instances share one session store, the browser keeps its cookies, and the upload ended within the [time limit](#direct-browser-uploads-straight-to-cloud-storage) |
 | A Direct upload fails in the browser | The presigned URL has not expired, and the bucket's CORS rules allow the PUT |
 
 ## Next steps

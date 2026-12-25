@@ -27,7 +27,7 @@ The server saves the tagged fields to the session store under the group ID, and 
 
 When an action returns an error, the server drops the state the action returned and saves nothing.
 
-When no field carries the tag, the server never reads or writes the store.
+When no field carries the tag, the server uses the store only for the records of [Direct uploads](/reference/uploads#direct-browser-uploads-straight-to-cloud-storage).
 
 <details class="more">
 <summary>How the path check works</summary>
@@ -65,7 +65,7 @@ A store of your own must keep these rules:
 
 | Rule | Reason |
 |---|---|
-| `Get` returns the same `[]byte` that `Set` received, or `nil` for a group it does not hold | The server passes the tagged fields to `Set` as JSON in a `[]byte`. If `Get` returns any other type, the server logs a warning and starts the group from fresh state on every request. |
+| `Get` returns the same `[]byte` that `Set` received, or `nil` for a group it does not hold | The server passes the tagged fields to `Set` as JSON in a `[]byte`. If `Get` returns any other type, the server logs a warning and starts the group from fresh state on every request. The records of Direct uploads are `[]byte` too, under keys that start with `lvt-direct-uploads:`. |
 | Every method is safe to call from several goroutines | Each connection in a group calls the store |
 | `List` returns every group the store still holds | A group missing from the list loses its cached HTTP template |
 | `Set` returns `nil` only when it stored the state | On an error the server logs it, and the group's other tabs do not take the change |

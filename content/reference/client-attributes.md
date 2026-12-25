@@ -41,9 +41,9 @@ A binding on a parent catches events from its children.
 
 `focus`, `blur`, `mouseenter` and `mouseleave` do not bubble, and that listener never sees them from a child element. For hover and focus, use an [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) trigger.
 
-Data sent with the action. The action carries each `data-*` attribute on the element, with the `data-` prefix dropped: `data-id="7"` arrives as `id`. `data-key` and `data-lvt-id` stay behind. On `change`, `input` and `search`, the element's value goes too, under its `name`, or under `value` when it has none. A form binding (`lvt-on:submit`) sends the form's fields. Read them all with [`ctx.GetString` and its siblings](/guides/standard-html-reactivity#reading-the-forms-fields).
+Data sent with the action. The action carries each `data-*` attribute on the element, with the `data-` prefix dropped: `data-id="7"` arrives as `id`. `data-key`, `data-lvt-id`, `data-lvt-redact` and `data-confirm` stay behind. On `change`, `input` and `search`, the element's value goes too, under its `name`, or under `value` when it has none. A form binding (`lvt-on:submit`) sends the form's fields. Read them all with [`ctx.GetString` and its siblings](/guides/standard-html-reactivity#reading-the-forms-fields).
 
-The client turns `"42"` into a number and `"true"` or `"false"` into a boolean before it sends. A password field always stays a string.
+In a `data-*` attribute and in the value of a button, the client turns `"42"` into a number and `"true"` or `"false"` into a boolean. The value of a text field goes as the user typed it.
 
 Key filters: `lvt-key` takes a [`KeyboardEvent.key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key) value: `Enter`, `Escape`, `ArrowDown`, `j`.
 
@@ -183,6 +183,52 @@ While an action is in flight the client also sets `aria-busy="true"` on the form
 
 [Navigation](/reference/navigate) lists the links the client leaves alone.
 
+### Ask before an action
+
+```html
+<button name="delete" data-confirm="Delete this item?">Delete</button>
+```
+
+`data-confirm` shows its text in the `confirm` dialog of the browser. If the user answers No, the client sends nothing.
+
+| On | It asks |
+|---|---|
+| `<button name>` outside a form, or an element with `lvt-on:click` | when the user clicks it |
+| A submit button | when the user submits the form with this button |
+| `<form>` | at each submit. If the button has a `data-confirm` too, the client uses that one. An empty one asks nothing |
+| `<a href>` | before the client or the browser follows the link |
+| `<button commandfor>` | before the `command` runs, for example before a dialog closes |
+
+No also stops the browser: it does not post the form, follow the link or run the `command`. This includes a form with `lvt-form:no-intercept`.
+
+The question comes at the click, before the wait of `lvt-mod:debounce`. Other events, such as `lvt-on:change` and `lvt-on:keydown`, do not ask.
+
+Without JavaScript there is no question, and the browser posts the form at once. If a mistake is costly, ask on a page of your own before the action.
+
+For a question with your own text and buttons, use a `<dialog>` ([Confirm Dialog](/recipes/ui-patterns/navigation/confirm-dialog)).
+
+### Cancel a click with a script
+
+```html
+<form method="POST" onsubmit="return confirm('Delete this item?')">
+    <button name="delete">Delete</button>
+</form>
+```
+
+When a script of the page cancels a `click` or a `submit`, the client sends nothing and does not follow the link. A script cancels with `event.preventDefault()`, or with `return false` as above. For all other events, the client sends the action anyway.
+
+The listeners of the page on `document` run before the client. So a script can cancel the event on the element, on a parent or on `document`. On `window`, it must use the capture phase.
+
+To send the action after all, for example after Yes in your own dialog, call `form.requestSubmit(button)` or [`send`](/client/#call-it-from-a-script). `requestSubmit` fires `submit` again, so your listener must let this second one pass.
+
+```javascript
+window.addEventListener("submit", (e) => {
+    if (!e.defaultPrevented) showLoading();
+});
+```
+
+The client cancels each submit that it sends itself, so `defaultPrevented` is `true` for it on `window`. Here the loading screen shows only when the browser posts the form.
+
 ## Scroll sentinel
 
 ```html
@@ -247,6 +293,7 @@ A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-tr
 |---|---|---|
 | `data-key` | a `{{range}}` row, or any element | gives the element a stable identity across updates. A row without it uses its `id`. See [Lists and keys](/getting-started/mental-model#lists-and-keys). |
 | `data-*` | an element with `lvt-on:`, or a button | travels with the action as data |
+| `data-confirm="text"` | a button, a link, a form, or an element with `lvt-on:click` | asks the user before the action. See [Ask before an action](#ask-before-an-action). |
 | `data-lvt-target` | an element with `lvt-el:` | names the element to act on: `#id` or `closest:selector` |
 | `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder. See [Redacted fields](#redacted-fields). |
 | `data-lvt-loading-debounce-ms` | `<body>` | shows the loading bar when an action takes longer than that many milliseconds |
@@ -310,6 +357,7 @@ The client keeps some browser state when a server update arrives.
 | Text in the focused input, the focused `<select>` | skips that element | it has no focus, and the server renders another value than last time |
 | A checkbox the user changed | keeps the user's choice | the server renders another `checked` than last time, or the input has `lvt-on:click` |
 | A radio group the user changed | keeps the user's choice | the same, but another `checked` counts only with `lvt-on:change` on the radio or around it |
+| The file in a file input | keeps it when the update changes only `class`, `style`, `disabled`, `aria-invalid` or `aria-describedby` of the input | the update also changes another attribute of the input, or the record in its form. See below the table |
 | An open `<dialog>` | keeps it open and updates its content | after it closes |
 | An open popover | skips it | at the next update after it closes |
 | An open `<datalist>` dropdown | holds the whole update until the input loses focus | at the next update after that |
@@ -318,6 +366,13 @@ The client keeps some browser state when a server update arrives.
 A checkbox with `lvt-on:click` sends its own toggle to the server, so the server's `checked` wins there. With `lvt-on:change` on the checkbox or an ancestor, the user's choice stays until the server renders a different `checked` than it did last time.
 
 A radio group needs the server's state on every radio in the group. A change of one can uncheck a sibling the client already passed.
+
+A file input becomes empty when an update changes it for what can be another record:
+
+- The input gets another attribute than those in the table, such as another `id`, `name` or `aria-label`.
+- The look of the input changes, and its form also gets another `id`, `name`, `action`, `data-*` attribute, button or value in a hidden field.
+
+When the input itself does not change, it keeps its file, also if its form now shows another record. It also keeps the file when only its look changes and nothing in the form names the new record. So put the record in the `id` of the input, such as `id="photo-{{.ID}}"`. Then it is empty for the next record.
 
 `lvt-el:` state lives with the element. When an update replaces the element, the state goes with it.
 

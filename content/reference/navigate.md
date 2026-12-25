@@ -23,6 +23,8 @@ The client only looks at links inside the app's wrapper element.
 | Click: different path | Fetches the page and swaps it in |
 | Click: same path, WebSocket not open or HTTP-only mode | Fetches the page and swaps it in |
 | Back or Forward | Fetches the page. Never `__navigate__` |
+| Click with Ctrl, Cmd, Shift or Alt | Leaves the link to the browser. Ctrl or Cmd opens a new tab |
+| Click that a [script of the page cancelled](/reference/client-attributes#cancel-a-click-with-a-script), or No to [`data-confirm`](/reference/client-attributes#ask-before-an-action) | Nothing |
 | Another origin, `target` other than `_self`, `download`, `mailto:` and other non-HTTP links, [`lvt-nav:no-intercept`](/reference/client-attributes) | Leaves the link to the browser |
 
 A fetch that fails falls back to a full page load.

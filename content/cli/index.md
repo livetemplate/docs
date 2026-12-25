@@ -91,7 +91,7 @@ Deleting a post deletes its comments. Add `:set_null`, `:restrict` or `:no_actio
 | `--edit-mode <mode>` | `modal` | Edit in a `modal` or on its own `page`. |
 | `--parent <name>` | | Show this resource inside the parent's detail page. |
 | `--searchable` | | Full-text search (SQLite FTS5) on the string fields. |
-| `--with-authz` | | Record who owns each row and check permissions. |
+| `--with-authz` | | Record who owns each row and check permissions. Run `lvt gen auth` and `lvt gen authz` first. It works only with the table `users`. |
 | `--skip-validation` | | Skip the checks `lvt` runs on the generated code. |
 
 <details class="more">
@@ -139,16 +139,16 @@ Open `http://localhost:8080/auth`. `lvt gen auth` adds sign-up, password sign-in
 | `app/auth/middleware.go` | `RequireAuth`, `RequireConfirmed`, `OptionalAuth` and `CurrentUser(r)`. |
 | `app/auth/auth_e2e_test.go` | A browser test of every flow. It needs Docker. |
 | `database/migrations/*_create_auth_tables.sql` | The `users` and `users_tokens` tables. |
-| `main.go` (edited) | The routes above, behind a rate limiter. |
+| `main.go` (edited) | The routes above. |
 
 Pass a struct name, and a table name if you want one, to change `User` and `users`:
 
 ```bash
 lvt gen auth Account               # Account struct, accounts table
-lvt gen auth Admin admin_users     # Admin struct, admin_users table
+lvt gen auth Admin admin_users     # AdminController, admin_users table
 ```
 
-Turn a feature off with a flag: `--no-password`, `--no-magic-link`, `--no-email-confirm`, `--no-password-reset`, `--no-sessions-ui` or `--no-csrf`. Keep at least one of password and magic link.
+Turn a feature off with a flag: `--no-password`, `--no-magic-link`, `--no-email-confirm`, `--no-password-reset`, `--no-sessions-ui` or `--no-csrf`. Keep at least one of password and magic link. `--no-password` also turns off the password reset.
 
 The generated code prints every email to the server log. To send real email, replace `email.NewConsoleEmailSender()` in `newController` (`app/auth/auth.go`) with `email.NewSMTPEmailSenderFromEnv()`, and set `SMTP_HOST` and `EMAIL_FROM`. Set `BASE_URL` so the links in those emails point at your host.
 
@@ -160,6 +160,52 @@ lvt auth list
 ```
 
 [Authentication](/reference/authentication) covers how a signed-in user maps to a session.
+
+### Limit sign-in attempts
+
+The generated app limits sign-ins, sign-ups, magic links and password resets. The limit is the same over HTTP and over the WebSocket, and a page load does not count.
+
+| Counted for | At once | Then |
+|---|---|---|
+| One IP address, all four actions together | 50 | one each second |
+| One email at one IP address, sign-ins and sign-ups | 5 | one in 10 seconds |
+| One email from all IP addresses, sign-ins and sign-ups | 50 | one each second |
+| One email from all IP addresses, for each kind of mail | 5 | one in 10 seconds |
+
+An IPv6 address counts as its `/64` network. Over the limit, the sign-in page shows "Too many requests". A link from an email still works.
+
+Two environment variables change the first row. The other rows have no setting.
+
+```bash
+RATE_LIMIT_AUTH_RPS=1      # each second
+RATE_LIMIT_AUTH_BURST=50   # at once
+```
+
+Each instance keeps its counts in memory, so a restart empties them.
+
+Behind a proxy, the app reads the visitor's address from the first entry in `X-Forwarded-For`. The proxy must replace this header. If it only adds to it, a visitor can choose the address that the app counts. In nginx, this line replaces it:
+
+```nginx
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+<details class="more">
+<summary>On Fly.io</summary>
+
+Fly.io puts the visitor's address in [`Fly-Client-IP`](https://docs.fly.io/networking/request-headers). Add this middleware to `main.go`, and make it the first one in `chainMiddleware`:
+
+```go
+func clientAddress(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        if ip := r.Header.Get("Fly-Client-IP"); ip != "" {
+            r.RemoteAddr = net.JoinHostPort(ip, "0")
+        }
+        next.ServeHTTP(w, r)
+    })
+}
+```
+
+</details>
 
 ### Restyle the sign-in page
 

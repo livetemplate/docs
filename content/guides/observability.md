@@ -88,6 +88,7 @@ These messages are the ones to alert on.
 | ERROR | `Reconnect failed` | The broadcaster stopped listening to Redis. Restart the instance |
 | ERROR | `Failed to subscribe to topic actions` (`event=topic_action_subscribe_failed`) | Publishes from other instances do not reach this handler |
 | ERROR | `Redis persistence failed` | A write of saved state failed after its retries |
+| ERROR | `Cannot keep the addresses of Direct uploads in the SessionStore` | The session store failed, so the server refuses Direct uploads without a WebSocket |
 | WARN | `Connection rejected (at capacity)` | A connection limit refused a client |
 | WARN | `dispatch channel full, dropping broadcast action` | A connection's queue was full and the server dropped a published action |
 
