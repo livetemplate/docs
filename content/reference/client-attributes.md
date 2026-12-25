@@ -284,7 +284,7 @@ document.addEventListener("lvt:success", (e) => {
 | `lvt:done` | the form | `{success, errors, action}` |
 | `lvt:success` | the form | the same, with `success: true` |
 | `lvt:error` | the form | the same, with `errors` by field name |
-| `lvt:error` | the wrapper | `{code, topic}`, for an error on a pubsub topic |
+| `lvt:error` | the wrapper | `{code, topic}`, for an error on a pubsub topic. With the code `update_failed`, the page can show old values |
 | `lvt:updated` | the wrapper | `{messageCount, action, success, rules}`, after every update, and after a request that failed. `action` and `success` are `undefined` when the update answers no action of this page, for example a change from another tab. `rules` says how the client changed the page |
 | `lvt:connected`, `lvt:disconnected`, `lvt:reconnected` | the wrapper | none |
 | `lvt:upload:progress`, `lvt:upload:complete`, `lvt:upload:error` | the wrapper | see [Uploads](/reference/uploads) |
@@ -294,6 +294,8 @@ None of them bubble. Listen on the form or the wrapper, or on `document` in the 
 In `errors`, an error that belongs to no field has the name `_general`. When the user sends too many messages, the name is `_rate_limit`.
 
 Two different events share the name `lvt:error`. A capture listener on `document` sees both, so check `e.target`.
+
+When the client cannot apply an update, it asks the server for the full page once, and the page is right again. Text in other fields stays. The code `update_failed` means that this failed too. The client asks again after the user's next action.
 
 ### What survives an update
 

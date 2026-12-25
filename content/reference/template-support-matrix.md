@@ -116,6 +116,25 @@ Three places keep it:
 | An action in `<title>` | ✅ | `<title>({{.Unread}}) Inbox</title>` | The tab title changes with each update that changes its text, from an action or a push. The title can come from a `{{block}}` that another file fills |
 | A `<title>` with no action | ✅ | `<title>Inbox</title>` | LiveTemplate never sends it again |
 
+## The attributes of `<html>` and `<body>`
+
+An action in one of these tags follows the state, so a click can change the language or the theme of the page:
+
+```html
+<html lang="{{.Lang}}">
+<body data-theme="{{if .Dark}}dark{{else}}light{{end}}">
+  <button name="toggleDark">Change the theme</button>
+</body>
+</html>
+```
+
+| Construct | Status | Example | Notes |
+|-----------|--------|---------|-------|
+| An action in `<html>` or `<body>` | ✅ | `<html lang="{{.Lang}}">` | An update changes only the attributes that the server changed. A class or an attribute that a script added stays |
+| A tag with no action | ✅ | `<html lang="en">` | It changes only when a link goes to another page of the app |
+
+When a script and the server change the same attribute, the last change wins.
+
 ## Template composition
 
 | Construct | Status | Notes |
