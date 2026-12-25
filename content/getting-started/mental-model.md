@@ -73,7 +73,11 @@ The client keeps a WebSocket open to the server. Open DevTools at Network, then 
 {{end}}
 ```
 
-Without a `data-key` (or `id`), an item is keyed by its content, so editing a row replaces it. [Delete Row](/recipes/ui-patterns/lists/delete-row) shows a keyed list.
+The key goes on the first tag of the row, in double quotes. An `id` works too, if there is no `data-key`. Without either, the server makes a key from the content, so it sends an edited row in full, and the row can lose its focus and its state.
+
+A key must not change while the row is on the page. If a new row gets its `id` only at the first save, the browser takes it for another row, and unsaved text in it is gone. Give such a row a `data-key` that it has from the start.
+
+[Delete Row](/recipes/ui-patterns/lists/delete-row) shows a keyed list.
 
 ## Where the state lives
 

@@ -302,7 +302,8 @@ The client keeps some browser state when a server update arrives.
 | State | What the client does | When the server's value wins |
 |---|---|---|
 | Text in the focused input, the focused `<select>` | skips that element | it has no focus, and the server renders another value than last time |
-| A checkbox or radio the user changed | keeps the user's choice | the input has `lvt-on:click`. With `lvt-on:change` on it or around it, also when the server renders another `checked` than last time |
+| A checkbox the user changed | keeps the user's choice | the server renders another `checked` than last time, or the input has `lvt-on:click` |
+| A radio group the user changed | keeps the user's choice | the same, but another `checked` counts only with `lvt-on:change` on the radio or around it |
 | An open `<dialog>` | keeps it open and updates its content | after it closes |
 | An open popover | skips it | at the next update after it closes |
 | An open `<datalist>` dropdown | holds the whole update until the input loses focus | at the next update after that |
