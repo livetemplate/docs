@@ -46,8 +46,19 @@ Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 
 | `Dir` | Where the file goes | Who removes it |
 |-------|---------------------|----------------|
-| set | `<Dir>/<field name>/<entry ID>` | The app. The server never deletes it |
-| empty | `./.uploads/.tmp/<session group>/<field name>/<entry ID>` | The server, when the WebSocket closes. Move the file before then |
+| set | `<Dir>/<field name>/<entry ID>` | The app. The server removes only a file that did not arrive complete, or whose form it refuses |
+| empty | `./.uploads/.tmp/<random name>/<field name>/<entry ID>` | The server. Move the file in the action that gets it |
+
+Without `Dir`, `TempPath` is good for a limited time:
+
+| The file came with | The server removes it |
+|--------------------|-----------------------|
+| The WebSocket | When this connection closes |
+| A form post over HTTP | At the end of the request |
+
+So an action over HTTP must not store `TempPath` for a later action or a goroutine.
+
+With `Dir`, the file stays also if no action runs. To limit who can write one, use the [action guard](#limit-who-can-upload).
 
 ### Direct: browser uploads straight to cloud storage
 
@@ -55,16 +66,17 @@ Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 
 A config that sets `External` and no `Mode` also uses Direct. [S3 / external uploads](#s3--external-uploads) has the presigner.
 
-An action gets only an address that the presigner gave to this session, for this file and field. For any other address, the field shows an error. The browser sends the file itself, so read its real size and type from the storage.
+An action gets only an address that the presigner gave to this session, on this page, for this field and file name. A page is the path of the URL without its query. For any other address, the field shows an error. The browser sends the file itself, so read its real size and type from the storage.
 
-The server keeps a hash of each address in the [session store](/reference/session#session-store-interface), because the upload can end without a WebSocket. Then these limits apply:
+The server keeps a hash of each address in the [session store](/reference/session#session-store-interface), because the upload can end without a WebSocket. An upload over a WebSocket does not wait for the store. Without a WebSocket, these limits apply:
 
 | Limit | Detail |
 |-------|--------|
 | Time | The upload must end within 24 hours, or within the lifetime of a group in your store if that is shorter |
 | Number | A session has room for 1,000 addresses. The oldest go first. One choice can have 1,000 files, or `MaxEntries` if that is less |
+| Memory | One address takes about 370 bytes. A browser without a cookie gets a new session, so set `MaxEntries` if each visitor can start an upload |
 | Several instances | They need one store that they share, such as `RedisSessionStore` |
-| A store of your own | It must return the `[]byte` that it took. If it does not, the server refuses a Direct upload without a WebSocket at its start |
+| A store of your own | It must take keys that begin with `lvt-direct-uploads:`, and return the `[]byte` that it took. If it does not, the server refuses a Direct upload without a WebSocket at its start |
 
 ### Proxied: stream through the server with zero local disk
 
@@ -172,7 +184,7 @@ type UploadConfig struct {
 | `ChunkSize` | Bytes per chunk when a Volume upload goes over the WebSocket | 256 KB |
 | `Mode` | `UploadModeVolume`, `UploadModeDirect`, `UploadModeProxied` or `UploadModePreview` | Volume |
 | `External` | The presigner. Direct needs one | None |
-| `Dir` | Where Volume keeps the file | A temp directory |
+| `Dir` | Where Volume keeps the file | A [temporary folder](#volume-staged-to-the-servers-disk) |
 
 ### `WithUploadResolver`
 
@@ -439,8 +451,9 @@ func detectContentType(path string) (string, error) {
 | Progress jumps from 0 to 100 | The file is smaller than one chunk (256 KB unless `ChunkSize` says otherwise), so no step in between exists |
 | Progress never moves | Progress comes from chunks over the WebSocket. Check that the socket is open |
 | The server rejects the file | `MaxFileSize` is in bytes: `5 << 20` is 5 MB. `Accept` needs the extension with its dot, such as `".pdf"` |
-| A staged file disappeared | With no `Dir`, the server removes staged files when the WebSocket closes. Set `Dir`, or move the file in the action |
-| The field shows "the upload is not known or too old" | A Direct upload ended without a WebSocket. All instances share one session store, the browser keeps its cookies, and the upload ended within the [time limit](#direct-browser-uploads-straight-to-cloud-storage) |
+| A staged file disappeared | With no `Dir`, the server removes the file [when its connection or its request ends](#volume-staged-to-the-servers-disk). Set `Dir`, or move the file in the action |
+| Files named `multipart-*` stay in the temp directory of the system | Go writes them for a form with more than 32 MB of files, and the server removes them at the end of the request. If your middleware reads the form first, it must call `r.MultipartForm.RemoveAll()` itself |
+| The field shows "the upload is not known or too old" | A Direct upload ended without a WebSocket. All instances share one session store, the browser keeps its cookies, the page still has the same path, and the upload ended within the [time limit](#direct-browser-uploads-straight-to-cloud-storage) |
 | A Direct upload fails in the browser | The presigned URL has not expired, and the bucket's CORS rules allow the PUT |
 
 ## Next steps
