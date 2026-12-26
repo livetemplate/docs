@@ -2,8 +2,8 @@
 title: "Changelog"
 source_repo: "https://github.com/livetemplate/lvt"
 source_path: "CHANGELOG.md"
-source_ref: "v0.3.4"
-source_commit: "73d6fe3b654eafd02209b70b7b569ec048c1aeed"
+source_ref: "v0.18.0"
+source_commit: "496e4f7c5f0c33cbd5478278b81a6b485c8bdac2"
 ---
 
 # Changelog
@@ -12,6 +12,277 @@ All notable changes to the LVT CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.18.0] - 2026-12-26
+
+### Changes
+
+- feat(lvtpb): analytics shows how a PocketBase app is used (#420) (60ac8bc)
+
+
+
+## [v0.17.0] - 2026-12-26
+
+### Changes
+
+- feat(lvtpb): backup keeps a continuous backup of a PocketBase app's data (#419) (8c7e330)
+
+
+
+## [v0.16.0] - 2026-12-26
+
+### Changes
+
+- feat(lvtpb)!: the dashboard answers only in development mode (#418) (5fdbbdc)
+- test(lvtpb): the list tests wait for their lists before the app closes (#416) (987b51f)
+
+
+
+## [v0.15.7] - 2026-12-25
+
+### Changes
+
+- perf(lvtpb): a change wakes only the pages whose rows it changed (#415) (a1a1240)
+
+
+
+## [v0.15.6] - 2026-12-23
+
+### Changes
+
+- fix: name the version of sqlc in the go.mod of a new app (#414) (c621749)
+
+
+
+## [v0.15.5] - 2026-12-22
+
+### Changes
+
+- fix(lvtpb): QueryParams follow a link that changes only the query (#413) (d97eb1d)
+
+
+
+## [v0.15.4] - 2026-12-21
+
+### Changes
+
+- test: a slot that shows one of two lists shows the new list in Chrome (#412) (75f8226)
+
+
+
+## [v0.15.3] - 2026-12-21
+
+### Changes
+
+- feat(lvtpb): Remount runs Mount again on a page's open copies (#411) (34a7be7)
+- fix: use LiveTemplate v0.39.9, where live updates escape each value for its place (#410) (b51639e)
+
+
+
+## [v0.15.2] - 2026-12-21
+
+### Changes
+
+- fix(lvtpb): accept LVT_ALLOWED_ORIGINS in the cross-site check (#409) (b240231)
+
+
+
+## [v0.15.1] - 2026-12-21
+
+### Changes
+
+- fix(lvtpb): a PocketBase route called from a page sees the page's language (#408) (3366bca)
+
+
+
+## [v0.15.0] - 2026-12-21
+
+### Changes
+
+- feat(lvtpb): Config.Mount adds data to every page (#407) (b047a7f)
+
+
+
+## [v0.14.0] - 2026-12-20
+
+### Changes
+
+- feat(lvtpb): sign in with the link in the code email (#406) (12983ad)
+
+
+
+## [v0.13.0] - 2026-12-19
+
+### Changes
+
+- feat(lvtpb): ClaimLink hands a record to whoever opens its address (#405) (becca00)
+
+
+
+## [v0.12.0] - 2026-12-19
+
+### Changes
+
+- feat(lvtpb): a page for addresses that do not exist (#404) (4107d02)
+
+
+
+## [v0.11.0] - 2026-12-19
+
+### Changes
+
+- feat: tests for `lvt:"persist,sync"`, and steadier test helpers (eb7e238)
+- test(e2e): a successful submit resets checkboxes and radios (#403) (235142b)
+
+
+
+## [v0.10.0] - 2026-12-18
+
+### Changes
+
+- fix(lvtpb): a Required query guards actions, not only page loads (#401) (ecc758c)
+- fix(testing): review fixes for the free-port Chrome start (5330ad8)
+- fix(testing): let Docker pick the Chrome port (#367) (16614da)
+
+
+
+## [v0.9.1] - 2026-12-17
+
+### Changes
+
+- fix: core v0.36.1, a variable assigned in a range keeps its value (#399) (995cd94)
+- test(e2e): one user's tabs stay in step with no app code (2199366)
+
+
+
+## [v0.9.0] - 2026-12-16
+
+### Changes
+
+- feat(lvtpb): sign a guest in from Mount on a page load (#398) (f8f756a)
+
+
+
+## [v0.8.3] - 2026-12-15
+
+### Changes
+
+- feat: use core v0.34.0, so a page title built from data updates live (#396) (2065ff7)
+- chore(lvtpb): name no app in comments (#395) (24f0948)
+
+
+
+## [v0.8.2] - 2026-12-14
+
+### Changes
+
+- lvtpb: show a page's query parameters as .QueryParams (#394) (c6ba54b)
+
+
+
+## [v0.8.1] - 2026-12-13
+
+### Changes
+
+- fix(lvtpb): shared relations in rule and filter; live rows on path-param pages (#393) (ee30595)
+
+
+
+## [v0.8.0] - 2026-12-13
+
+### Changes
+
+- feat(lvtpb): pages in more than one language (#392) (0862dfe)
+- feat(lvtpb): pages in folders, with path parameters (#391) (6186323)
+- feat(lvtpb): sign visitors in as guests, without an account (#390) (9572833)
+
+
+
+## [v0.7.2] - 2026-12-11
+
+### Changes
+
+- chore(deps): livetemplate v0.32.0; lvtpb pages no longer subscribe to be signed out (#389) (82bb7a8)
+
+
+
+## [v0.7.1] - 2026-12-11
+
+### Changes
+
+- fix(lvtpb): "Show more" works with JavaScript off (#388) (cb3565d)
+
+
+
+## [v0.7.0] - 2026-12-11
+
+### Changes
+
+- docs(lvtpb): starter guide for paged lists and live views (#387) (837db63)
+- feat(lvtpb): keep view collections live (#386) (ed7d129)
+- feat(lvtpb): page writes over the WebSocket carry the visitor (#385) (a3e5c47)
+- feat(lvtpb): page long lists with Query(...).PageSize(n) (#383) (53a05ae)
+- chore(deps): livetemplate v0.31.0; browser test for trailing scripts (#384) (9fceb94)
+
+
+
+## [v0.6.0] - 2026-12-10
+
+### Changes
+
+- feat(lvtpb): verify before the first sign-in; starter guide for accounts (#382) (8765134)
+- feat(lvtpb): sign in with another site through OAuth2 (#381) (a8699f4)
+- feat(lvtpb): Expand related records on live queries (#380) (c368fc1)
+- feat(lvtpb): account pages through PocketBase's own routes (M3 Phase 1) (#379) (973f82e)
+- test: browser test for the client's duplicate key warning (5c702b2)
+- test: check the committed go.mod for replace lines, not the working copy (#377) (1c43f8d)
+- fix: lvt version after go install; say that views do not update live (#376) (2118aa7)
+
+
+
+## [v0.5.2] - 2026-12-06
+
+### Changes
+
+- fix: go install github.com/livetemplate/lvt works again (#375) (8445533)
+
+
+
+## [v0.5.1] - 2026-12-06
+
+### Changes
+
+- fix(lvtpb): a generated row's checkbox can be clicked (#374) (75d137d)
+
+
+
+## [v0.5.0] - 2026-12-06
+
+### Changes
+
+- fix(lvtpb): require livetemplate v0.29.2, so field errors show with JavaScript off (#373) (bfd6502)
+- fix(testing): WaitForWebSocketReady waits inside its own timeout (#372) (c93c93d)
+- feat(lvtpb): starter AGENTS.md that an agent can build the app from (M2 Phase 3) (#371) (4c91c90)
+- feat(lvtpb): file fields and lvt gen page (M2 Phase 2b) (#370) (6e1b8d3)
+- feat(lvtpb): page writes under the collection rules, Go actions, named queries (M2 Phase 2a) (#369) (858a16b)
+
+
+
+## [v0.4.0] - 2026-12-05
+
+### Changes
+
+- feat(lvtpb): live PocketBase pages, sign-in and lvt new --pocketbase (M2 Phase 1) (#368) (50c74a7)
+
+
+
+## [v0.3.5] - 2026-12-03
+
+### Changes
+
+- fix(authz): keep forged livetemplate-id cookies out of users' session groups (#366) (e3f77f5)
+
+
 
 ## [v0.3.4] - 2026-12-03
 
