@@ -91,7 +91,7 @@ export LVT_WS_BUFFER_SIZE=100
 |---|---|---|
 | `WithAuthenticator(auth)` | `AnonymousAuthenticator` | Picks the user ID and the group ID for each request. See [Authentication](/reference/authentication). |
 | `WithCookieMaxAge(d)` | 365 days | Lifetime of the `livetemplate-id` cookie |
-| `WithSessionStore(store)` | `MemorySessionStore` | Where `lvt:"persist"` fields live. See [Session](/reference/session). |
+| `WithSessionStore(store)` | `MemorySessionStore` | Where `lvt:"persist"` fields and the addresses of Direct uploads live. See [Session](/reference/session). |
 | `WithEphemeralSweepTTL(d)` | 30 minutes | An option for `Handle`, not `New`. How long an idle group's cached HTTP template lives when the state has no `lvt:"persist"` fields. |
 
 ## Origin options

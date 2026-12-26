@@ -12,6 +12,7 @@ Run an app on more than one instance.
 | On one instance | On several | What fixes it |
 |---|---|---|
 | Fields marked `lvt:"persist"` sit in the process's memory | A reload that lands on another instance starts from fresh state | [Redis session store](#session-state-in-redis) |
+| The addresses of [Direct uploads](/reference/uploads#direct-browser-uploads-straight-to-cloud-storage) sit in the process's memory | An upload without a WebSocket fails if it ends on another instance | The same store |
 | Publishes, `Session.TriggerAction` and `sync` fields reach every connection | They reach only the connections on the instance that ran them | [Redis broadcaster](#pubsub-across-instances) |
 | Data on the controller, such as a shared list behind a mutex, has one copy | Each instance has its own copy | A database |
 | `WithMaxConnections` caps the app | It caps each instance | Set it for one instance ([Configuration](/reference/configuration)) |
@@ -53,7 +54,7 @@ Both constructors take a `redis.UniversalClient`, so a single node, Sentinel (`r
 
 `store.Close()` closes the Redis client, and `broadcaster.Close()` does not. With a shared client, close the broadcaster first.
 
-An app with no `lvt:"persist"` fields saves nothing, so it can skip the store. Skip the broadcaster only if the app also never publishes and never calls `TriggerAction`: [`sync` fields](/guides/sessions#fields-that-follow-the-other-tabs) need it to reach a tab on another instance.
+An app with no `lvt:"persist"` fields and no Direct uploads saves nothing, so it can skip the store. Skip the broadcaster only if the app also never publishes and never calls `TriggerAction`: [`sync` fields](/guides/sessions#fields-that-follow-the-other-tabs) need it to reach a tab on another instance.
 
 ## Session state in Redis
 
@@ -149,7 +150,7 @@ Run these against two instances behind the load balancer.
 
 | Key or channel | Carries | An instance subscribes when |
 |---|---|---|
-| `livetemplate:session:{groupID}` (hash) | A group's saved fields | Never. It reads and writes the key |
+| `livetemplate:session:{groupID}` (hash) | A group's saved fields, or addresses of Direct uploads | Never. It reads and writes the key |
 | `livetemplate:topic:{topic}` | `ctx.Publish` and `handler.Publish` | A connection subscribes to the topic. A wildcard topic becomes one `PSUBSCRIBE` |
 | `livetemplate:groupaction:group:{groupID}` | `Session.TriggerAction` | A connection joins the group |
 | `livetemplate:action:user:{userID}` | Actions addressed to a user | A signed-in user connects |

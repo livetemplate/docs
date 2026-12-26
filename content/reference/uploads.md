@@ -42,14 +42,28 @@ Every mode reports its result through `ctx.GetCompletedUploads(name)`.
 
 | `Dir` | Where the file goes | Who removes it |
 |-------|---------------------|----------------|
-| set | `<Dir>/<field name>/<entry ID>` | The app. The server never deletes it |
-| empty | `./.uploads/.tmp/<session group>/<field name>/<entry ID>` | The server, when the WebSocket closes. Move the file before then |
+| set | `<Dir>/<field name>/<entry ID>` | The app. The server removes only an incomplete file, or a file in a form that your [action guard](#withactionguard) refuses |
+| empty, file sent over the WebSocket | `./.uploads/.tmp/<random name>/<field name>/<entry ID>` | The server, when that connection closes |
+| empty, file sent in a form post | The same | The server, at the end of the request |
+
+A file input without `lvt-upload` always sends its file in a form post, also on a page with a WebSocket. In Volume mode, an input with `lvt-upload` does so only when the socket is down.
+
+Without `Dir`, move the file in the action that gets it. Do not keep `entry.TempPath` for a goroutine or a later action, because the server can remove the file first.
+
+With `Dir`, the file stays even if no action gets it.
 
 ### Direct: browser uploads straight to cloud storage
 
 `UploadModeDirect` needs an `External` presigner. The server asks the presigner for a URL, and the browser PUTs the bytes to S3, GCS or similar. Read the presigned URL from `entry.ExternalRef`.
 
 A config that sets `External` and no `Mode` also uses Direct. [S3 / external uploads](#s3--external-uploads) has the presigner.
+
+An address counts only for the session, the page, the field and the filename that the server gave it for. The page is the path of the URL, without the query. For any other address, the field shows an error.
+
+The server keeps each address in the [session store](/reference/session) for up to 24 hours, so that an upload can end without a WebSocket:
+
+- On several servers, use one store that they share, such as `RedisSessionStore`. Without it, each session must stay on one server.
+- The store keeps at most 1,000 addresses for one session, but it has no limit for all sessions together. If every visitor can start an upload, set `MaxEntries`.
 
 ### Proxied: stream through the server with zero local disk
 
@@ -151,7 +165,7 @@ type UploadConfig struct {
 | Field | Meaning | Zero value |
 |-------|---------|------------|
 | `Accept` | Allowed MIME types (`"image/*"`, `"image/png"`) and extensions (`".pdf"`) | Any file |
-| `MaxEntries` | Most files the field holds at once | No limit |
+| `MaxEntries` | Most files the field holds at once | No limit. Direct without a WebSocket takes at most 1,000 files at once |
 | `MaxFileSize` | Most bytes per file. The only size limit in Proxied | No limit |
 | `AutoUpload` | Start the upload when the user picks a file | Wait for the form to submit |
 | `ChunkSize` | Bytes per chunk when a Volume upload goes over the WebSocket | 256 KB |
@@ -176,6 +190,31 @@ The resolver changes the limits of a declared upload while the app runs, for exa
 - If the resolver panics, or returns a negative `MaxFileSize`, `MaxEntries` or `ChunkSize`, livetemplate logs it and uses the declared config. A bad resolver never removes a limit.
 
 [Launch the upload limits demo →](/apps/upload-limits/). It needs livetemplate v0.29.0 or later.
+
+### `WithActionGuard`
+
+```go
+handler := tmpl.Handle(&Controller{}, livetemplate.AsState(&State{}),
+    livetemplate.WithActionGuard(func(ctx *livetemplate.Context) error {
+        if ctx.UserID() == "" {
+            return livetemplate.ErrNotFound
+        }
+        return nil
+    }),
+)
+```
+
+The guard decides who can upload. It runs before each action that a browser sends, and before the server takes a file or gives an address. An error refuses the action.
+
+If your guard allows actions by name, allow these names for the visitors who can upload:
+
+| `ctx.Action()` | When the guard sees it |
+|----------------|------------------------|
+| `upload_start` | The client starts an upload, with or without a WebSocket |
+| `upload` | A `multipart/form-data` form post arrives, before the server reads it |
+| `upload_<field name>_complete`, or the action of the form | Before that action runs |
+
+Over HTTP, a refused upload gets the status 404 for `ErrNotFound`, and 403 for any other error.
 
 ### `UploadEntry`
 
@@ -404,8 +443,9 @@ func detectContentType(path string) (string, error) {
 | Progress jumps from 0 to 100 | The file is smaller than one chunk (256 KB unless `ChunkSize` says otherwise), so no step in between exists |
 | Progress never moves | Progress comes from chunks over the WebSocket. Check that the socket is open |
 | The server rejects the file | `MaxFileSize` is in bytes: `5 << 20` is 5 MB. `Accept` needs the extension with its dot, such as `".pdf"` |
-| A staged file disappeared | With no `Dir`, the server removes staged files when the WebSocket closes. Set `Dir`, or move the file in the action |
+| A staged file disappeared | `Dir` is empty, so the [server removes the file](#volume-staged-to-the-servers-disk). Set `Dir`, or move the file in the action that gets it |
 | A Direct upload fails in the browser | The presigned URL has not expired, and the bucket's CORS rules allow the PUT |
+| A Direct upload ends with `the upload is not known or too old` | All servers share one session store. The browser keeps cookies. The user did not sign in or go to a different path during the upload. The upload took less than 24 hours, and less than the lifetime of a session in your store |
 
 ## Next steps
 

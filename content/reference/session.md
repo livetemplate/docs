@@ -27,7 +27,7 @@ The server saves the tagged fields to the session store under the group ID, and 
 
 When an action returns an error, the server drops the state the action returned and saves nothing.
 
-When no field carries the tag, the server never reads or writes the store.
+When no field carries the tag, the server does not use the store for the state. It still keeps the addresses of [Direct uploads](/reference/uploads#direct-browser-uploads-straight-to-cloud-storage) there.
 
 <details class="more">
 <summary>How the path check works</summary>
@@ -67,7 +67,8 @@ A store of your own must keep these rules:
 |---|---|
 | `Get` returns the same `[]byte` that `Set` received, or `nil` for a group it does not hold | The server passes the tagged fields to `Set` as JSON in a `[]byte`. If `Get` returns any other type, the server logs a warning and starts the group from fresh state on every request. |
 | Every method is safe to call from several goroutines | Each connection in a group calls the store |
-| `List` returns every group the store still holds | A group missing from the list loses its cached HTTP template |
+| Every method accepts a group ID that begins with `lvt-direct-uploads:` | The server keeps the addresses of Direct uploads under these IDs, as a `[]byte`. If the store fails or changes the value, the server refuses a Direct upload without a WebSocket. |
+| `List` returns every group the store still holds, but can leave out the `lvt-direct-uploads:` IDs | A group missing from the list loses its cached HTTP template |
 | `Set` returns `nil` only when it stored the state | On an error the server logs it, and the group's other tabs do not take the change |
 | `Set` accepts values that are not `[]byte` | `SessionStoreHealthChecker` writes a struct to test the store |
 

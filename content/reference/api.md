@@ -32,7 +32,7 @@ func (t *Template) Handle(controller interface{}, state State, opts ...HandleOpt
 | `Funcs` | Adds template functions. Call it before any `Parse`. |
 | `Handle` | Returns the [`LiveHandler`](#livehandler) for a controller and its starting state. |
 
-`Handle` takes one option, `WithEphemeralSweepTTL(ttl time.Duration)`: how long an idle HTTP cache entry lives when the state has no `lvt:"persist"` field. The default is 30 minutes.
+`Handle` takes options too. `WithEphemeralSweepTTL(ttl time.Duration)` sets how long an idle HTTP cache entry lives when the state has no `lvt:"persist"` field. The default is 30 minutes. [`WithActionGuard`](/reference/uploads#withactionguard) runs a function before each action that a browser sends.
 
 ### Options for `New`
 
