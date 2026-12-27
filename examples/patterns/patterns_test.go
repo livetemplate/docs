@@ -1596,12 +1596,12 @@ func TestLargeTable(t *testing.T) {
 }
 
 // countRowUpdates counts in window.__rowUpdates the updates in which the client
-// changed only rows. The client names its rules in lvt:updated: y8 means that
+// changed only rows. The client names its rules in lvt:updated: y3 means that
 // only the rows of a list change, and z7 means that the page around them does
 // not have to be compared as a whole.
 const countRowUpdates = `window.__rowUpdates = 0;
 document.addEventListener("lvt:updated", ({detail: {rules}}) => {
-	if (rules.y.length > 0 && rules.y.every(d => d.rule === "y8") && rules.z.map(d => d.rule).join() === "z7") window.__rowUpdates++;
+	if (rules.y.length > 0 && rules.y.every(d => d.rule === "y3") && rules.z.map(d => d.rule).join() === "z7") window.__rowUpdates++;
 }, true)`
 
 // TestLargeTable_DeleteLatency_10k stress-tests the client-side targeted DOM
