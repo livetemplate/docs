@@ -187,7 +187,7 @@ A related record shows only to users that its collection's view rule lets see it
 
 ## Show a long list a page at a time
 
-`PageSize` makes a named query show a page of rows, and a "Show more" form shows the next page:
+`PageSize` makes a named query show a page of rows, and a "Show more" link shows the next page:
 
 ```go
 Live: lvtpb.Queries{
@@ -199,18 +199,14 @@ Live: lvtpb.Queries{
 ```
 
 ```html
-{{if index .More "board"}}
-<form method="post">
-  <input type="hidden" name="list"
-         value="board">
-  <button name="show-more">
-    Show more
-  </button>
-</form>
+{{with .MoreURL.board}}
+<a href="{{.}}">Show more</a>
 {{end}}
 ```
 
-`.More.board` is true while rows are left to show. The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up. A reload keeps the rows already shown.
+`.MoreURL.board` is the page's address with 10 rows more, such as `?shown.board=20`. It is empty when no rows are left to show. A reload and the Back button show the same number of rows, and the link also works with JavaScript off.
+
+The rows stay live: a new task appears at the top and pushes the last one out, and when a task leaves the page, the next one moves up.
 
 A page can also show a view collection as `.Live.<name>`. It updates when a record changes in a collection that the view's query reads.
 

@@ -521,9 +521,7 @@ func TestTasks_BoardShowsMoreWithJavaScriptOff(t *testing.T) {
 		chromedp.Click(`button[name="show-more"]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`#board li:nth-child(12)`, chromedp.ByQuery),
 		count(12),
-		// A fresh load, as a reload: Navigate waits for it, so the count
-		// never runs on the old page or mid-navigation.
-		chromedp.Navigate(chromeURL(s, "/board")),
+		chromedp.Reload(),
 		count(12),
 	); err != nil {
 		t.Fatalf("%v\n%s", err, bodyHTML(t, b.ctx))
