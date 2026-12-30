@@ -41,6 +41,7 @@ import (
 	remountboard "github.com/livetemplate/docs/examples/remount-board"
 	seatpicker "github.com/livetemplate/docs/examples/seat-picker"
 	notepad "github.com/livetemplate/docs/examples/shared-notepad"
+	slowpage "github.com/livetemplate/docs/examples/slow-page"
 	streamticker "github.com/livetemplate/docs/examples/stream-ticker"
 	"github.com/livetemplate/docs/examples/todos"
 	updatereadout "github.com/livetemplate/docs/examples/update-readout"
@@ -137,6 +138,12 @@ func main() {
 	// stream-ticker feeds a channel of prices into each page with
 	// livetemplate.Stream; one goroutine publishes to the feed.
 	mux.Handle("/apps/stream-ticker/", http.StripPrefix("/apps/stream-ticker", streamticker.Handler(
+		livetemplate.WithAllowedOrigins(allowedOrigins),
+	)))
+
+	// slow-page: Async in Mount loads a report of 3 seconds. Its docs page links to it and does not
+	// embed it, because the fetch of an embed is no browser: it waits for the report.
+	mux.Handle("/apps/slow-page/", http.StripPrefix("/apps/slow-page", slowpage.Handler(
 		livetemplate.WithAllowedOrigins(allowedOrigins),
 	)))
 

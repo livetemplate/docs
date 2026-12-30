@@ -203,6 +203,7 @@ func TestInspectVerdicts(t *testing.T) {
 		patterns + "realtime/server-push":     {click("startTimer", 3500*time.Millisecond)},
 		"/apps/live-dashboard/":               {chromedp.Sleep(2500 * time.Millisecond)},
 		"/apps/stream-ticker/":                {chromedp.Sleep(2500 * time.Millisecond)},
+		"/apps/slow-page/":                    {chromedp.Sleep(3500 * time.Millisecond)},
 		"/apps/login/": {
 			chromedp.SendKeys("#username", "ann", chromedp.ByQuery), chromedp.SendKeys("#password", "wrong", chromedp.ByQuery), chromedp.Click(`button[type="submit"]`, chromedp.ByQuery), chromedp.Sleep(500 * time.Millisecond),
 			chromedp.SetValue("#username", "ann", chromedp.ByQuery), chromedp.SetValue("#password", "secret", chromedp.ByQuery), chromedp.Click(`button[type="submit"]`, chromedp.ByQuery), chromedp.Sleep(1500 * time.Millisecond),

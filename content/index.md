@@ -174,6 +174,7 @@ layout: landing
     <a href="/cli/"><span class="link-t">Scaffolding</span><span class="link-g">generate an app from the command line</span></a>
     <a href="/recipes/pubsub"><span class="link-t">Real-time updates</span><span class="link-g">update all tabs and all users</span></a>
     <a href="/recipes/server-push"><span class="link-t">Loading states</span><span class="link-g">show progress during slow work</span></a>
+    <a href="/recipes/apps/slow-page"><span class="link-t">Slow page</span><span class="link-g">show the page before its slow data</span></a>
     <a href="/client/"><span class="link-t">Browser client</span><span class="link-g">the script that updates the page</span></a>
     <a href="/guides/observability"><span class="link-t">Observability</span><span class="link-g">metrics and tracing</span></a>
     <a href="/recipes/ui-patterns/"><span class="link-t">UI patterns</span><span class="link-g">one small example for each pattern</span></a>

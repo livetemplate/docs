@@ -116,13 +116,17 @@ func (c *TodoController) Mount(state TodoState, ctx *livetemplate.Context) (Todo
 
     if ctx.IsInitialMount() {
         // First page load only: not on POSTs, not on WebSocket connects.
-        state.Loading = true
+        c.Metrics.PageViews.Inc()
     }
     return state, nil
 }
 ```
 
-A `Mount` error on a page load answers with HTTP 500. `Mount` is also where a connection subscribes to a topic ([Sync across tabs and users](/recipes/pubsub)).
+The browser waits for `Mount`, so a slow query there holds the page. Put it into `Async`, and the page shows at once ([Slow Page](/recipes/apps/slow-page)).
+
+A `Mount` error on a page load answers with HTTP 500, and `ErrNotFound` with a 404.
+
+`Mount` is also where a connection subscribes to a topic ([Sync across tabs and users](/recipes/pubsub)). Return the error of `Subscribe`, and a user without the right gets a 403. Call `Subscribe` in each `Mount`, without a check of `ctx.IsInitialMount()`. A page load that skips it can show the data to a person without the right.
 
 <details class="more">
 <summary>Why not check ctx.Action() == ""</summary>
@@ -222,7 +226,7 @@ Give the controller a `Change` method and every input whose value comes from the
 ## Recipes and patterns
 
 - [Live Preview](/recipes/ui-patterns/realtime/live-preview): `Change()` updates the page as you type.
-- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading): load slow data after the page shows.
+- [Slow Page](/recipes/apps/slow-page): load slow data after the page shows.
 - [Login](/recipes/login/): sign-in as a controller action, with a push from `OnConnect`.
 - [Todos](/recipes/todos/): a controller backed by a database.
 

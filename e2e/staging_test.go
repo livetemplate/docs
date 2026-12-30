@@ -289,6 +289,7 @@ func TestSidebarWalk(t *testing.T) {
 		"/recipes/apps/upload-modes",
 		"/recipes/apps/seat-picker",
 		"/recipes/apps/file-tree",
+		"/recipes/apps/slow-page",
 		"/recipes/formnovalidate",
 		"/recipes/shared-notepad/",
 		"/recipes/login/",

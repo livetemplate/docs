@@ -262,10 +262,13 @@ What happens next depends on where `Mount` returned that error.
 
 | Where `Mount` ran | Result |
 |---|---|
-| HTTP GET | An HTTP 500. Skip the `Subscribe` when `ctx.IsInitialMount()` is true to avoid it. |
+| A page load, a form post or another HTTP request | The status 403 with the text `Forbidden`. The page and its data do not go out, and the server logs a warning with the topic. |
 | WebSocket connect | The connection stays open and the page renders. The client gets `{"type":"error","code":"topic_forbidden","topic":"room/42"}` and the server logs a warning. |
+| A link, a `Remount` or a tab sync on an open page | The browser loads the page again, so it shows the 403. |
 
-The client turns that message into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. The same event with the code `update_failed` has another cause: [an update failed](/reference/client-attributes#when-an-update-fails). Because the event does not bubble, listen on the wrapper, or on `document` in the capture phase:
+The check itself can fail, for example because its database is down. If the ACL function returns such an error, the status is 500, because the error says nothing about the right of the user. An error that wraps `ErrTopicForbidden` is a refusal with a reason, and gives the 403.
+
+The client turns the message `topic_forbidden` into an `lvt:error` event on the `[data-lvt-id]` wrapper, with `detail: {code, topic}`. The same event with the code `update_failed` has another cause: [an update failed](/reference/client-attributes#when-an-update-fails). Because the event does not bubble, listen on the wrapper, or on `document` in the capture phase:
 
 ```js
 document.addEventListener("lvt:error", (event) => {
@@ -308,9 +311,51 @@ func Async[S any, R any](
 - If the connection closes first, `apply` never runs.
 - Only the connection that called `Async` gets the second render. To reach the whole group, keep `ctx.Session()` in a variable and call `TriggerAction` inside `apply`.
 - `apply` has no `*Context`, so the second render cannot set a flash, write a cookie or redirect.
-- `Async` works in an action that arrived over the WebSocket. In `Mount`, `OnConnect`, an HTTP POST, an upload handler, or an action started by `Publish` or `TriggerAction`, the library logs a warning and drops the work.
+- If `apply` returns an error, the page shows it as the error of an action.
+- `Async` works in [`Mount`](#async-in-mount), in `OnConnect`, in an action that arrived over the WebSocket, and in the method for the end of an upload. In an action over HTTP, in `OnUpload`, or in an action that `Publish` or `TriggerAction` started, the library logs a warning and drops the work.
+- If the method returns an error, the work does not start.
 
-`{{.lvt.Pending}}` is `true` on the render that called `Async` and `false` on every other render. A render from another action while `work` is running sees `false`. Use a `Loading bool` field in the state when the indicator has to survive that.
+`{{.lvt.Pending}}` is `true` while at least one `Async` of the page runs. It becomes `false` with the last result, also after an error. If two parts of a page wait for different work, use a field of your own for each part.
+
+### Async in Mount
+
+```go include="/examples/slow-page/slow_page.go" region="mount"
+```
+
+The browser shows the page at once, and the data comes as an update. [Slow Page](/recipes/apps/slow-page) is this app with its template.
+
+`Mount` runs for the page load and again for the connection, but the work runs one time. You need no guard:
+
+| Who asks | What it gets |
+|---|---|
+| A browser, on `https` or on `localhost` | The page with `.lvt.Pending` true. The connection runs the work and brings the result. Without a WebSocket, the first request of the client does this |
+| A browser without JavaScript | The page with `.lvt.Pending` true, which loads itself again. The second page has the result |
+| A robot, `curl`, or a browser on an `http://` address other than `localhost` | The page with the result, after the work. The server cannot know such a browser from a robot, because the browser sends no `Sec-Fetch-Dest` header there. A browser then connects and runs the work one more time, and it keeps the data until then |
+| An action over HTTP | `Mount` runs with its work, and then the action. So the action has the data |
+
+In the last three rows the work is a part of `Mount`, so an error from `apply` gives the status 500. To show the error on the page, put it into a field and return `nil`, as the example does.
+
+`Mount` also runs again after a link, a `Remount` and a tab sync. Call `Async` each time that the page needs the data, because the last `Mount` decides:
+
+- After a link, the work of the page before ends, and `.lvt.Pending` is true until the new result.
+- After a `Remount` or a tab sync, the page keeps its old data until the new result comes, and `.lvt.Pending` stays false. The same is so after a break of the connection.
+- A `Mount` that does not call `Async` ends the work that runs.
+
+A result shows only if the state is the one from which the work started. If an action, a push or an upload ran during the work, the library drops the result and runs `Mount` one more time with the work inside. So the data on the page is never older than the state, and clicks wait during this second run.
+
+<details class="more">
+<summary>What a slow page must take care of</summary>
+
+- Decide in `Mount` itself about a 404, a redirect, a cookie and the title. The page is already out when the result comes.
+- Give the slow call the `context.Context` of `work`, and set a time limit. The library stops the work when the browser leaves, but it sets no limit.
+- `Mount` can run again after an action. If an action changes a value that `Mount` reads from the address, `Mount` must not put the old value back.
+- Hide or disable each button that needs the data while `.lvt.Pending` is true.
+- Do not call `Async` only if `ctx.IsInitialMount()` is true. A browser never runs this work.
+- Do not put a counter or the time into the state in `Mount`. Each `Mount` then changes the state, and runs the work itself while clicks wait.
+- The page needs the client script. Without it, a browser with JavaScript stays at "Loading".
+- A page with `.lvt.Pending` true has the header `Vary: Sec-Fetch-Dest, Referer, X-Lvt-Page`, because a robot gets a different page. A cache in front of the app must obey it.
+
+</details>
 
 ## Stream
 

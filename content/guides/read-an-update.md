@@ -73,6 +73,20 @@ tmpl := livetemplate.Must(livetemplate.New("app", livetemplate.WithInspect(rec))
 go func() { log.Fatal(http.ListenAndServe("127.0.0.1:8091", rec)) }()
 ```
 
+### The actions and the time of `Mount`
+
+The link "Show the actions and Mount" on this page opens two lists. The first one has each action method that a browser can send:
+
+| Column | What it says |
+|---|---|
+| Action | The name of the action. A script can send it, also if no button has this name |
+| WithActionGuard | If the handler checks each action with [`WithActionGuard`](/reference/api) |
+| When it ran, the page | `offered` if the page had a button, a form or an attribute for the action. `not offered (1 of 2 runs)` if a run came from a page without one. `did not run` if no browser sent it |
+
+Look at an action without a guard, and make sure that its method checks the right of the user. The list says what is there, and not if it is safe.
+
+The second list has the time of `Mount` for each handler, without the work of `Async`. A `Mount` that needed more than 100 ms has the mark `slow, without Async`. The browser waits for it, so move the slow call into [`Async`](/recipes/apps/slow-page).
+
 To look at an app that has this page already, run the example of LiveTemplate:
 
 ```bash

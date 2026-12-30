@@ -105,7 +105,7 @@ tmpl := livetemplate.Must(livetemplate.New("chat",
 ))
 ```
 
-The function runs once per `Subscribe` and gets the user's ID (`""` for anonymous visitors), so a room can check membership. A refused `Subscribe` returns `ErrTopicForbidden`. Return that error from `Mount`, and the user gets a failed page instead of a page that never updates.
+The function runs once per `Subscribe` and gets the user's ID (`""` for anonymous visitors), so a room can check membership. A refused `Subscribe` returns `ErrTopicForbidden`. Return that error from `Mount`. A user without the right then gets the status 403, and no data of the page. So the rule is also the access control of the page.
 
 <details class="more">
 <summary>Wildcards, open topics and publishing</summary>
@@ -113,7 +113,8 @@ The function runs once per `Subscribe` and gets the user's ID (`""` for anonymou
 - Wildcards. A `*` segment matches exactly one segment, so `room/*` matches `room/42` but not `room/42/chat`. The ACL sees the literal `room/*`, not each room. Wildcards are for `Subscribe` only. `Publish` needs a concrete topic.
 - Open topics: `WithOpenTopics()` admits every topic. It and `WithTopicACL` cannot both be set. `New` returns an error.
 - Publishing runs no ACL. The ACL decides who receives. Any action can publish to any valid topic.
-- A refusal in `Mount` on the first page load shows as an HTTP 500.
+- If the rule returns an error of its own, for example because its database is down, the status is 500 and not 403.
+- [A refused `Subscribe`](/reference/api#a-refused-subscribe) says what an open page does.
 
 </details>
 

@@ -1,6 +1,6 @@
 ---
 title: "App Recipes"
-description: "Runnable LiveTemplate apps: a reading list, chat, a seat picker, todos, login, a notepad, a file tree and two upload apps."
+description: "Runnable LiveTemplate apps: a reading list, chat, a seat picker, todos, login, a notepad, a slow page, a file tree and two upload apps."
 ---
 
 # App Recipes
@@ -21,6 +21,11 @@ Whole apps you can run, each with its source in [`examples/`](https://github.com
 - [Todos](/recipes/todos/): a database, sign-in, a modal and toasts.
 - [Login](/recipes/login/): cookie sessions.
 - [Shared Notepad](/recipes/shared-notepad/): notes per user, behind BasicAuth.
+
+## Slow data
+
+- [Slow Page](/recipes/apps/slow-page): the page shows at once, and its report comes 3 seconds later.
+
 ## Templates
 
 - [File Tree](/recipes/apps/file-tree): a template that calls itself.

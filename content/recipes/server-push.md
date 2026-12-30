@@ -31,11 +31,20 @@ Type a name and press the button.
 - The connection closing cancels it: `work` gets a `context.Context` that ends when the connection closes, and `apply` then never runs.
 - `apply` sees the latest state, including edits from actions that ran while `work` did. Change only the fields it owns.
 - Only the connection that clicked re-renders. For the session's other tabs, take `session := ctx.Session()` in the action and call `session.TriggerAction` from `apply` ([below](#pushing-from-a-goroutine)).
-- Only action handlers can use it. The library ignores and logs `Async` in `Mount`, in `OnConnect`, and in an action that a `Publish` or `TriggerAction` started.
-- It needs a WebSocket. Over plain HTTP the work is dropped, and the page shows only what the action itself changed ([Transports and no JavaScript](/recipes/progressive-enhancement/)).
+- It works in actions, in `Mount` and in `OnConnect`. The library ignores and logs `Async` in an action that a `Publish` or `TriggerAction` started.
+- In an action, it needs a WebSocket. Without one the work is dropped, and the page shows only what the action itself changed ([Transports and no JavaScript](/recipes/progressive-enhancement/)). In `Mount`, it works without a WebSocket too ([below](#slow-data-when-the-page-opens)).
 - `apply` has no `*Context`, so it cannot set a flash, a cookie or a redirect. Use two actions and `TriggerAction` for that, as [Async operations](/recipes/ui-patterns/loading/async-operations) does.
 
 </details>
+
+## Slow data when the page opens
+
+Call `Async` in `Mount`. The browser shows the page at once, and the report comes 3 seconds later:
+
+```go include="/examples/slow-page/slow_page.go" region="mount"
+```
+
+[Slow Page](/recipes/apps/slow-page) has the full app, with an error, a "Try again" and a page without JavaScript.
 
 ## Pushing from a goroutine
 
@@ -113,7 +122,8 @@ Use a stream when each page has its own source, such as a filter or an account. 
 |---|---|
 | A click, with one result for the same tab | `Async`, with `{{.lvt.Pending}}` in the template |
 | A click, and the result needs a flash, a cookie or a redirect | Two actions: start a goroutine, finish with `TriggerAction` |
-| `Mount`, `OnConnect`, a timer or a webhook, for one session | `session.TriggerAction` from a goroutine |
+| `Mount`, for slow data of the page | `Async`, with `{{.lvt.Pending}}` in the template |
+| `OnConnect`, a timer or a webhook, for one session | `session.TriggerAction` from a goroutine |
 | A click, with progress reported more than once | `session.TriggerAction` from a goroutine, once per step |
 | Background work for many sessions | `Subscribe` to a topic in `Mount`, `handler.Publish` from the goroutine |
 | A source of events for each page, such as a channel | `livetemplate.Stream` in `Mount` |
@@ -128,7 +138,7 @@ Use a stream when each page has its own source, such as a filter or an account. 
 
 - [Async Operations](/recipes/ui-patterns/loading/async-operations): a loading, success and error state for a slow call.
 - [Progress Bar](/recipes/ui-patterns/loading/progress-bar): a server-driven bar, one `TriggerAction` per step.
-- [Lazy Loading](/recipes/ui-patterns/loading/lazy-loading): load slow data after the page shows.
+- [Slow Page](/recipes/apps/slow-page): load slow data after the page shows, with an error and "Try again".
 - [Login](/recipes/login/): `OnConnect` pushes a welcome message with `TriggerAction`.
 
 ## Reference

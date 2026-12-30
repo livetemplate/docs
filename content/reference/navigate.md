@@ -49,10 +49,10 @@ The same `Mount` serves the page load and the navigate.
 | `ctx.IsInitialMount()` | `false` |
 | `ctx.IsNewConnect()`, `ctx.IsReconnect()` | The values this WebSocket got at connect. A navigate does not change them |
 | `ctx.Publish` | Works, and reaches subscribers after `Mount` returns |
-| `livetemplate.Async` | Ignored, with a warning in the server log |
+| `livetemplate.Async` | Works. The slow work of the page before ends, and `.lvt.Pending` is true until the new result ([Async in Mount](/reference/api#async-in-mount)) |
 | `ctx.Redirect`, `ctx.SetCookie` | Return `ErrNoHTTPContext`. There is no HTTP response to write to |
 
-Work behind `ctx.IsInitialMount()` runs once per page load ([Controller and state](/reference/controller-pattern#mount)). Everything outside it runs on each navigate, so keep `Mount` cheap.
+Work behind `ctx.IsInitialMount()` runs once per page load ([Controller and state](/reference/controller-pattern#mount)). Everything outside it runs on each navigate, so keep `Mount` cheap and put a slow call into `Async`.
 
 ## What the server does next
 
@@ -60,9 +60,10 @@ Work behind `ctx.IsInitialMount()` runs once per page load ([Controller and stat
 |---|---|
 | No error | Saves the state, then sends the values that changed ([How a page updates](/getting-started/mental-model)) |
 | `FieldError` or `MultiError` | Keeps the old state and renders with those field errors |
+| `ErrNotFound`, or the error of a refused [`Subscribe`](/reference/api#a-refused-subscribe) | The browser loads the page again, and shows the 404 or the 403 |
 | Any other error | Keeps the old state and renders with a general error ([Validation and errors](/reference/error-handling)) |
 
-- `Mount` cannot refuse a navigate. After an error the address bar shows the new query and the page shows the old state.
+- After any other error, the address bar shows the new query and the page shows the old state.
 - Flash messages stay. A flash set before the navigate is still there after it, until its [lifecycle](/reference/error-handling#flash-message-lifecycle) clears it.
 - No controller method: `__navigate__` is a reserved name. A method called `Navigate` has nothing to do with it.
 - WebSocket only. An HTTP POST carrying `__navigate__` gets a 400.

@@ -22,7 +22,7 @@ The server saves the tagged fields to the session store under the group ID, and 
 | Action a `ctx.Publish` delivers to a connection | Saved if the action returns no error | Kept until the connection closes |
 | An action in another tab of the group changed a `sync` field | Those with the `sync` word replaced with the saved ones, before `Mount`. The others kept. | Kept, then `Mount` runs |
 | `TriggerAction` | Saved once per group, after the action has run on each connection | Kept until the connection closes |
-| `ctx.Async` result | Saved if the apply function returns no error | Kept until the connection closes |
+| `livetemplate.Async` result | Saved if the apply function returns no error | Kept until the connection closes |
 | Upload completion action | Saved if the action returns no error | Kept until the connection closes |
 
 When an action returns an error, the server drops the state the action returned and saves nothing.

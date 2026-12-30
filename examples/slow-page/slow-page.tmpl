@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Monthly report</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="stylesheet" href="{{lvtClientStyleURL}}">
+    <script defer src="{{lvtClientScriptURL}}"></script>
+</head>
+<body>
+    <main class="container">
+        <h1>Monthly report</h1>
+        <nav>
+            <ul>
+                {{range .Months}}<li data-key="{{.}}"><a href="?month={{.}}" {{if eq . $.Month}}aria-current="page"{{end}}>{{.}}</a></li>{{end}}
+            </ul>
+        </nav>
+        {{if .lvt.Pending}}
+        <p aria-busy="true">Loading the report</p>
+        {{else if .Failed}}
+        <p role="alert">The report did not load.</p>
+        <a role="button" href="?month={{.Month}}&amp;try={{.NextTry}}">Try again</a>
+        {{else}}
+        <p id="report">{{.Report.Visitors}} visitors, {{.Report.Orders}} orders</p>
+        {{end}}
+    </main>
+</body>
+</html>
