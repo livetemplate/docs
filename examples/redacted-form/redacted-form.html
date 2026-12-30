@@ -14,7 +14,7 @@
         <h1>Preview mode — field redaction</h1>
         <p>
             The <strong>passport number</strong> below is redacted: it lives only
-            in your browser's localStorage and is never sent to the server. The
+            in your browser's sessionStorage and is never sent to the server. The
             <strong>note</strong> is an ordinary field for contrast.
         </p>
 
@@ -23,9 +23,9 @@
         <form>
             <label for="passport">Passport number (redacted)
                 {{/* data-lvt-redact: the client persists this input's value to
-                     localStorage and replaces it with a sentinel in the payload.
+                     sessionStorage and replaces it with a sentinel in the payload.
                      The server renders no value attribute — the client fills
-                     .value from localStorage on each render. */}}
+                     .value from sessionStorage on each render. */}}
                 <input type="text" id="passport" name="passport"
                        data-lvt-redact="passport"
                        placeholder="e.g. X1234567" autocomplete="off">
@@ -42,7 +42,7 @@
         <article>
             <header>What the browser shows</header>
             {{/* lvt.Redact emits an empty <span data-lvt-redact="passport">; the
-                 client fills its textContent from localStorage before painting, so
+                 client fills its textContent from sessionStorage before painting, so
                  you see your own number here even though the server never had it. */}}
             <p id="echo-passport">Passport on file: <strong>{{.lvt.Redact "passport"}}</strong></p>
             <p id="echo-note">Note on file: <strong>{{.Note}}</strong></p>

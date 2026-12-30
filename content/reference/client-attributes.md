@@ -295,7 +295,7 @@ A native `<dialog>` opened with `showModal()` already traps focus. `lvt-focus-tr
 | `data-*` | an element with `lvt-on:`, or a button | travels with the action as data |
 | `data-confirm="text"` | a button, a link, a form, or an element with `lvt-on:click` | asks the user before the action. See [Ask before an action](#ask-before-an-action). |
 | `data-lvt-target` | an element with `lvt-el:` | names the element to act on: `#id` or `closest:selector` |
-| `data-lvt-redact="field"` | an input | keeps the value in the browser's `localStorage` and sends the server a placeholder. See [Redacted fields](#redacted-fields). |
+| `data-lvt-redact="field"` | an input | keeps the value in the browser's `sessionStorage` and sends the server a placeholder. See [Redacted fields](#redacted-fields). |
 | `data-lvt-loading-debounce-ms` | `<body>` | shows the loading bar when an action takes longer than that many milliseconds |
 | `data-lvt-heartbeat-ms` | the wrapper or `<body>` | sets the WebSocket ping interval. `0` turns it off, the minimum is `1000` and the default is `20000`. |
 

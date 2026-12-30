@@ -10,13 +10,13 @@
 // Docker) is unavailable, so it degrades gracefully off the dev box.
 //
 // What it proves:
-//   - The raw passport value is written to browser localStorage and NEVER
+//   - The raw passport value is written to browser sessionStorage and NEVER
 //     appears in any WebSocket frame the browser sends — only a
 //     {redacted:true,field:"passport"} sentinel does.
 //   - The server-side state reflects "provided, value never received".
 //   - A non-redacted field (note) round-trips its real value normally.
 //   - On render, the lvt.Redact span data-lvt-redact="passport" is filled back from
-//     localStorage so the user sees their own value.
+//     sessionStorage so the user sees their own value.
 //
 // Per project E2E standards the test captures browser console logs, server
 // stderr, WebSocket frames, rendered HTML, and a screenshot on the run.
@@ -205,7 +205,7 @@ func TestRedactedForm_E2E(t *testing.T) {
 
 	url := e2etest.GetChromeTestURL(serverPort)
 	var serverPassportHTML, echoPassportHTML, serverNoteHTML string
-	var localStorageDump string
+	var sessionStorageDump string
 	var screenshot []byte
 
 	err = chromedp.Run(ctx,
@@ -218,11 +218,11 @@ func TestRedactedForm_E2E(t *testing.T) {
 		chromedp.SendKeys(`#note`, "hello world", chromedp.ByQuery),
 		chromedp.Click(`button[type="submit"]`, chromedp.ByQuery),
 		chromedp.Sleep(1500*time.Millisecond),
-		// Read back rendered state + localStorage.
+		// Read back rendered state + sessionStorage.
 		chromedp.OuterHTML(`#server-passport`, &serverPassportHTML, chromedp.ByQuery),
 		chromedp.OuterHTML(`#server-note`, &serverNoteHTML, chromedp.ByQuery),
 		chromedp.OuterHTML(`#echo-passport`, &echoPassportHTML, chromedp.ByQuery),
-		chromedp.Evaluate(`JSON.stringify(Object.fromEntries(Object.entries(localStorage)))`, &localStorageDump),
+		chromedp.Evaluate(`JSON.stringify(Object.fromEntries(Object.entries(sessionStorage)))`, &sessionStorageDump),
 		chromedp.FullScreenshot(&screenshot, 90),
 		// Type into the redacted field again and fire its change event. A
 		// client that wires change events or reports pending input must still
@@ -247,7 +247,7 @@ func TestRedactedForm_E2E(t *testing.T) {
 		for _, l := range consoleLogs {
 			t.Logf("  %s", l)
 		}
-		t.Logf("--- localStorage ---\n%s", localStorageDump)
+		t.Logf("--- sessionStorage ---\n%s", sessionStorageDump)
 		t.Logf("--- #server-passport ---\n%s", serverPassportHTML)
 		t.Logf("--- #echo-passport ---\n%s", echoPassportHTML)
 	}
@@ -309,7 +309,7 @@ func TestRedactedForm_E2E(t *testing.T) {
 	}
 
 	// 5. The lvt.Redact <span data-lvt-redact="passport"> echo was filled from
-	//    localStorage (textContent), so the user sees their own value even though
+	//    sessionStorage (textContent), so the user sees their own value even though
 	//    the server emitted an empty marked span. The attribute being the trust
 	//    signal — not a free token — is what prevents user-posted content from
 	//    triggering substitution.
@@ -322,9 +322,9 @@ func TestRedactedForm_E2E(t *testing.T) {
 		t.Errorf("echo-passport = %q; expected the server-emitted data-lvt-redact span", echoPassportHTML)
 	}
 
-	// 6. localStorage holds the raw value under a redact-scoped key.
-	if !strings.Contains(localStorageDump, rawPassport) {
+	// 6. sessionStorage holds the raw value under a redact-scoped key.
+	if !strings.Contains(sessionStorageDump, rawPassport) {
 		dumpDiag()
-		t.Errorf("localStorage does not hold the passport value: %s", localStorageDump)
+		t.Errorf("sessionStorage does not hold the passport value: %s", sessionStorageDump)
 	}
 }

@@ -1,6 +1,6 @@
 // Package redactedform demonstrates Preview-mode field redaction: an app can
 // let a visitor fill sensitive fields whose values stay in the browser's
-// localStorage and never reach the server.
+// sessionStorage and never reach the server.
 //
 // Two framework pieces make this work, both exercised here:
 //
@@ -8,15 +8,15 @@
 //     placeholder token. The server-side State only ever holds these tokens for
 //     redacted fields, never the real values.
 //   - The TypeScript client, on an input tagged data-lvt-redact="field",
-//     persists the typed value to localStorage and swaps it for a redact
+//     persists the typed value to sessionStorage and swaps it for a redact
 //     sentinel ({redacted:true,field}) in the outgoing action payload; on each
-//     render it substitutes the localStorage value back into the input and into
+//     render it substitutes the sessionStorage value back into the input and into
 //     any [[field]] token in page content, before the DOM patch is applied.
 //
 // The demo: a two-field form (passport number + a non-sensitive note). The
 // passport field is redacted; the note is a normal field. A live echo area
 // shows the redacted value via {{.lvt.Redact}} so you can see the client
-// substituting it back from localStorage. Whatever the server actually holds is
+// substituting it back from sessionStorage. Whatever the server actually holds is
 // shown verbatim in the "server sees" panel — for the passport that's the
 // "[[passport]]" token, proving the raw value never left the browser.
 package redactedform
