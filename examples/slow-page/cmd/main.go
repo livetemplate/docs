@@ -42,7 +42,6 @@ func main() {
 			"https://livetemplate-docs-staging.fly.dev",
 			"http://localhost:8080",
 			"http://localhost:8084",
-			"http://devbox:8084",
 		}))
 	}
 
