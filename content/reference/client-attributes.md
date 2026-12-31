@@ -199,7 +199,7 @@ Durations are milliseconds and the threshold is pixels.
 | `lvt-form:preserve` | `<form>` | keeps the inputs after a successful action |
 | `lvt-form:disable-with="text"` | the submit button, or a `<button name>` outside a form | disables the button and shows the text until the response arrives ([Pay Once](/recipes/ui-patterns/forms/pay-once)) |
 | `lvt-form:no-intercept` | `<form>` | hands the form back to the browser. `Change()` skips its fields too. |
-| `lvt-nav:no-intercept` | `<a>` | lets the browser load the page, also if only the query changes. The browser does not fetch this page before the click |
+| `lvt-nav:no-intercept` | `<a>` | lets the browser load the page, also if only the query changes |
 
 A form resets after a successful action unless it has `lvt-form:preserve`. [Validation and errors](/reference/error-handling) covers the errors.
 

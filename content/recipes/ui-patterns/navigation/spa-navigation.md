@@ -41,8 +41,6 @@ Without an open WebSocket, the browser also loads a link that changes only the q
 
 A click with Ctrl or Cmd opens a new tab. If the browser must load a link with a new query, add `lvt-nav:no-intercept`.
 
-Chrome and Edge fetch the page of a link when the mouse button goes down. So [a link must not change data](/reference/navigate#a-link-to-a-different-path).
-
 </details>
 
 ## Handler & state
