@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -86,10 +87,9 @@ func main() {
 	initialState := &DialogState{}
 
 	tmpl := livetemplate.Must(livetemplate.New("dialog-patterns"))
-	liveHandler := tmpl.Handle(controller, livetemplate.AsState(initialState))
 
 	mux := http.NewServeMux()
-	mux.Handle("/", liveHandler)
+	mux.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -121,19 +121,16 @@ func main() {
 	if shutdownTimeout == 0 {
 		shutdownTimeout = 30 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	// The pages come first, because server.Shutdown does not wait for a WebSocket.
+	// A form over HTTP can start until they are closed, so the server has 5 seconds more.
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout+5*time.Second)
 	defer cancel()
+	pagesCtx, pagesCancel := context.WithTimeout(ctx, shutdownTimeout)
+	defer pagesCancel()
 
-	slog.Info("Shutting down HTTP server...")
-	if err := server.Shutdown(ctx); err != nil {
-		slog.Error("HTTP shutdown error", "error", err)
-	}
-
-	if s, ok := liveHandler.(interface{ Shutdown(context.Context) error }); ok {
-		slog.Info("Shutting down WebSocket connections...")
-		if err := s.Shutdown(ctx); err != nil {
-			slog.Error("LiveHandler shutdown error", "error", err)
-		}
+	slog.Info("Shutting down...")
+	if err := errors.Join(livetemplate.Shutdown(pagesCtx), server.Shutdown(ctx)); err != nil {
+		slog.Error("Shutdown error", "error", err)
 	}
 
 	slog.Info("Shutdown complete")
