@@ -4,7 +4,7 @@ title: "Navigate"
 
 # Navigate
 
-A link to the same path with a different query string does not reload the page. The client sends a `__navigate__` message over the open WebSocket, and the server runs `Mount` again with the link's query. [SPA navigation](/recipes/ui-patterns/navigation/spa-navigation) shows it running.
+A click on a link to the same path with a different query string does not reload the page. The client sends a `__navigate__` message over the open WebSocket, and the server runs `Mount` again with the link's query. [SPA navigation](/recipes/ui-patterns/navigation/spa-navigation) shows it running.
 
 ## When the client sends it
 
@@ -23,11 +23,18 @@ The client only looks at links inside the app's wrapper element.
 | Click: only a different `#hash` | Nothing. The browser scrolls |
 | Click: different path | Leaves the link to the browser, which [loads the page](#a-link-to-a-different-path) |
 | Click: same path, WebSocket not open or HTTP-only mode | Leaves the link to the browser |
-| Back or Forward between two queries of the same path, WebSocket open | Sends `__navigate__` |
+| Back or Forward to a different query of the same path | [Loads the page](#back-and-forward) |
+| Back or Forward to a different `#hash` only | Nothing. The browser scrolls |
 | Back or Forward to a different path | Nothing. The browser shows the page |
 | Click with Ctrl, Cmd, Shift or Alt | Leaves the link to the browser. Ctrl or Cmd opens a new tab |
 | Click that a [script of the page cancelled](/reference/client-attributes#cancel-a-click-with-a-script), or No to [`data-confirm`](/reference/client-attributes#ask-before-an-action) | Nothing |
 | Another origin, `target` other than `_self`, `download`, `mailto:` and other non-HTTP links, [`lvt-nav:no-intercept`](/reference/client-attributes) | Leaves the link to the browser |
+
+## Back and Forward
+
+Back to a different query loads the page, because the state of the open page can have more than the new address says. For example, `Mount` reads `q` only if the address has it. After Back from `?q=shoes` to the address without a query, the page then starts without a search. The page keeps its scroll position, but typed text and open dialogs go away.
+
+If a save still waits for its answer, the client first waits for it, but at most 1 second.
 
 ## A link to a different path
 
@@ -35,9 +42,11 @@ The browser loads the page. Back then shows the old page at its scroll position.
 
 A page without LiveTemplate can come back with the data of the user before, after a sign-in or a sign-out. To prevent this, send the header `Cache-Control: no-store` with each private page. The sign-in and the sign-out must change the login cookie. A LiveTemplate page needs no header. It asks the server again as soon as it comes back, and shows the old data only for that moment.
 
-**A link must not change data.** The browser, or a [speculation rule](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) of your app, can load a page that nobody opens. `Mount` then runs too. Use a form with `method="post"` to change data.
+**A link must not change data.** The browser, or a [speculation rule](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) of your app, can load a page that nobody opens. Use a form with `method="post"` to change data.
 
-If a flash waits, or if the state has a field with `lvt:"persist"`, the server answers such an early request with the status 503. The browser then loads the page at the click. In a log, this 503 is no error.
+LiveTemplate answers such an early request with the status 503, and `Mount` does not run. The browser then loads the page at the click. In a log, this 503 is no error. So a rule of your app does not make a LiveTemplate page faster.
+
+A page without LiveTemplate can still load early. If the user signs in or out before the click, the browser can show the page from before. To prevent this, leave private pages out of your rule, or answer a request with `Sec-Purpose: prefetch` with 503 too.
 
 ## What Mount sees
 

@@ -1,7 +1,7 @@
 {{define "content"}}
 <article>
     <h3>URL-Preserved Filters</h3>
-    <p><small>Filter state lives in the URL. SPA link clicks update history; direct-loading a bookmark restores the view. Mount() reads query params.</small></p>
+    <p><small>Filter state lives in the URL. SPA link clicks update history; a bookmark, Back and Forward load the page with the filters of the address. Mount() reads query params.</small></p>
     <p><small>Current: status=<code>{{.Status}}</code>, sort=<code>{{.Sort}}</code></small></p>
     <nav>
         <ul>

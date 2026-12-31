@@ -1986,6 +1986,18 @@ func TestURLFilters(t *testing.T) {
 		}
 	})
 
+	t.Run("Back_Shows_All", func(t *testing.T) {
+		err := chromedp.Run(ctx,
+			chromedp.Evaluate(`history.back()`, nil),
+			e2etest.WaitFor(`location.search === ""`, 5*time.Second),
+			e2etest.WaitForCount(`tbody tr[data-key]`, 12, 5*time.Second),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+		)
+		if err != nil {
+			t.Fatalf("Back to the address without a filter: %v", err)
+		}
+	})
+
 	t.Run("Bookmarkable_Reload", func(t *testing.T) {
 		// Direct navigate to a filtered URL (simulates bookmark reload).
 		err := chromedp.Run(ctx,
@@ -2975,6 +2987,21 @@ func TestTabs(t *testing.T) {
 		}
 	})
 
+	t.Run("Back_Shows_The_First_Tab", func(t *testing.T) {
+		err := chromedp.Run(ctx,
+			chromedp.Navigate(url),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+			chromedp.Click(`a[href="?tab=activity"]`, chromedp.ByQuery),
+			e2etest.WaitForText(`section h4`, "Activity", 3*time.Second),
+			chromedp.Evaluate(`history.back()`, nil),
+			e2etest.WaitFor(`location.search === ""`, 5*time.Second),
+			e2etest.WaitForText(`section h4`, "Overview", 5*time.Second),
+		)
+		if err != nil {
+			t.Fatalf("Back to the address without a tab: %v", err)
+		}
+	})
+
 	t.Run("Direct_URL_Load_Activates_Tab", func(t *testing.T) {
 		err := chromedp.Run(ctx,
 			chromedp.Navigate(url+"?tab=settings"),
@@ -3054,6 +3081,18 @@ func TestSPANavigation(t *testing.T) {
 		}
 		if hits != 0 {
 			t.Errorf("Same-pathname step update should use WebSocket __navigate__, got %d HTTP hits", hits)
+		}
+	})
+
+	t.Run("Back_Shows_The_First_Step", func(t *testing.T) {
+		err := chromedp.Run(ctx,
+			chromedp.Evaluate(`history.back()`, nil),
+			e2etest.WaitFor(`location.search === ""`, 5*time.Second),
+			e2etest.WaitForText(`section p strong`, "Step 1 of 3", 5*time.Second),
+			e2etest.WaitForWebSocketReady(5*time.Second),
+		)
+		if err != nil {
+			t.Fatalf("Back to the address without a step: %v", err)
 		}
 	})
 

@@ -23,7 +23,7 @@ The filter and sort links write the choice into the URL, so a bookmark or a relo
 ```go include="/examples/patterns/state_search.go" region="url-filters-state"
 ```
 
-A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward re-run [`Mount`](/reference/controller-pattern#mount).
+A value outside the allowlists keeps the current one, so a stale bookmark still renders. Back and Forward [load the page again](/reference/navigate#back-and-forward), so it shows only the filters in the address.
 
 ## When to use
 

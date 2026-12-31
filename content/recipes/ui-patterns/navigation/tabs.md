@@ -15,7 +15,7 @@ Each tab is a link to `?tab=…`, and the server renders the panel the URL names
 ```html include="/examples/patterns/templates/navigation/tabs.tmpl"
 ```
 
-[SPA Navigation](/recipes/ui-patterns/navigation/spa-navigation) covers how same-path links update the page.
+[SPA Navigation](/recipes/ui-patterns/navigation/spa-navigation) covers how same-path links update the page. Back [loads the page](/reference/navigate#back-and-forward) of the tab before.
 
 ## Handler & state
 

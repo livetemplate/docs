@@ -32,7 +32,7 @@ flowchart TD
     class mount server
 ```
 
-Both ways add the new address to the history.
+Both ways add the new address to the history. Back and Forward [load the page](/reference/navigate#back-and-forward) of the address.
 
 <details class="more">
 <summary>Edge cases</summary>
