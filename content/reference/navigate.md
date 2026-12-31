@@ -61,7 +61,7 @@ Sec-Purpose: prefetch
 Sec-Speculation-Tags: "lvt"
 ```
 
-The number is then a little too high, because some users press a link and do not open it.
+The second header comes from version 136 of Chrome and Edge on. The number is a little too high, because some users press a link and do not open it.
 
 **A Content Security Policy** stops the early fetch, if your scripts have no nonce. The browser writes this to its console, and loads the page at the click. Add `'inline-speculation-rules'` to `script-src` to permit it.
 
