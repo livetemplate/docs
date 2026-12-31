@@ -50,6 +50,10 @@ A page without LiveTemplate can come back with the data of the user before, afte
 
 LiveTemplate answers such an early request with the status 503, and `Mount` does not run. The browser then loads the page at the click. In a log, this 503 is no error. So a rule of your app does not make a LiveTemplate page faster.
 
+A middleware that writes the header `Vary` must add its value and keep the one of LiveTemplate. Else the browser can show the 503 at the click.
+
+If a script of your app takes over each navigation with `event.intercept()`, it must also load the page of a link that changes the query.
+
 If a proxy removes the headers `Sec-Purpose` or `Sec-Fetch-Dest`, LiveTemplate cannot see that a request is early. The same is true for a prerendered page over plain HTTP, but not on `localhost`. The page can then show the user from before for a moment, until it connects. To prevent this, let the proxy pass both headers, and use HTTPS.
 
 A page without LiveTemplate can still load early. If the user signs in or out before the click, the browser can show the page from before. To prevent this, leave private pages out of your rule, or answer a request with `Sec-Purpose: prefetch` with 503 too.
