@@ -48,11 +48,15 @@ If a link with a different address signs the user out, add `rel="nofollow"`:
 <a href="/bye" rel="nofollow">Sign out</a>
 ```
 
-**Your own sign-out handler** tells the browser to forget the pages that it fetched for the old user. `ctx.EndSession()` over HTTP and `CookieAuthenticator.SignOut` do this for you:
+**Your own sign-in and sign-out handlers** tell the browser to forget the pages that it fetched for the user before. `ctx.EndSession()` over HTTP and `SignIn` and `SignOut` of `CookieAuthenticator` do this for you:
 
 ```go
 w.Header().Add("Clear-Site-Data", `"prefetchCache"`)
 ```
+
+**Some pages load at the click.** The server answers the early fetch with the status 503, if a flash waits, if the state has a field with `lvt:"persist"`, or if `Mount` sets a cookie. In a log, this 503 is no error.
+
+A link to a plain `http.Handler` that sets a cookie needs `rel="nofollow"`.
 
 **To count page views on the server**, count this fetch too. If the user opens the fetched page, no second request comes. The fetch has these headers:
 
@@ -63,7 +67,7 @@ Sec-Speculation-Tags: "lvt"
 
 The second header comes from version 136 of Chrome and Edge on. The number is a little too high, because some users press a link and do not open it.
 
-**A Content Security Policy** stops the early fetch, if your scripts have no nonce. The browser writes this to its console, and loads the page at the click. Add `'inline-speculation-rules'` to `script-src` to permit it.
+**A Content Security Policy** stops the early fetch, if your scripts have no nonce. The browser writes this to its console, and loads the page at the click. Add `'inline-speculation-rules'` to `script-src` to permit it. Without it, a policy with `report-uri` or `report-to` sends one more report for each page.
 
 ## What Mount sees
 
