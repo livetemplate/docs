@@ -32,7 +32,7 @@ The client only looks at links inside the app's wrapper element.
 
 ## Back and Forward
 
-Back to a different query loads the page, because the state of the open page can have more than the new address says. For example, `Mount` reads `q` only if the address has it. After Back from `?q=shoes` to the address without a query, the page then starts without a search. The page keeps its scroll position, but typed text and open dialogs go away.
+Back to a different query loads the page, because the state of the open page can have more than the new address says. For example, `Mount` reads `q` only if the address has it. After Back from `?q=shoes` to the address without a query, the page then starts without a search. The page keeps its scroll position, or shows the part after `#` if the address has one. Typed text and open dialogs go away.
 
 If a save still waits for its answer, the client first waits for it, but at most 1 second.
 
