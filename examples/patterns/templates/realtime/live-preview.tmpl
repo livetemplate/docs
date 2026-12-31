@@ -1,7 +1,7 @@
 {{define "content"}}
 <article>
     <h3>Live Preview</h3>
-    <p><small>When the controller has a <code>Change()</code> method, the framework auto-binds it to <code>input</code>/<code>change</code> events on form fields with a 300ms debounce — no <code>lvt-on:input</code> attribute needed. The handler reads <code>ctx.GetString("input")</code> and updates <code>state.Preview</code> only; writing back to <code>state.Input</code> would patch the input's <code>value</code> attribute mid-typing and reset the cursor.</small></p>
+    <p><small>When the controller has a <code>Change()</code> method, the framework auto-binds it to <code>input</code>/<code>change</code> events on form fields with a 300ms debounce — no <code>lvt-on:input</code> attribute needed. The handler reads <code>ctx.GetString("input")</code> and updates <code>state.Preview</code> only, because <code>state.Input</code> is the saved value.</small></p>
 
     <form method="POST">
         <label for="live-input">Name</label>
