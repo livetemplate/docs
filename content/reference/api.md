@@ -353,7 +353,7 @@ A result shows only if the state is the one from which the work started. If an a
 - Do not call `Async` only if `ctx.IsInitialMount()` is true. A browser never runs this work.
 - Do not put a counter or the time into the state in `Mount`. Each `Mount` then changes the state, and runs the work itself while clicks wait.
 - The page needs the client script. Without it, a browser with JavaScript stays at "Loading".
-- A page with `.lvt.Pending` true has the header `Vary: Sec-Fetch-Dest, Referer, X-Lvt-Page`, because a robot gets a different page. A cache in front of the app must obey it.
+- A page with `.lvt.Pending` true has the header `Vary: Sec-Fetch-User, Sec-Fetch-Dest, Referer, X-Lvt-Page`, because a robot gets a different page. A cache in front of the app must obey it.
 
 </details>
 

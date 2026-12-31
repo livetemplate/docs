@@ -20,7 +20,7 @@
         <p aria-busy="true">Loading the report</p>
         {{else if .Failed}}
         <p role="alert">The report did not load.</p>
-        <a role="button" href="?month={{.Month}}&amp;try={{.NextTry}}">Try again</a>
+        <a role="button" href="?month={{.Month}}">Try again</a>
         {{else}}
         <p id="report">{{.Report.Visitors}} visitors, {{.Report.Orders}} orders</p>
         {{end}}

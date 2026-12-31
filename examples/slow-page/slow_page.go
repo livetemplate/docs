@@ -3,6 +3,7 @@ package slowpage
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/livetemplate/livetemplate"
@@ -13,7 +14,6 @@ type State struct {
 	Month  string
 	Report Report
 	Failed bool
-	Try    int
 }
 
 // Report has the numbers of one month.
@@ -21,7 +21,7 @@ type Report struct {
 	Visitors, Orders int
 }
 
-type loader func(ctx context.Context, month string, try int) (Report, error)
+type loader func(ctx context.Context, month string) (Report, error)
 
 // Controller has the slow call.
 type Controller struct{ Load loader }
@@ -30,13 +30,13 @@ type Controller struct{ Load loader }
 // Mount asks for the report of the month in the address. The page shows before the report is
 // there.
 func (c *Controller) Mount(s State, ctx *livetemplate.Context) (State, error) {
-	s.Month, s.Try = ctx.GetString("month"), ctx.GetInt("try")
+	s.Month = ctx.GetString("month")
 	if _, ok := reports[s.Month]; !ok {
 		s.Month = "October"
 	}
-	month, try := s.Month, s.Try
+	month := s.Month
 	livetemplate.Async(ctx,
-		func(ctx context.Context) (Report, error) { return c.Load(ctx, month, try) },
+		func(ctx context.Context) (Report, error) { return c.Load(ctx, month) },
 		func(s State, report Report, err error) (State, error) {
 			s.Report, s.Failed = report, err != nil
 			return s, nil
@@ -44,9 +44,6 @@ func (c *Controller) Mount(s State, ctx *livetemplate.Context) (State, error) {
 	)
 	return s, nil
 }
-
-// NextTry goes into the address of "Try again".
-func (s State) NextTry() int { return s.Try + 1 }
 
 // <<< region:mount
 
@@ -60,14 +57,16 @@ var reports = map[string]Report{
 }
 
 // >>> region:load
-// load takes 3 seconds, as a large query can. The first try for November fails.
-func load(ctx context.Context, month string, try int) (Report, error) {
+var november atomic.Uint32
+
+// load takes 3 seconds, as a large query can. For November, every second load works.
+func load(ctx context.Context, month string) (Report, error) {
 	select {
 	case <-time.After(3 * time.Second):
 	case <-ctx.Done():
 		return Report{}, ctx.Err()
 	}
-	if month == "November" && try == 0 {
+	if month == "November" && november.Add(1)%2 == 1 {
 		return Report{}, errors.New("the database did not answer")
 	}
 	return reports[month], nil

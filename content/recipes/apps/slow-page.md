@@ -11,7 +11,7 @@ Show a page at once when its data needs seconds to load. The report comes into t
 
 [Open the slow page](/apps/slow-page/)
 
-Each month needs 3 seconds. The first try for November fails, so that you can see the error.
+Each month needs 3 seconds. For November, only every second load works, so that you can see the error.
 
 ## Load the report
 
@@ -35,7 +35,7 @@ A click on a different month is a link, so `Mount` runs again. The work of the m
 
 The second function keeps the error in the field `Failed` and returns `nil`. If it returns the error, a robot and a browser without JavaScript get a page with the status 500.
 
-"Try again" is a link, so `Mount` loads the report again and the app needs no second method. Its address has a new number, because the client does nothing after a click on a link to the address that it shows.
+"Try again" is a link to the address that the page shows. `Mount` then loads the report again, and the app needs no second method.
 
 ## The slow work
 
@@ -54,7 +54,7 @@ A robot and `curl` get the page with the report at the first request.
 
 If you turn off the WebSocket with `WithWebSocketDisabled`, the page also shows "Loading the report" at once. The first request of the client then brings the report.
 
-After a click on a month, the browser keeps the old page until the new report is there. The report of a link can load two times, so make the slow work safe to repeat.
+After a click on a month, the browser loads the page of this month, and it shows "Loading the report" at once. The report loads one time.
 
 ## Next steps
 

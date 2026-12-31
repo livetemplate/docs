@@ -17,7 +17,7 @@ A page with no JavaScript submits forms and gets a full page back. These feature
 | A `<form name="...">` picking the action | The browser does not send the form's name. Put the name on the button |
 | `lvt-*` attributes | The browser ignores them. [When HTML is not enough](/guides/progressive-complexity) names the HTML equivalent where one exists |
 | Updates from the server or another tab | None arrive until the next page load. A page with [`Async` in `Mount`](/reference/api#async-in-mount) loads itself again |
-| Links that swap the page in place | The browser loads the full page |
+| Links that change only the query | The browser loads the full page |
 
 [Transports and no JavaScript](/recipes/progressive-enhancement/#what-each-mode-cannot-do) explains each mode.
 

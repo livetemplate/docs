@@ -56,7 +56,7 @@ Every attribute is a little JavaScript in the user's browser: something that can
 | `<button name="save">` in a form, or on its own | `Save` runs. [Forms and actions](/guides/standard-html-reactivity) explains the routing. |
 | `required`, `minlength`, `pattern` on an input | `ctx.ValidateForm()` checks the same rules on the server ([Validation and errors](/reference/error-handling)). |
 | `<button command="show-modal" commandfor="edit">` | The `<dialog>` opens, in browsers without the Invoker Commands API too. A form inside it closes it when the action succeeds. |
-| `<a href="/todos">` inside the app | The client fetches the page and patches it in. Links to another origin, with a `target` or with `download` load normally ([Navigation](/reference/navigate)). |
+| `<a href="/todos">` inside the app | The browser loads the page. If only the query changes, the client updates the page over the open WebSocket ([Navigation](/reference/navigate)). |
 | A `<fieldset>` inside a form | While the action runs, the client disables the fieldset and sets `aria-busy="true"` on the form. Style that. |
 | A form whose action succeeds | The form resets. |
 | A `Change()` method on the controller | Inputs whose value comes from the template send `change` as the user types, debounced 300 ms ([Controller and state](/reference/controller-pattern)). |
@@ -144,7 +144,7 @@ Scroll and highlight run after every update.
     <button name="save" lvt-form:disable-with="Saving…">Save</button>
 </form>
 
-<a href="/export.csv" lvt-nav:no-intercept>Export</a>
+<a href="?format=print" lvt-nav:no-intercept>Print view</a>
 ```
 
 `lvt-form:preserve` keeps the inputs after a successful action. `lvt-form:disable-with` disables the button and swaps its text until the response arrives. `lvt-nav:no-intercept` and `lvt-form:no-intercept` hand a link or a form back to the browser.

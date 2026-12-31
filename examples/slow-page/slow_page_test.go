@@ -37,23 +37,20 @@ func (a *answerCopy) Write(b []byte) (int, error) {
 }
 
 // TestSlowPage opens a month, a month that does not load, and "Try again". The page shows
-// "Loading" at once, and each step loads its report one time. Without a WebSocket, a link can load
-// it two times: the client gets the page of the link, and then connects to it again.
+// "Loading" at once, and each step loads its report one time.
 func TestSlowPage(t *testing.T) {
 	if testing.Short() {
 		t.Skip("drives a browser")
 	}
 	browser := e2etest.NewBrowser(t)
 	for _, tc := range []struct {
-		name               string
-		noScript           bool
-		loading, linkLoads bool  // "Loading" shows for the first page, and for a link
-		again              int32 // so many more loads can come from one link
-		opts               []livetemplate.Option
+		name     string
+		noScript bool
+		loading  bool
+		opts     []livetemplate.Option
 	}{
-		{name: "with a WebSocket", loading: true, linkLoads: true},
-		// The client fetches the page of a link, and shows the old one until the new report is there.
-		{name: "without a WebSocket", loading: true, again: 1, opts: []livetemplate.Option{livetemplate.WithWebSocketDisabled()}},
+		{name: "with a WebSocket", loading: true},
+		{name: "without a WebSocket", loading: true, opts: []livetemplate.Option{livetemplate.WithWebSocketDisabled()}},
 		// The browser goes to the second page at once, too fast for this test.
 		{name: "without JavaScript", noScript: true},
 	} {
@@ -63,9 +60,9 @@ func TestSlowPage(t *testing.T) {
 			defer log.SetOutput(os.Stderr)
 
 			var loads atomic.Int32
-			page := handler(func(ctx context.Context, month string, try int) (Report, error) {
+			page := handler(func(ctx context.Context, month string) (Report, error) {
 				loads.Add(1)
-				return load(ctx, month, try)
+				return load(ctx, month)
 			}, append(tc.opts, livetemplate.WithDevMode(true))...)
 			// The address has the name localhost, because Chrome says only to a secure address or to
 			// localhost that it opens a page.
@@ -117,14 +114,14 @@ func TestSlowPage(t *testing.T) {
 			}
 			loaded := func(want int32) {
 				t.Helper()
-				if n, most := loads.Load(), want+(want-1)*tc.again; n < want || n > most {
-					t.Errorf("the reports loaded %d times, want %d to %d", n, want, most)
+				if n := loads.Load(); n != want {
+					t.Errorf("the reports loaded %d times, want %d", n, want)
 				}
 			}
-			step := func(what, result string, loads int32, loading bool, actions ...chromedp.Action) {
+			step := func(what, result string, loads int32, actions ...chromedp.Action) {
 				t.Helper()
 				run(what, actions...)
-				if loading {
+				if tc.loading {
 					shows("Loading the report", 1500*time.Millisecond)
 				}
 				shows(result, 10*time.Second)
@@ -132,12 +129,12 @@ func TestSlowPage(t *testing.T) {
 			}
 
 			run("set up the browser", emulation.SetScriptExecutionDisabled(tc.noScript), e2etest.ServeCDNFromCache(ctx))
-			step("open the page", "1204 visitors, 87 orders", 1, tc.loading, chromedp.Navigate(address))
+			step("open the page", "1204 visitors, 87 orders", 1, chromedp.Navigate(address))
 			if !tc.noScript {
 				run("wait for the client", e2etest.WaitFor(`window.liveTemplateClient?.isReady() === true`, 10*time.Second))
 			}
-			step("open November", "The report did not load.", 2, tc.linkLoads, chromedp.Click(`nav a[href*="November"]`, chromedp.ByQuery))
-			step("try again", "1531 visitors, 112 orders", 3, tc.linkLoads, chromedp.Click(`a[role="button"]`, chromedp.ByQuery))
+			step("open November", "The report did not load.", 2, chromedp.Click(`nav a[href*="November"]`, chromedp.ByQuery))
+			step("try again", "1531 visitors, 112 orders", 3, chromedp.Click(`a[role="button"]`, chromedp.ByQuery))
 
 			// Nothing comes later: no second load, and no "Loading" over the report.
 			time.Sleep(time.Second)
@@ -157,7 +154,7 @@ func TestSlowPage(t *testing.T) {
 
 // TestLoadedMonth: a month that the app does not know gives the report of October.
 func TestLoadedMonth(t *testing.T) {
-	page := handler(func(_ context.Context, month string, _ int) (Report, error) { return reports[month], nil })
+	page := handler(func(_ context.Context, month string) (Report, error) { return reports[month], nil })
 	for query, want := range map[string]int{"": 1204, "?month=November": 1531, "?month=x": 1204} {
 		w := httptest.NewRecorder()
 		page.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/"+query, nil))

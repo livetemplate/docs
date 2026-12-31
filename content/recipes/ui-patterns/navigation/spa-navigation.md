@@ -1,11 +1,11 @@
 ---
 title: "SPA Navigation"
-description: "Auto-intercept every link inside the LiveTemplate wrapper: same-pathname over WebSocket, cross-pathname via fetch + reconnect."
+description: "A link with a new query updates the page over the WebSocket. The browser loads a link to a different path."
 ---
 
 # SPA Navigation
 
-Links inside the LiveTemplate wrapper change the page without a full reload. There is no router to write.
+A link that changes only the query updates the page without a reload. The browser loads every other link. There is no router to write.
 
 ```embed-lvt path="/apps/ui-patterns/navigation/spa-navigation" upstream="http://localhost:9091" height="360px"
 ```
@@ -21,29 +21,27 @@ flowchart TD
     press["Click a link"] e1@--> path{"Same path?"}
     path e2@-->|Yes| nav["Navigate message over WebSocket"]
     nav e3@--> mount["Mount re-renders the page"]
-    path e4@-->|No| fetch["Fetch the new page"]
-    fetch e5@--> swap["Page swaps in"]
+    path e4@-->|No| load["The browser loads the page"]
     e1@{ animate: true }
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
-    e5@{ animate: true }
     classDef browser fill:#DDF4FB,stroke:#00ADD8,stroke-width:2px,color:#0F1A2B
     classDef server fill:#FFF4B8,stroke:#C79A00,stroke-width:2px,color:#0F1A2B
-    classDef result fill:#DDF5E6,stroke:#1F9D63,stroke-width:2px,color:#0F1A2B
-    class press,path,nav,fetch browser
+    class press,path,nav,load browser
     class mount server
-    class swap result
 ```
 
-Both branches push the new URL onto the history.
+Both ways add the new address to the history.
 
 <details class="more">
 <summary>Edge cases</summary>
 
-If the fetch fails, the browser loads the URL itself. Same-path links also fetch when there is no open WebSocket, and Back and Forward always fetch.
+Without an open WebSocket, the browser also loads a link that changes only the query.
 
-The client skips links to another origin, and a click with Ctrl or Cmd opens a new tab. For a same-origin link the browser should load itself, add `lvt-nav:no-intercept`.
+A click with Ctrl or Cmd opens a new tab. If the browser must load a link with a new query, add `lvt-nav:no-intercept`.
+
+Chrome and Edge fetch the page of a link when the mouse button goes down. So [a link must not change data](/reference/navigate#a-link-to-a-different-path).
 
 </details>
 

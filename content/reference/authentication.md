@@ -83,6 +83,8 @@ if err := auth.SignOut(ctx); err != nil {
 }
 ```
 
+A browser can fetch the page of a link before the click. `SignOut` tells the browser to forget these pages. A handler that removes the cookie itself must [send the header for this](/reference/navigate#a-link-to-a-different-path).
+
 `SignIn` picks the cookie attributes:
 
 | Attribute | Value |

@@ -166,7 +166,7 @@ Each one runs after every update. To change the look of an element on a DOM even
     <button name="save" lvt-form:disable-with="Saving…">Save</button>
 </form>
 
-<a href="/export.csv" lvt-nav:no-intercept>Export</a>
+<a href="?format=print" lvt-nav:no-intercept>Print view</a>
 ```
 
 | Attribute | On | Does |
@@ -175,13 +175,13 @@ Each one runs after every update. To change the look of an element on a DOM even
 | `lvt-form:preserve` | `<form>` | keeps the inputs after a successful action |
 | `lvt-form:disable-with="text"` | the submit button | disables the button and shows the text until the response arrives |
 | `lvt-form:no-intercept` | `<form>` | hands the form back to the browser. `Change()` skips its fields too. |
-| `lvt-nav:no-intercept` | `<a>` | lets the browser follow the link with a full page load |
+| `lvt-nav:no-intercept` | `<a>` | lets the browser load the page, also if only the query changes. The browser does not fetch this page before the click |
 
 A form resets after a successful action unless it has `lvt-form:preserve`. [Validation and errors](/reference/error-handling) covers the errors.
 
 While an action is in flight the client also sets `aria-busy="true"` on the form and disables its first `<fieldset>`.
 
-[Navigation](/reference/navigate) lists the links the client leaves alone.
+[Navigation](/reference/navigate) says what a click on each kind of link does.
 
 ### Ask before an action
 

@@ -18,16 +18,43 @@ The client only looks at links inside the app's wrapper element.
 
 | The link or event | What the client does |
 |---|---|
-| Click: same path, different query, WebSocket open | Sends `__navigate__`, then pushes the new URL to history |
-| Click: same path and query, different `#hash` | Nothing. The browser scrolls |
-| Click: different path | Fetches the page and swaps it in |
-| Click: same path, WebSocket not open or HTTP-only mode | Fetches the page and swaps it in |
-| Back or Forward | Fetches the page. Never `__navigate__` |
+| Click: same path, different query, WebSocket open | Sends `__navigate__`, then adds the new address to the history |
+| Click: the address that the page shows, WebSocket open | Sends `__navigate__`, so `Mount` runs again. The history gets no new entry |
+| Click: only a different `#hash` | Nothing. The browser scrolls |
+| Click: different path | Leaves the link to the browser, which [loads the page](#a-link-to-a-different-path) |
+| Click: same path, WebSocket not open or HTTP-only mode | Leaves the link to the browser |
+| Back or Forward between two queries of the same path, WebSocket open | Sends `__navigate__` |
+| Back or Forward to a different path | Nothing. The browser shows the page |
 | Click with Ctrl, Cmd, Shift or Alt | Leaves the link to the browser. Ctrl or Cmd opens a new tab |
 | Click that a [script of the page cancelled](/reference/client-attributes#cancel-a-click-with-a-script), or No to [`data-confirm`](/reference/client-attributes#ask-before-an-action) | Nothing |
 | Another origin, `target` other than `_self`, `download`, `mailto:` and other non-HTTP links, [`lvt-nav:no-intercept`](/reference/client-attributes) | Leaves the link to the browser |
 
-A fetch that fails falls back to a full page load.
+## A link to a different path
+
+The browser loads the page. Back then shows the old page at its scroll position. It also has the typed text, if the browser kept the page.
+
+The page shows sooner in Chrome and Edge, because the client lets them fetch it when the mouse button goes down. This works on `https` and on `localhost`.
+
+**A link must not change data.** `Mount` runs also for a page that nobody opens: a user can press the button and move away, or start a scroll on the link. Use a form with `method="post"` to change data.
+
+The browser does not fetch these links before the click:
+
+- a link with `rel="nofollow"`, `download`, `target`, `data-confirm`, `onclick` or `lvt-nav:no-intercept`
+- an address with `logout`, `signout`, `log-out` or `sign-out`
+
+If a link with a different address signs the user out, add `rel="nofollow"`:
+
+```html
+<a href="/bye" rel="nofollow">Sign out</a>
+```
+
+**Your own sign-out handler** tells the browser to forget the pages that it fetched for the old user. `ctx.EndSession()` over HTTP and `CookieAuthenticator.SignOut` do this for you:
+
+```go
+w.Header().Add("Clear-Site-Data", `"prefetchCache"`)
+```
+
+**A Content Security Policy** stops the early fetch, if your scripts have no nonce. The browser writes this to its console, and loads the page at the click. Add `'inline-speculation-rules'` to `script-src` to permit it.
 
 ## What Mount sees
 
