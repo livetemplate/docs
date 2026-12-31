@@ -316,7 +316,7 @@ func Async[S any, R any](
 
 - `work` gets a context that ends when the connection closes. It must not touch the state.
 - `apply` gets the state as it stands when `work` finishes, not a copy from when it started.
-- If the connection closes first, `apply` never runs.
+- If the connection closes first, `apply` never runs. A restart of the server closes it too, so work that must end belongs in the action or in a background job.
 - Only the connection that called `Async` gets the second render. To reach the whole group, keep `ctx.Session()` in a variable and call `TriggerAction` inside `apply`.
 - `apply` has no `*Context`, so the second render cannot set a flash, write a cookie or redirect.
 - If `apply` returns an error, the page shows it as the error of an action.
@@ -392,7 +392,7 @@ type LiveHandler interface {
 | Method | What it does |
 |---|---|
 | `ServeHTTP` | Serves the GET render, form posts and the WebSocket upgrade. |
-| `Shutdown` | Stops accepting connections, closes the open ones and waits until the context ends. |
+| `Shutdown` | Closes the open pages of this handler and waits for actions that run. On a deploy, call the function [`livetemplate.Shutdown`](/guides/scaling#load-balancer), which closes the pages of all handlers. |
 | `MetricsHandler` | Returns the Prometheus endpoint. [Observability](/guides/observability) lists the metrics. |
 | `Publish` | Publishes to a [topic](#topics) from outside an action: a cron job, a webhook. |
 | `Close` | Ends every connection on the topic with close code 4000 and `reason`, for example after a password change. For `UserTopic(id)` it ends every page signed in as that user, subscribed or not. |
