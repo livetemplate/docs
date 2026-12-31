@@ -195,7 +195,7 @@ func login(w http.ResponseWriter, r *http.Request) {
 
 - Two apps on one host share the session of the browser. A sign-out in one of them also ends the session in the other one. A user with a login there keeps the login and the page. A guest there starts fresh. On `localhost`, all ports are one host.
 - A page at `http` and a page at `https` have two sessions, so a sign-out in one does not close the other.
-- If the WebSocket is at a different host than the page, it does not get the session cookie. A sign-out then does not close it.
+- If the WebSocket is at a different host than the page, it does not get the session cookie. A sign-out then closes it only if your login cookie goes to both hosts.
 - With a [broadcaster](/guides/scaling), the tabs on all servers close. Without one, the tabs of the browser tell each other when one of them shows a page of the new session.
 - To sign a user out on every device, use `handler.Close`, as [Login](/recipes/login/#sign-out-everywhere) shows.
 
