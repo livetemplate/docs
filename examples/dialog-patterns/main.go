@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -86,10 +87,9 @@ func main() {
 	initialState := &DialogState{}
 
 	tmpl := livetemplate.Must(livetemplate.New("dialog-patterns"))
-	liveHandler := tmpl.Handle(controller, livetemplate.AsState(initialState))
 
 	mux := http.NewServeMux()
-	mux.Handle("/", liveHandler)
+	mux.Handle("/", tmpl.Handle(controller, livetemplate.AsState(initialState)))
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -124,16 +124,10 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
-	slog.Info("Shutting down HTTP server...")
-	if err := server.Shutdown(ctx); err != nil {
-		slog.Error("HTTP shutdown error", "error", err)
-	}
-
-	if s, ok := liveHandler.(interface{ Shutdown(context.Context) error }); ok {
-		slog.Info("Shutting down WebSocket connections...")
-		if err := s.Shutdown(ctx); err != nil {
-			slog.Error("LiveHandler shutdown error", "error", err)
-		}
+	// The pages come first, because server.Shutdown does not wait for a WebSocket.
+	slog.Info("Shutting down...")
+	if err := errors.Join(livetemplate.Shutdown(ctx), server.Shutdown(ctx)); err != nil {
+		slog.Error("Shutdown error", "error", err)
 	}
 
 	slog.Info("Shutdown complete")

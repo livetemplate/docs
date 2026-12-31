@@ -119,7 +119,7 @@ export LVT_WS_BUFFER_SIZE=100
 | `WithDispatchBufferSize(n)` | `16` | Pubsub deliveries the server queues per connection |
 | `WithWebSocketCompression()` | Off | Turns on permessage-deflate. It works only with the default Gorilla upgrader. |
 | `WithUpgrader(upgrader)` | `NewGorillaUpgrader()` | Replaces the WebSocket upgrader |
-| `WithShutdownTimeout(d)` | No limit | The longest `handler.Shutdown` waits before it force-closes connections. An earlier deadline on the context you pass wins. |
+| `WithShutdownTimeout(d)` | No limit | The longest a handler waits in `Shutdown` before it force-closes its connections. An earlier deadline on the context you pass wins. |
 | `WithMetricsDisabled()` | Metrics on | Records nothing, and `handler.MetricsHandler()` answers `404` |
 
 [Connection limits](/reference/session#connection-limits) lists what a client sees at each limit.
