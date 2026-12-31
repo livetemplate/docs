@@ -316,7 +316,7 @@ func Async[S any, R any](
 
 - `work` gets a context that ends when the connection closes. It must not touch the state.
 - `apply` gets the state as it stands when `work` finishes, not a copy from when it started.
-- If the connection closes first, `apply` never runs.
+- If the connection closes first, `apply` never runs. A restart of the server closes it too, so work that must end belongs in the action or in a background job.
 - Only the connection that called `Async` gets the second render. To reach the whole group, keep `ctx.Session()` in a variable and call `TriggerAction` inside `apply`.
 - `apply` has no `*Context`, so the second render cannot set a flash, write a cookie or redirect.
 - If `apply` returns an error, the page shows it as the error of an action.

@@ -121,12 +121,15 @@ func main() {
 	if shutdownTimeout == 0 {
 		shutdownTimeout = 30 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-
 	// The pages come first, because server.Shutdown does not wait for a WebSocket.
+	// A form over HTTP can start until they are closed, so the server has 5 seconds more.
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout+5*time.Second)
+	defer cancel()
+	pagesCtx, pagesCancel := context.WithTimeout(ctx, shutdownTimeout)
+	defer pagesCancel()
+
 	slog.Info("Shutting down...")
-	if err := errors.Join(livetemplate.Shutdown(ctx), server.Shutdown(ctx)); err != nil {
+	if err := errors.Join(livetemplate.Shutdown(pagesCtx), server.Shutdown(ctx)); err != nil {
 		slog.Error("Shutdown error", "error", err)
 	}
 

@@ -121,12 +121,20 @@ A browser without a WebSocket posts each action over HTTP. For those browsers, p
 On a deploy, call `livetemplate.Shutdown` before `Shutdown` of the `http.Server`, because the server does not wait for WebSockets:
 
 ```go
-ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 defer cancel()
-err := errors.Join(livetemplate.Shutdown(ctx), server.Shutdown(ctx))
+pagesCtx, pagesCancel := context.WithTimeout(ctx, 30*time.Second)
+defer pagesCancel()
+err := errors.Join(livetemplate.Shutdown(pagesCtx), server.Shutdown(ctx))
 ```
 
 It closes the pages of all handlers of the program, and waits until no action runs on them. It refuses new WebSockets with a 503 and sends each open one a close frame. With a PubSub broadcaster, it closes 100 pages or more in groups, over 5 seconds.
+
+The server has 5 seconds more than the pages, because a form over HTTP can start until all pages are closed. Call `server.Shutdown` directly after `livetemplate.Shutdown`, and do other work after both.
+
+It closes the pages of all apps in the process. For parallel tests or two apps in one process, call the method `Shutdown` of each handler. If your own type around a handler has a method `Shutdown`, call this method yourself.
+
+A deploy also cancels the work of [`Async`](/reference/api#async). Put work that must end, such as a payment, into the action itself or into a background job.
 
 The client reconnects, lands on another instance, and gets its saved fields back from Redis.
 
