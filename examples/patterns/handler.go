@@ -1,5 +1,5 @@
 // Package patterns is the docs-native fold of examples/patterns —
-// 33 reactive UI pattern handlers exposed as a single Go package
+// 37 reactive UI pattern handlers exposed as a single Go package
 // consumable by docs/cmd/site. There is no main() here: production
 // runs via the docs single-binary container, mounted by cmd/site at
 // /apps/ui-patterns/ with StripPrefix.
@@ -44,7 +44,7 @@ var (
 	rootHandler http.Handler
 )
 
-// Handler returns an http.Handler that serves all 33 pattern routes
+// Handler returns an http.Handler that serves all 37 pattern routes
 // plus /api/index.json. Mount it with
 // http.StripPrefix; the basePath argument is the prefix the docs
 // container exposes externally (e.g. "/apps/ui-patterns").
@@ -105,7 +105,7 @@ func allowTopic(name string) livetemplate.Option {
 func buildMux() http.Handler {
 	mux := http.NewServeMux()
 
-	// Index — catalog landing page (renders all 33 patterns).
+	// Index — catalog landing page (renders all 37 patterns).
 	mux.Handle("/", indexHandler())
 
 	// Forms & Editing
@@ -116,6 +116,9 @@ func buildMux() http.Handler {
 	mux.Handle("/forms/reset-input", resetInputHandler())
 	mux.Handle("/forms/file-upload", fileUploadHandler())
 	mux.Handle("/forms/preserve-inputs", preserveInputsHandler())
+	mux.Handle("/forms/pay-once", payOnceHandler())
+	mux.Handle("/forms/autosave", autosaveHandler())
+	mux.Handle("/forms/custom-editor", customEditorHandler())
 
 	// Lists & Data
 	mux.Handle("/lists/delete-row", deleteRowHandler())
@@ -124,6 +127,7 @@ func buildMux() http.Handler {
 	mux.Handle("/lists/value-select", valueSelectHandler())
 	mux.Handle("/lists/sortable", sortableHandler())
 	mux.Handle("/lists/large-table", largeTableHandler())
+	mux.Handle("/lists/clickable-row", clickableRowHandler())
 
 	// Search & Filtering
 	mux.Handle("/search/active-search", activeSearchHandler())
@@ -162,7 +166,7 @@ func buildMux() http.Handler {
 	return mux
 }
 
-// indexHandler renders the catalog landing page that lists all 33
+// indexHandler renders the catalog landing page that lists all 37
 // patterns grouped by category. Templates use {{$.BasePath}}-style
 // access to the categories slice via state.
 func indexHandler() http.Handler {

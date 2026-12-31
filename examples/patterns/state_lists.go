@@ -80,3 +80,14 @@ type LargeTableState struct {
 }
 
 // <<< region:large-table-state
+
+// ClickableRowState holds the state for the Clickable Row pattern (#37).
+// >>> region:clickable-row-state
+type ClickableRowState struct {
+	Title    string
+	Category string
+	Contacts []Contact
+	OpenID   string
+}
+
+// <<< region:clickable-row-state

@@ -1,0 +1,20 @@
+{{define "content"}}
+<article>
+    <h3>Autosave</h3>
+    <form method="POST" lvt-form:preserve>
+        <label>Name <input name="name" value="{{.Name}}"></label>
+        <label>Plan
+            <select name="plan">
+                <option value="free" {{if eq .Plan "free"}}selected{{end}}>Free</option>
+                <option value="team" {{if eq .Plan "team"}}selected{{end}}>Team</option>
+            </select>
+        </label>
+        <label>Password <input type="password" name="password" autocomplete="new-password"></label>
+        <label>Card number <input name="card" autocomplete="cc-number"></label>
+        <label>Passport number <input name="passport" data-lvt-redact="passport"></label>
+        <button name="save">Save</button>
+    </form>
+    <p>Change got: <strong id="in-change">{{.InChange}}</strong></p>
+    <p>Save got: <strong id="in-save">{{.InSave}}</strong></p>
+</article>
+{{end}}

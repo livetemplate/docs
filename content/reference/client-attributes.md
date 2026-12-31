@@ -12,13 +12,13 @@ Every `lvt-*` attribute the client reads. [When HTML is not enough](/guides/prog
 | Family | Attributes | Does |
 |---|---|---|
 | [`lvt-on:`](#events-with-lvt-on) | `lvt-on:{event}`, `lvt-on:window:{event}`, `lvt-key` | sends an action when a DOM event fires |
-| [`lvt-mod:`](#rate-limits-with-lvt-mod) | `lvt-mod:debounce`, `lvt-mod:throttle`, `lvt-mod:skip-when-typing` | limits how often an `lvt-on:` binding sends |
+| [`lvt-mod:`](#rate-limits-with-lvt-mod) | `lvt-mod:debounce`, `lvt-mod:throttle`, `lvt-mod:skip-when-typing` | limits how often an `lvt-on:` binding or `Change()` sends |
 | [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) | `lvt-el:{method}:on:{trigger}` | changes a class or attribute in the browser |
 | [`lvt-fx:`](#scroll-highlight-and-animation-with-lvt-fx) | `lvt-fx:scroll`, `lvt-fx:highlight`, `lvt-fx:animate` | scrolls, flashes or animates an element |
-| [`lvt-form:`, `lvt-nav:`](#forms-and-links) | `lvt-form:action`, `lvt-form:preserve`, `lvt-form:disable-with`, `lvt-form:no-intercept`, `lvt-nav:no-intercept` | changes what a form or a link does by default |
+| [`lvt-form:`, `lvt-nav:`](#forms-and-links) | `lvt-form:preserve`, `lvt-form:disable-with`, `lvt-form:no-intercept`, `lvt-nav:no-intercept` | changes what a form or a link does by default |
 | [Scroll position](#scroll-sentinel) | `lvt-scroll-sentinel` | infinite scroll |
 | [Skipping updates](#skipping-updates-with-lvt-ignore) | `lvt-ignore`, `lvt-ignore-attrs` | keeps a server update off an element |
-| [Inputs and focus](#inputs-and-focus) | `lvt-debounce`, `lvt-autofocus`, `lvt-focus-trap` | tunes `Change()`, moves focus |
+| [Focus](#focus) | `lvt-autofocus`, `lvt-focus-trap` | moves the focus, or keeps it in one place |
 | [Uploads](#uploads) | `lvt-upload`, `lvt-upload-with` | ties a file input to an upload the server configured |
 
 The client also reads a few [`data-*` attributes](#data-attributes-the-client-reads). To add an attribute of your own, see [Custom attributes](/guides/custom-attributes).
@@ -33,17 +33,17 @@ The client also reads a few [`data-*` attributes](#data-attributes-the-client-re
 
 | Attribute | Value | Fires on |
 |---|---|---|
-| `lvt-on:{event}` | action name | `click`, `submit`, `change`, `input`, `search`, `keydown`, `keyup`, `dragstart`, `dragover`, `drop`, `dragend`, `dragenter`, `dragleave` |
-| `lvt-on:window:{event}` | action name | `keydown`, `keyup`, `scroll`, `resize`, `focus`, `blur` on the window |
+| `lvt-on:{event}` | action name | that event: `click`, `change`, `input`, `keydown`, `dblclick`, `paste`, `drop`, or an event of your own component |
+| `lvt-on:window:{event}` | action name | that event on the window: `keydown`, `scroll`, `resize`, `focus` |
 | `lvt-key` | a key, or modifiers and a key joined by `+` | filters `keydown` and `keyup` bindings |
 
-A binding on a parent catches events from its children.
+A binding on a parent catches events from its children. An event that does not bubble, such as `focus` or `mouseenter`, runs only the binding on the element itself.
 
-`focus`, `blur`, `mouseenter` and `mouseleave` do not bubble, and that listener never sees them from a child element. For hover and focus, use an [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) trigger.
+To change only a class on hover or focus, use an [`lvt-el:`](#class-and-attribute-changes-with-lvt-el) trigger. It does not ask the server.
 
-Data sent with the action. The action carries each `data-*` attribute on the element, with the `data-` prefix dropped: `data-id="7"` arrives as `id`. `data-key`, `data-lvt-id`, `data-lvt-redact` and `data-confirm` stay behind. On `change`, `input` and `search`, the element's value goes too, under its `name`, or under `value` when it has none. A form binding (`lvt-on:submit`) sends the form's fields. Read them all with [`ctx.GetString` and its siblings](/guides/standard-html-reactivity#reading-the-forms-fields).
+Data sent with the action. The action carries each `data-*` attribute on the element, with the `data-` prefix dropped: `data-id="7"` arrives as `id`. `data-key`, `data-lvt-id`, `data-lvt-redact` and `data-confirm` stay behind. On `change`, `input` and `search`, the element's value goes too, under its `name`, or under `value` when it has none. On `keydown` with `lvt-key="Enter"`, the value of the field goes too. A form binding (`lvt-on:submit`) sends the form's fields. Read them all with [`ctx.GetString` and its siblings](/guides/standard-html-reactivity#reading-the-forms-fields).
 
-In a `data-*` attribute and in the value of a button, the client turns `"42"` into a number and `"true"` or `"false"` into a boolean. The value of a text field goes as the user typed it.
+Each value arrives as text, also from a `data-*` attribute and from a button. `ctx.GetInt`, `ctx.GetBool` and `ctx.Bind` convert it. A checkbox without a `value` arrives as `true` or `false`. Checkboxes with one name and a `<select multiple>` arrive as a list ([Bulk Update](/recipes/ui-patterns/forms/bulk-update)).
 
 Key filters: `lvt-key` takes a [`KeyboardEvent.key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key) value: `Enter`, `Escape`, `ArrowDown`, `j`.
 
@@ -57,6 +57,29 @@ The modifier names are `Mod`, `Meta` or `Cmd`, `Ctrl` or `Control`, `Shift`, and
 
 Drag events: `dragstart` stores the nearest `data-key`. `drop` sends it as `dragSourceKey`, with the drop target's `data-key` as `dragTargetKey`. A drag binding with an empty value (`lvt-on:dragover=""`) lets the browser allow the drop and sends nothing. [Sortable list](/recipes/ui-patterns/lists/sortable) shows the three together.
 
+### One click runs one action
+
+```html
+<li data-key="{{.ID}}" lvt-on:click="open" data-value="{{.ID}}">
+    {{.Name}}
+    <form method="POST"><button name="delete" value="{{.ID}}">Delete</button></form>
+</li>
+```
+
+The element nearest to the click wins. A click on Delete runs only `Delete`, and a click on the name runs `Open` ([Clickable Row](/recipes/ui-patterns/lists/clickable-row)).
+
+| The user | Runs |
+|---|---|
+| clicks a submit button that has its own `lvt-on:click` | the action of the button. The form does not go out |
+| presses <kbd>Enter</kbd> in a field of this form | the submit, if the button or the form has a `name`, or if a different button submits the form. If not, the action of the button |
+| clicks the label of a checkbox | the action of the checkbox, one time |
+| changes a checkbox with `lvt-on:change` in a row with `lvt-on:click` | both: the change of the checkbox and the click of the row |
+| clicks a link with `lvt-on:click` | the action, and the browser opens the page |
+
+Give each row that has a form or an action a `data-key`. Give one to a form that shows one record too, for example `data-key="edit-{{.ID}}"`. An action can wait, for example for `lvt-mod:debounce`. If an update shows a different record in the same element during the wait, the action takes the id of that record. With a key, each record has its own element.
+
+The key must not change when a new record gets its id.
+
 ## Rate limits with `lvt-mod:`
 
 ```html
@@ -68,12 +91,14 @@ Drag events: `dragstart` stores the nearest `data-key`. `drop` sends it as `drag
 | Attribute | Value | Does |
 |---|---|---|
 | `lvt-mod:debounce` | milliseconds | waits until the event has stopped for that long, then sends once |
-| `lvt-mod:throttle` | milliseconds | sends at once, then ignores the event until the interval ends |
+| `lvt-mod:throttle` | milliseconds | sends at once, then not again until the interval ends. For `input` and `change`, the last value goes at the end. Other events in the interval are dropped |
 | `lvt-mod:skip-when-typing` | none | drops a window `keydown` or `keyup` binding while focus is in a text field, a `<select>` or a `contenteditable` element |
 
-These apply only to `lvt-on:` bindings, on the same element. With both `debounce` and `throttle` set, `throttle` wins. The `search` event (the clear button on `<input type="search">`) skips both.
+Put them on the element with the `lvt-on:` binding. With both `debounce` and `throttle` set, `debounce` wins. The `search` event (the clear button on `<input type="search">`) skips both.
 
-`lvt-mod:debounce` does nothing for `Change()`. Its override is [`lvt-debounce`](#inputs-and-focus).
+On a text field without a binding, `lvt-mod:debounce` sets the pause of [`Change()`](/reference/controller-pattern#live-input-with-change). The default is 300.
+
+A click or a submit does not wait for a pause. The client sends the typed text first, and then the click.
 
 ## Class and attribute changes with `lvt-el:`
 
@@ -152,7 +177,7 @@ Durations are milliseconds and the threshold is pixels.
 | `preserve` | leaves the position alone |
 | `reset-on:{attribute}` | scrolls back to the top left when that attribute's value changes between updates |
 
-Each one runs after every update. To change the look of an element on a DOM event or on a state of an action, use a class with [`lvt-el:`](#class-and-attribute-changes-with-lvt-el).
+`lvt-fx:scroll` runs after every update. `lvt-fx:highlight` flashes an element that is new, or in which the update changed something. To change the look of an element on a DOM event or on a state of an action, use a class with [`lvt-el:`](#class-and-attribute-changes-with-lvt-el).
 
 `lvt-fx:animate` plays once per element. A new row gets a new element, so it animates. A row the client patches in place does not animate again. For a flash on every change, use `lvt-fx:highlight`.
 
@@ -171,15 +196,16 @@ Each one runs after every update. To change the look of an element on a DOM even
 
 | Attribute | On | Does |
 |---|---|---|
-| `lvt-form:action="name"` | `<form>` | sends that action, whichever button the user clicks. It comes first in [the routing order](/guides/standard-html-reactivity#which-method-runs). |
 | `lvt-form:preserve` | `<form>` | keeps the inputs after a successful action |
-| `lvt-form:disable-with="text"` | the submit button | disables the button and shows the text until the response arrives |
+| `lvt-form:disable-with="text"` | the submit button, or a `<button name>` outside a form | disables the button and shows the text until the response arrives ([Pay Once](/recipes/ui-patterns/forms/pay-once)) |
 | `lvt-form:no-intercept` | `<form>` | hands the form back to the browser. `Change()` skips its fields too. |
 | `lvt-nav:no-intercept` | `<a>` | lets the browser load the page, also if only the query changes. The browser does not fetch this page before the click |
 
 A form resets after a successful action unless it has `lvt-form:preserve`. [Validation and errors](/reference/error-handling) covers the errors.
 
-While an action is in flight the client also sets `aria-busy="true"` on the form and disables its first `<fieldset>`.
+While an action is in flight the client also sets `aria-busy="true"` on the form and disables its first `<fieldset>`. A second submit with the same values then sends nothing.
+
+The browser sends a form itself if the form goes to a different server. It also does so if nothing names an action and the form has `method="get"` or the path of a different page in `action`. A form with a [`data-lvt-redact`](#redacted-fields) field stays with the client, because its value would leave the browser.
 
 [Navigation](/reference/navigate) says what a click on each kind of link does.
 
@@ -255,23 +281,32 @@ The action name never varies, and it runs `LoadMore()`. If the sentinel is still
 | `lvt-ignore` | skips the element and everything inside it. For a map or an editor another script draws. |
 | `lvt-ignore-attrs` | keeps attributes the browser has and the server did not send, and still updates the children. On `<details>`, the user's open or closed state wins both ways. |
 
+A script that draws in the page needs `lvt-ignore` on its element, for example an editor:
+
+```html
+<form method="POST">
+    <pre contenteditable lvt-ignore>{{.Note}}</pre>
+    <button name="save">Save</button>
+</form>
+```
+
+Without it, an update puts the text of the server over the text that the user types. The client does not know the text of such an editor, so a script adds it to the form. [Custom Editor](/recipes/ui-patterns/forms/custom-editor) shows the script. A field inside `lvt-ignore` does not go to `Change()`.
+
 The client checks both on the live element, so a script can add or remove them. When the server stops sending one, the live element keeps it. A script must remove it, or the element needs another `data-key`.
 
 `lvt-ignore-attrs` is not for `lvt-el:` state. The client keeps that [without it](#what-survives-an-update).
 
-## Inputs and focus
+## Focus
 
 ```html
-<input name="Title" value="{{.Title}}" lvt-debounce="500">
 <input name="query" lvt-autofocus>
 <div class="drawer" lvt-focus-trap>…</div>
 ```
 
 | Attribute | Value | Does |
 |---|---|---|
-| `lvt-debounce` | milliseconds | sets the delay before this input sends [`Change()`](/reference/controller-pattern#live-input-with-change). The default is 300. |
 | `lvt-autofocus` | none | focuses the element when it becomes visible. It does not take focus again until the element hides and shows once more. |
-| `lvt-focus-trap` | none | keeps <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> cycling inside the element |
+| `lvt-focus-trap` | none | keeps <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> cycling inside the element. With one trap inside another, the inner one wins |
 
 To run JavaScript when an element comes, changes or goes, write a [custom attribute](/guides/custom-attributes).
 
@@ -307,7 +342,8 @@ The client matches a key by name, across the whole page. If a message has a key 
 
 - An empty `data-lvt-redact` uses the input's `name` as the field.
 - A marked input with no `name` is sent under its `data-lvt-redact` field. If that is empty too, the client uses `value`, but only in the input's own action.
-- The automatic `change` action does not run for a marked input, or for an input that shares a key with one.
+- A marked input, or an input that shares a key with one, does not go to [`Change()`](/reference/controller-pattern#live-input-with-change).
+- If your action needs the value, use a different mark. See [Keep secrets out of Change](/reference/controller-pattern#keep-secrets-out-of-change).
 
 ## Next steps
 
@@ -428,6 +464,8 @@ The client no longer reads these. Each one does nothing, and the census warns ab
 | `lvt-data-*`, `lvt-value-*` | `data-*` |
 | `lvt-disable-with` | `lvt-form:disable-with` |
 | `lvt-no-intercept` | `lvt-form:no-intercept` or `lvt-nav:no-intercept` |
+| `lvt-debounce` | `lvt-mod:debounce` |
+| `lvt-form:action` | the `name` of the submit button or of the form |
 | `lvt-fx:{effect}:on:{trigger}` | a class with `lvt-el:addClass:on:{trigger}`, or a [custom attribute](/guides/custom-attributes) |
 | `lvt-mounted`, `lvt-updated`, `lvt-destroyed`, `lvt-scroll-away` | a [custom attribute](/guides/custom-attributes) |
 

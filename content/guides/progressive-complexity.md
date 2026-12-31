@@ -59,7 +59,7 @@ Every attribute is a little JavaScript in the user's browser: something that can
 | `<a href="/todos">` inside the app | The browser loads the page. If only the query changes, the client updates the page over the open WebSocket ([Navigation](/reference/navigate)). |
 | A `<fieldset>` inside a form | While the action runs, the client disables the fieldset and sets `aria-busy="true"` on the form. Style that. |
 | A form whose action succeeds | The form resets. |
-| A `Change()` method on the controller | Inputs whose value comes from the template send `change` as the user types, debounced 300 ms ([Controller and state](/reference/controller-pattern)). |
+| A `Change()` method on the controller | Each field with a `name` goes to it when the user changes the field ([Live input with Change](/reference/controller-pattern#live-input-with-change)). |
 | `<button name="delete" data-confirm="Delete this item?">` | The client asks first in a dialog of the browser, and after No nothing runs ([Ask before an action](/reference/client-attributes#ask-before-an-action)). |
 | A `<details>` element | The browser opens and closes it. |
 
@@ -90,7 +90,7 @@ Use a `<button name>`, which inside a form works without JavaScript too.
 <details class="more">
 <summary>Change() or lvt-on:input</summary>
 
-`Change()` covers every input with a template value and sends one `change` action. Set `lvt-debounce="500"` on an input to change its delay. `lvt-mod:debounce` does not apply there. Use `lvt-on:input` when one input should call its own action, at its own rate.
+`Change()` gets [each field with a `name`](/reference/controller-pattern#live-input-with-change), after a pause of 300 ms in the typing. `lvt-mod:debounce="500"` on the field changes this pause. Use `lvt-on:input` when one field calls its own action. This field then does not go to `Change()`.
 
 </details>
 
@@ -134,7 +134,7 @@ The `lvt-el` state lives in one browser tab. A patch from the server does not wi
 ```
 
 `bottom-sticky` follows new rows while the user is near the bottom and stays put once they scroll up.
-Scroll and highlight run after every update.
+Scroll runs after every update. `lvt-fx:highlight` flashes only an element that the update changed.
 
 ### Forms and links
 

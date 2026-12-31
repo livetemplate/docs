@@ -276,12 +276,8 @@ func reconnectionHandler() http.Handler {
 // >>> region:live-preview
 type LivePreviewController struct{}
 
-// Change is auto-bound by the framework when the controller exposes it.
-// Reads the input's current value via ctx.GetString and updates state.Preview.
-// Does NOT write back to state.Input — patching the input element's value
-// attribute mid-typing would reset the cursor position. (See
-// examples/live-preview/main.go:26-29 for the same constraint.) An explicit
-// Submit action commits state.Input on form submission.
+// Change runs while the user types. It writes only the preview, because
+// Input is the saved value, and only Submit writes that.
 func (c *LivePreviewController) Change(state LivePreviewState, ctx *livetemplate.Context) (LivePreviewState, error) {
 	if ctx.Has("input") {
 		state.Preview = "Hello, " + ctx.GetString("input") + "!"

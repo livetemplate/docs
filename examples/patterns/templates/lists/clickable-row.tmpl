@@ -1,0 +1,20 @@
+{{define "content"}}
+<article>
+    <h3>Clickable Row</h3>
+    <table>
+        <tbody>
+        {{range .Contacts}}
+        <tr data-key="{{.ID}}" lvt-on:click="open" data-value="{{.ID}}">
+            <td>
+                <form method="POST" class="inline">
+                    <button name="open" value="{{.ID}}" class="compact outline">{{.Name}}</button>
+                    <button name="delete" value="{{.ID}}" class="compact contrast outline">Delete</button>
+                </form>
+                {{if eq $.OpenID .ID}}<p>{{.Email}}</p>{{end}}
+            </td>
+        </tr>
+        {{end}}
+        </tbody>
+    </table>
+</article>
+{{end}}

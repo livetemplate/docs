@@ -59,7 +59,7 @@ const client = new LiveTemplateClient({ logLevel: "debug" });
 await client.connect();
 ```
 
-Importing the package connects a client by itself when the page has a wrapper, as the script tag does. A second client on the same wrapper would apply every update twice. So construct your own only on a page that adds the wrapper after load, and pass the options there.
+The import starts nothing: your code calls `connect()`. To start the client of the page as the script tag does, import `@livetemplate/client/browser` in its place. Do not use both on one page, because each one is a client.
 
 | Option | Default | Does |
 |---|---|---|
@@ -71,6 +71,21 @@ Importing the package connects a client by itself when the page has a wrapper, a
 | `logLevel` | `"info"` | one of `silent`, `error`, `warn`, `info`, `debug` |
 | `debug` | `false` | `true` is short for `logLevel: "debug"` |
 | `logger` | built in | your own logger object |
+| `embedded` | `false` | `true` for an app inside a page that is not its own. See [An app inside another page](#an-app-inside-another-page) |
+
+## An app inside another page
+
+```typescript
+const client = new LiveTemplateClient({
+    liveUrl: "/apps/counter/",
+    embedded: true,
+});
+await client.connect("#counter [data-lvt-id]");
+```
+
+With `embedded: true`, the client changes nothing outside its wrapper. The title, the attributes of `<html>` and `<body>`, and the address stay. The Back button and the part of the address after `#` belong to the page around the app.
+
+A link of the app that changes only the query shows its result in the app. The browser opens all other links.
 
 ## Check the connection is alive
 
@@ -96,14 +111,44 @@ The client sends a ping every 20 seconds and the server answers with a pong.
 
 ### Custom events as actions
 
-```javascript
-(window.lvtAttributes ||= []).push({
-    attribute: "lvt-x:picker",
-    delegatedEvents: ["picker-change"],
-});
+```html
+<my-picker name="color" lvt-on:picker-change="Save"></my-picker>
 ```
 
-With this handler, `lvt-on:picker-change="Save"` sends `Save` when a `picker-change` event reaches `document`. The event type has to be lowercase, because the browser lowercases attribute names. The event has to bubble.
+This sends `Save` when the component fires a `picker-change` event. The event name has to be lowercase, because the browser lowercases attribute names. If the event does not bubble, put the attribute on the element that fires it.
+
+### Your own connection with the client's events
+
+```typescript
+import { attachEvents } from "@livetemplate/client";
+
+const end = new AbortController();
+const events = attachEvents(root, {
+    signal: end.signal,
+    send(act) {
+        myConnection.send({ action: act.action, data: act.data });
+    },
+});
+
+// After each change that you make in root:
+events.update(() => showUpdate(root));
+events.scan(root);
+```
+
+`attachEvents` turns clicks, submits, keys and typing in `root` into calls of `send`. It has no connection, so use it only if you write your own transport in place of `LiveTemplateClient`. It applies the rules of `lvt-on:`, `lvt-mod:`, `lvt-key`, `data-confirm` and `lvt-form:`.
+
+| Part | Does |
+|---|---|
+| `send(act)` | sends one action. Return `true` if the act waits for an answer, and then call `events.end(act.id, result)`. Return `false` to give a form back to the browser |
+| `hasChange()` | optional. Return `true` if the controller has a method `Change` |
+| `signal` | optional. Its end removes all listeners |
+| `events.update(run)` | wraps each change that you make in `root`, so that a waiting text goes only to its own record |
+| `events.scan(el)` | finds the event names in new HTML |
+| `events.flush()` | sends the texts that wait. Call it before your page goes away |
+
+The types `Page`, `Act`, `Send` and `Events` in the package have the other members.
+
+### The queue after the client loads
 
 After the client loads, `window.lvtAttributes` is an object with only `push`, so code that reads it as an array stops working.
 

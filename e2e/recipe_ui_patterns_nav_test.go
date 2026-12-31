@@ -113,14 +113,15 @@ func TestUIPatternsSidebarNesting(t *testing.T) {
 }
 
 // TestUIPatternsAllLeavesServed is the registration invariant: every one of
-// the 28 nested pattern pages must resolve to 200. A nested leaf missed by the
+// the 32 nested pattern pages must resolve to 200. A nested leaf missed by the
 // recursive nav builder would silently 303 to home in site mode.
 func TestUIPatternsAllLeavesServed(t *testing.T) {
 	leaves := []string{
 		"forms/click-to-edit", "forms/edit-row", "forms/inline-validation",
 		"forms/bulk-update", "forms/form-reset", "forms/file-upload",
+		"forms/pay-once", "forms/autosave", "forms/custom-editor",
 		"lists/delete-row", "lists/pagination",
-		"lists/value-select", "lists/sortable", "lists/large-table",
+		"lists/value-select", "lists/sortable", "lists/large-table", "lists/clickable-row",
 		"search/active-search", "search/url-filters",
 		"loading/lazy-loading", "loading/progress-bar", "loading/async-operations",
 		"navigation/modal-dialog", "navigation/confirm-dialog", "navigation/tabs",
@@ -129,8 +130,8 @@ func TestUIPatternsAllLeavesServed(t *testing.T) {
 		"realtime/presence",
 		"realtime/reconnection", "realtime/live-preview",
 	}
-	if len(leaves) != 28 {
-		t.Fatalf("expected 28 leaves, listed %d", len(leaves))
+	if len(leaves) != 32 {
+		t.Fatalf("expected 32 leaves, listed %d", len(leaves))
 	}
 
 	// Don't follow redirects — a 303 to home is the failure mode we're hunting.

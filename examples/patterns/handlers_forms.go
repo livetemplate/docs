@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/livetemplate/livetemplate"
 )
@@ -144,9 +147,15 @@ func inlineValidationHandler() http.Handler {
 type BulkUpdateController struct{}
 
 func (c *BulkUpdateController) BulkUpdate(state BulkUpdateState, ctx *livetemplate.Context) (BulkUpdateState, error) {
+	var form struct {
+		Active []string // the values of the ticked boxes
+	}
+	if err := ctx.Bind(&form); err != nil {
+		return state, err
+	}
 	changed := 0
 	for i, user := range state.Users {
-		newActive := ctx.GetBool("active-" + user.ID)
+		newActive := slices.Contains(form.Active, user.ID)
 		if newActive != user.Active {
 			changed++
 		}
@@ -276,3 +285,90 @@ func preserveInputsHandler() http.Handler {
 }
 
 // <<< region:preserve-inputs
+
+// --- Pattern #34: Pay Once ---
+
+// >>> region:pay-once
+type PayOnceController struct{}
+
+func (c *PayOnceController) Pay(state PayOnceState, ctx *livetemplate.Context) (PayOnceState, error) {
+	if state.Payments > 0 {
+		return state, nil
+	}
+	time.Sleep(time.Second) // stands for a slow payment service
+	state.Payments++
+	return state, nil
+}
+
+func payOnceHandler() http.Handler {
+	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/forms/pay-once.tmpl")
+	return tmpl.Handle(&PayOnceController{}, livetemplate.AsState(&PayOnceState{
+		Title:    "Pay Once",
+		Category: "Forms & Editing",
+	}))
+}
+
+// <<< region:pay-once
+
+// --- Pattern #35: Autosave ---
+
+// >>> region:autosave
+type AutosaveController struct{}
+
+// Change runs while the user types, with the one field that changed.
+func (c *AutosaveController) Change(state AutosaveState, ctx *livetemplate.Context) (AutosaveState, error) {
+	if ctx.Has("name") {
+		state.Name = ctx.GetString("name")
+	}
+	if ctx.Has("plan") {
+		state.Plan = ctx.GetString("plan")
+	}
+	state.InChange = receivedFields(ctx)
+	return state, nil
+}
+
+func (c *AutosaveController) Save(state AutosaveState, ctx *livetemplate.Context) (AutosaveState, error) {
+	state.InSave = receivedFields(ctx)
+	return state, nil
+}
+
+func receivedFields(ctx *livetemplate.Context) string {
+	var names []string
+	for _, name := range []string{"name", "plan", "password", "card", "passport"} {
+		if ctx.GetString(name) != "" {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func autosaveHandler() http.Handler {
+	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/forms/autosave.tmpl")
+	return tmpl.Handle(&AutosaveController{}, livetemplate.AsState(&AutosaveState{
+		Title:    "Autosave",
+		Category: "Forms & Editing",
+		Plan:     "free",
+	}))
+}
+
+// <<< region:autosave
+
+// --- Pattern #36: Custom Editor ---
+
+// >>> region:custom-editor
+type CustomEditorController struct{}
+
+func (c *CustomEditorController) Save(state CustomEditorState, ctx *livetemplate.Context) (CustomEditorState, error) {
+	state.Note = ctx.GetString("note")
+	return state, nil
+}
+
+func customEditorHandler() http.Handler {
+	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/forms/custom-editor.tmpl")
+	return tmpl.Handle(&CustomEditorController{}, livetemplate.AsState(&CustomEditorState{
+		Title:    "Custom Editor",
+		Category: "Forms & Editing",
+	}))
+}
+
+// <<< region:custom-editor

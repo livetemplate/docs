@@ -146,11 +146,19 @@ Every lifecycle and action method gets a `*Context`. It embeds `context.Context`
 | `GetBool(key string) bool` | A field as a bool. Use it for checkboxes. |
 | `Has(key string) bool` | Whether the action sent the key. |
 | `Get(key string) interface{}` | The raw value. |
-| `Bind(v interface{}) error` | Copies the fields into a struct, converting each value to its field's type. An empty number or boolean input leaves the field at zero. |
+| `Bind(v interface{}) error` | Copies the fields into a struct, converting each value to its field's type. An empty number input leaves the field at zero. |
 | `BindAndValidate(v interface{}, validate *validator.Validate) error` | `Bind`, then the struct's `validate` tags. |
 | `ValidateForm() error` | Checks the fields against the form's HTML attributes (`required`, `pattern`, `min`). Returns a `MultiError` or `nil`. |
 
-A checkbox arrives as a bool over the WebSocket and as the string `"on"` or its `value` in a plain form post. An unchecked box sends nothing. `GetBool` reads all three, so one handler works with and without JavaScript. `GetString` does not.
+`Get` returns text for each field, also for a number, a button and a `data-*` attribute. Checkboxes and lists are different:
+
+| Field | With JavaScript | In a plain form post | Read it with |
+|---|---|---|---|
+| One checkbox | `true` or `false` | `"on"`, or nothing without a tick | `GetBool` |
+| One checkbox with a `value` | its value, or `false` without a tick | its value, or nothing | `GetBool`, or `Bind` into a string |
+| Checkboxes with one name, `<select multiple>` | a list | one text, a list or nothing | `Bind` into a `[]string` |
+
+If a list goes to `GetString` or into a Go field for one value, the last value counts.
 
 ### Cookies and redirects
 

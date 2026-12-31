@@ -23,9 +23,7 @@ func preview(name string) string {
 }
 
 func (c *PreviewController) Change(state PreviewState, ctx *livetemplate.Context) (PreviewState, error) {
-	// Only update Preview, not Name. The input value is managed by the browser
-	// while the user types. Setting state.Name would cause the tree diff to
-	// patch the input's value attribute, resetting the cursor position.
+	// Only Submit writes Name, because it is the saved value.
 	name := ctx.GetString("Name")
 	state.Preview = preview(name)
 	return state, nil

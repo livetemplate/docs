@@ -1,0 +1,17 @@
+{{define "content"}}
+<article>
+    <h3>Custom Editor</h3>
+    <form method="POST">
+        <pre contenteditable lvt-ignore role="textbox" aria-multiline="true" aria-label="Note">{{.Note}}</pre>
+        <button name="save">Save</button>
+    </form>
+    <p>Saved: <strong id="saved">{{.Note}}</strong></p>
+    <script>
+        // The browser fires formdata when it reads a form. Add the text of the editor there.
+        document.addEventListener("formdata", (e) => {
+            const editor = e.target.querySelector("[contenteditable]");
+            if (editor) e.formData.set("note", editor.innerText);
+        });
+    </script>
+</article>
+{{end}}
