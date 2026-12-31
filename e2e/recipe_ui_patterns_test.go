@@ -31,6 +31,10 @@ func TestUIPatternDocPageRenders(t *testing.T) {
 	}{
 		{"forms/click-to-edit", "forms/click-to-edit", "func clickToEditHandler"},
 		{"forms/form-reset", "forms/preserve-inputs", "func preserveInputsHandler"},
+		{"forms/pay-once", "forms/pay-once", "func payOnceHandler"},
+		{"forms/autosave", "forms/autosave", "func autosaveHandler"},
+		{"forms/custom-editor", "forms/custom-editor", "func customEditorHandler"},
+		{"lists/clickable-row", "lists/clickable-row", "func clickableRowHandler"},
 		{"lists/pagination", "lists/infinite-scroll", "func clickToLoadHandler"},
 		{"lists/delete-row", "lists/delete-row", "func deleteRowHandler"},
 		{"search/active-search", "search/active-search", "func activeSearchHandler"},

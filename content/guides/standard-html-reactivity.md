@@ -82,7 +82,7 @@ Without JavaScript it does not. For a form that must work with no JavaScript, pu
 
 The name matches the method in camelCase, snake_case, kebab-case or exact Go spelling, so `saveDraft`, `save_draft`, `save-draft` and `SaveDraft` all reach `SaveDraft`. It is not case-insensitive. `savedraft` reaches nothing.
 
-The catch is that a name with no matching method fails quietly: nothing runs and no error shows. Check the spelling first when a button seems dead.
+If no method matches, the page shows the error "This action does not exist." Then check the spelling of the name.
 
 ## Why no `lvt-*` attribute
 

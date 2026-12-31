@@ -190,6 +190,7 @@ func TestInspectVerdicts(t *testing.T) {
 	}
 	const patterns = "/apps/ui-patterns/"
 	do := map[string][]chromedp.Action{
+		patterns + "forms/pay-once":      {click("pay", 1500*time.Millisecond)},
 		patterns + "lists/click-to-load": {click("loadMore", 300*time.Millisecond), click("loadMore", 300*time.Millisecond)},
 		patterns + "lists/infinite-scroll": {
 			chromedp.Evaluate(`scrollTo(0, document.body.scrollHeight)`, nil), chromedp.Sleep(500 * time.Millisecond),

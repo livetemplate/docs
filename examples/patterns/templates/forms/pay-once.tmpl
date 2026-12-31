@@ -1,0 +1,12 @@
+{{define "content"}}
+<article>
+    <h3>Pay Once</h3>
+    {{if .Payments}}
+    <p id="paid">Paid. Number of payments: {{.Payments}}</p>
+    {{else}}
+    <form method="POST">
+        <button name="pay" lvt-form:disable-with="Paying…">Pay €20</button>
+    </form>
+    {{end}}
+</article>
+{{end}}

@@ -93,6 +93,12 @@ navigation:
             path: "recipes/ui-patterns/forms/form-reset.md"
           - title: "File Upload"
             path: "recipes/ui-patterns/forms/file-upload.md"
+          - title: "Pay Once"
+            path: "recipes/ui-patterns/forms/pay-once.md"
+          - title: "Autosave"
+            path: "recipes/ui-patterns/forms/autosave.md"
+          - title: "Custom Editor"
+            path: "recipes/ui-patterns/forms/custom-editor.md"
       - title: "Lists & Data"
         collapsed: true
         pages:
@@ -106,6 +112,8 @@ navigation:
             path: "recipes/ui-patterns/lists/sortable.md"
           - title: "Large Table"
             path: "recipes/ui-patterns/lists/large-table.md"
+          - title: "Clickable Row"
+            path: "recipes/ui-patterns/lists/clickable-row.md"
       - title: "Search & Filtering"
         collapsed: true
         pages:

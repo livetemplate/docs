@@ -215,7 +215,34 @@ func (c *Controller) Change(state State, ctx *livetemplate.Context) (State, erro
 }
 ```
 
-Give the controller a `Change` method and every input whose value comes from the template (`value="{{.Name}}"`) calls it as the user types, debounced 300 ms. It needs JavaScript. Without it, input arrives on submit.
+If the controller has a `Change` method, each field with a `name` calls it when the user changes the field. A text waits for a pause of 300 ms in the typing. A checkbox, a radio button and a `<select>` go at once. Set `lvt-mod:debounce="500"` on a text field to change its pause.
+
+Each call has only the field that changed, so ask with `ctx.Has`. It needs JavaScript. Without it, the fields arrive at the submit.
+
+These fields do not go to `Change`:
+
+- A field with its own `lvt-on:input` or `lvt-on:change`. It runs only that action.
+- A password, also while the page shows it as text, and a file.
+- A field with `autocomplete="current-password"`, `autocomplete="one-time-code"` or a name for card data, such as `autocomplete="cc-number"`.
+- A field with [`data-lvt-redact`](/reference/client-attributes#redacted-fields).
+- A field inside `lvt-ignore`, or in a form with `lvt-form:no-intercept`.
+
+### Keep secrets out of Change
+
+```html
+<input type="password" name="pin">
+<input name="card" autocomplete="cc-number">
+<input name="passport" data-lvt-redact>
+```
+
+The client cannot know that a plain text field has a secret in it. So a field for a card number, a PIN or an access token goes to `Change` while the user types, if nothing marks it. A text field that shows a password under a name of its own, such as `password_text`, goes there too. Mark each such field:
+
+| Your action | Mark the field with |
+|---|---|
+| needs the value at the submit | `type="password"`, or the `autocomplete` name from the list above |
+| must never get the value | `data-lvt-redact`. The submit then sends a placeholder too |
+
+[Autosave](/recipes/ui-patterns/forms/autosave) shows which fields arrive in `Change` and which at the submit.
 
 ## Next steps
 
