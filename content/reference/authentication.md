@@ -100,7 +100,7 @@ if err := auth.SignOut(ctx); err != nil {
 - Both methods return `ErrNoHTTPContext` on a WebSocket action, as the [cookie methods](#cookie-operations) do.
 - `SignOut` expires the cookie with the same `Path`, `HttpOnly`, `SameSite` and `Secure` values. A browser removes a cookie whose name starts with `__Host-` or `__Secure-` only when the expired cookie has `Secure`.
 
-- `SignOut` ends the session of the browser, so its other tabs load again without the user. `SignIn` does the same for a guest and for a different user. The same user with a new token keeps the tabs.
+- `SignOut` ends the session of the browser, so its other tabs load again without the user. `SignIn` does the same for a guest and for a different user. A user who signs in again keeps the page and the typed text in the open tabs, also if the login ran out before.
 
 An app that needs other attributes sets the cookie with `ctx.SetCookie`. It then calls `ctx.EndSession()` in the same action.
 
@@ -114,11 +114,14 @@ If an HTTP handler of your own signs users in or out, call `livetemplate.EndSess
 
 - Call it after you change the login, and answer with a redirect to a page that loads the client. This page tells the other tabs of the browser.
 - The request must come from the browser of the user, on the host of your pages. If a different site sends a `POST` to your callback, the browser sends no cookie. Redirect to an address of your own first, and call it there.
+- Give each handler behind the login an `Authenticator`. Without one, each visitor is a guest for LiveTemplate, and a guest loses the text in the open tabs at each sign-in.
+- If middleware checks the login, let a `HEAD` request through as a `GET` request. An open tab uses it to ask who is at the browser.
+- If two people share one user ID, they are one person for LiveTemplate.
 - `Identify` must give a user the same ID for each request. With a new ID each time, the page loads again and its clicks without a WebSocket get the status 410.
 
 ## The cookies
 
-LiveTemplate sets two cookies. `livetemplate-id` holds the group of a guest. `livetemplate-session` holds a random name for the session of the browser, and it gets a new one at each sign-out. A page works only for the session that it came from. Over HTTPS its name is `__Host-livetemplate-session`, so a different subdomain cannot set it.
+LiveTemplate sets two cookies. `livetemplate-id` holds the group of a guest. `livetemplate-session` holds a random name for the session of the browser, and it gets a new one at each sign-out. A page works only for the person that it came from. Over HTTPS its name is `__Host-livetemplate-session`, so a different subdomain cannot set it.
 
 | Attribute | `livetemplate-session` |
 |---|---|

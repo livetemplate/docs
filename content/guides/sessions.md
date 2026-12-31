@@ -160,13 +160,15 @@ func logout(w http.ResponseWriter, r *http.Request) {
 
 A sign-out ends the session of the browser. Each open tab of this browser then loads its page again and starts fresh. So the next person at the same computer cannot see or use a page of the last user. The other devices of the user stay signed in.
 
+If the same user signs in again, for example because the login ran out, the open tabs keep their page and the typed text. LiveTemplate asks your [`Authenticator`](/reference/authentication) for the user ID. While it asks, the tab hides for a moment and sends nothing.
+
 | How your app signs users in and out | What ends the session |
 |---|---|
 | `CookieAuthenticator` | `SignOut` and `SignIn` do it. You write nothing |
 | A LiveTemplate action of your own | `ctx.EndSession()` |
 | Your own HTTP handler, as above | `livetemplate.EndSession(w, r)` |
 
-If you use the function in a handler, keep this order: first remove the login, also in your database, then end the session, and then redirect to a page of your app. If a tab loads again before the login goes away, it still shows the user.
+If you use the function in a handler, keep this order: first remove the login, also in your database, then end the session, and then redirect to a page of your app.
 
 Call it in your login handler too. The tabs that a guest had open then show the user:
 
@@ -182,7 +184,7 @@ func login(w http.ResponseWriter, r *http.Request) {
 <details class="more">
 <summary>What goes away with a session</summary>
 
-- Text that somebody typed in an open tab and did not send.
+- Text that somebody typed in an open tab and did not send. The tabs of a user who signs in again keep it.
 - The saved fields of the group, if you call `ctx.EndSession()` or `livetemplate.EndSession`. `SignIn` and `SignOut` keep the saved fields of a user.
 - The saved fields of a guest who signs in, because a user has a different group. Keep the cart of a guest in your database, under a cookie of your own.
 
@@ -191,7 +193,9 @@ func login(w http.ResponseWriter, r *http.Request) {
 <details class="more">
 <summary>Several apps, and several servers</summary>
 
-- Two apps on one host share the session of the browser. A sign-out in one of them loads the open tabs of the other one again. A user with a login there keeps it. On `localhost`, all ports are one host.
+- Two apps on one host share the session of the browser. A sign-out in one of them also ends the session in the other one. A user with a login there keeps the login and the page. A guest there starts fresh. On `localhost`, all ports are one host.
+- A page at `http` and a page at `https` have two sessions, so a sign-out in one does not close the other.
+- If the WebSocket is at a different host than the page, it does not get the session cookie. A sign-out then does not close it.
 - With a [broadcaster](/guides/scaling), the tabs on all servers close. Without one, the tabs of the browser tell each other when one of them shows a page of the new session.
 - To sign a user out on every device, use `handler.Close`, as [Login](/recipes/login/#sign-out-everywhere) shows.
 
