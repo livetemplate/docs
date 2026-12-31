@@ -36,6 +36,10 @@ Back to a different query loads the page, because the state of the open page can
 
 If a save still waits for its answer, the client first waits for it, but at most 1 second.
 
+Back to a page that is the answer to a form does not send the form again. The reload button there also loads the page with GET.
+
+**A script of your page can work against Back.** If it adds a query with `history.pushState` at each load, Back never leaves the page. If it writes a different query at each load and then changes the part after `#`, the page loads without end. To prevent both, use `history.replaceState` with a fixed value.
+
 ## A link to a different path
 
 The browser loads the page. Back then shows the old page at its scroll position. It also has the typed text, if the browser kept the page.
@@ -45,6 +49,8 @@ A page without LiveTemplate can come back with the data of the user before, afte
 **A link must not change data.** The browser, or a [speculation rule](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) of your app, can load a page that nobody opens. Use a form with `method="post"` to change data.
 
 LiveTemplate answers such an early request with the status 503, and `Mount` does not run. The browser then loads the page at the click. In a log, this 503 is no error. So a rule of your app does not make a LiveTemplate page faster.
+
+If a proxy removes the headers `Sec-Purpose` or `Sec-Fetch-Dest`, LiveTemplate cannot see that a request is early. The same is true for a prerendered page over plain HTTP, but not on `localhost`. The page can then show the user from before for a moment, until it connects. To prevent this, let the proxy pass both headers, and use HTTPS.
 
 A page without LiveTemplate can still load early. If the user signs in or out before the click, the browser can show the page from before. To prevent this, leave private pages out of your rule, or answer a request with `Sec-Purpose: prefetch` with 503 too.
 
