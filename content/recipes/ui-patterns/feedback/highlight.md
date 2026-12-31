@@ -1,11 +1,11 @@
 ---
 title: "Highlight on Change"
-description: "Flash a temporary background on any element whose subtree a render touched, using lvt-fx:highlight."
+description: "Flash the background of an element when an update changes something in it, with lvt-fx:highlight."
 ---
 
 # Highlight on Change
 
-Add `lvt-fx:highlight="flash"` to an element and its background flashes whenever a render updates it.
+Add `lvt-fx:highlight="flash"` to an element and its background flashes when an update changes something in it.
 
 ```embed-lvt path="/apps/ui-patterns/feedback/highlight" upstream="http://localhost:9091" height="340px"
 ```

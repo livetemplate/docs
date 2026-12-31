@@ -60,7 +60,7 @@
             <table>
                 <tbody>
                 {{range .Items}}
-                <tr>
+                <tr data-key="{{.ID}}">
                     <td>
                         {{/* >>> region:toggle-form */}}
                         <form method="POST" name="toggle" class="inline">

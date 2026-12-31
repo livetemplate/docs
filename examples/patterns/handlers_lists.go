@@ -510,3 +510,30 @@ func largeTableHandler() http.Handler {
 }
 
 // <<< region:large-table
+
+// --- Pattern #37: Clickable Row ---
+
+// >>> region:clickable-row
+type ClickableRowController struct{}
+
+func (c *ClickableRowController) Open(state ClickableRowState, ctx *livetemplate.Context) (ClickableRowState, error) {
+	state.OpenID = ctx.GetString("value")
+	return state, nil
+}
+
+func (c *ClickableRowController) Delete(state ClickableRowState, ctx *livetemplate.Context) (ClickableRowState, error) {
+	id := ctx.GetString("value")
+	state.Contacts = slices.DeleteFunc(state.Contacts, func(contact Contact) bool { return contact.ID == id })
+	return state, nil
+}
+
+func clickableRowHandler() http.Handler {
+	tmpl := newLayoutTmpl("templates/layout.tmpl", "templates/lists/clickable-row.tmpl")
+	return tmpl.Handle(&ClickableRowController{}, livetemplate.AsState(&ClickableRowState{
+		Title:    "Clickable Row",
+		Category: "Lists & Data",
+		Contacts: sampleContacts(),
+	}))
+}
+
+// <<< region:clickable-row

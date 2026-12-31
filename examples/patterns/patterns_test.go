@@ -186,8 +186,8 @@ func TestIndexPage(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to count pattern links: %v", err)
 		}
-		if count != 7 {
-			t.Errorf("Expected 7 Forms pattern links, got %d", count)
+		if count != 10 {
+			t.Errorf("Expected 10 Forms pattern links, got %d", count)
 		}
 	})
 }
@@ -504,8 +504,8 @@ func TestBulkUpdate(t *testing.T) {
 		// Verify initial checkbox states (users 1,2 active; 3,4 inactive)
 		var checked1, checked3 bool
 		err = chromedp.Run(ctx,
-			chromedp.Evaluate(`document.querySelector('input[name="active-1"]').checked`, &checked1),
-			chromedp.Evaluate(`document.querySelector('input[name="active-3"]').checked`, &checked3),
+			chromedp.Evaluate(`document.querySelector('input[name="active"][value="1"]').checked`, &checked1),
+			chromedp.Evaluate(`document.querySelector('input[name="active"][value="3"]').checked`, &checked3),
 		)
 		if err != nil {
 			t.Fatalf("Failed to check checkbox states: %v", err)
@@ -523,8 +523,8 @@ func TestBulkUpdate(t *testing.T) {
 	t.Run("Toggle_And_Update", func(t *testing.T) {
 		err := chromedp.Run(ctx,
 			// Uncheck user 1, check user 3
-			chromedp.Click(`input[name="active-1"]`, chromedp.ByQuery),
-			chromedp.Click(`input[name="active-3"]`, chromedp.ByQuery),
+			chromedp.Click(`input[name="active"][value="1"]`, chromedp.ByQuery),
+			chromedp.Click(`input[name="active"][value="3"]`, chromedp.ByQuery),
 			// Click Update
 			chromedp.Click(`button[name="bulkUpdate"]`, chromedp.ByQuery),
 			// Wait for flash message (FlashTag renders as <output data-flash>)
@@ -537,10 +537,10 @@ func TestBulkUpdate(t *testing.T) {
 		// Verify new checkbox states
 		var checked1, checked2, checked3, checked4 bool
 		err = chromedp.Run(ctx,
-			chromedp.Evaluate(`document.querySelector('input[name="active-1"]').checked`, &checked1),
-			chromedp.Evaluate(`document.querySelector('input[name="active-2"]').checked`, &checked2),
-			chromedp.Evaluate(`document.querySelector('input[name="active-3"]').checked`, &checked3),
-			chromedp.Evaluate(`document.querySelector('input[name="active-4"]').checked`, &checked4),
+			chromedp.Evaluate(`document.querySelector('input[name="active"][value="1"]').checked`, &checked1),
+			chromedp.Evaluate(`document.querySelector('input[name="active"][value="2"]').checked`, &checked2),
+			chromedp.Evaluate(`document.querySelector('input[name="active"][value="3"]').checked`, &checked3),
+			chromedp.Evaluate(`document.querySelector('input[name="active"][value="4"]').checked`, &checked4),
 		)
 		if err != nil {
 			t.Fatalf("Failed to verify checkbox states: %v", err)
@@ -570,6 +570,26 @@ func TestBulkUpdate(t *testing.T) {
 			t.Fatalf("Expected 'No changes' flash, got: %v", err)
 		}
 	})
+
+	// After Toggle_And_Update, the boxes 2 and 3 have a tick. The list then
+	// has one value, and then none.
+	for _, tc := range []struct{ name, click, left string }{
+		{"One_Tick_Left", "2", "3"},
+		{"No_Tick_Left", "3", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := chromedp.Run(ctx,
+				chromedp.Click(`input[name="active"][value="`+tc.click+`"]`, chromedp.ByQuery),
+				chromedp.Click(`button[name="bulkUpdate"]`, chromedp.ByQuery),
+				e2etest.WaitForText(`output[data-flash]`, "Updated 1", 5*time.Second),
+				// The attribute comes from the server.
+				e2etest.WaitFor(`[...document.querySelectorAll('input[name="active"][checked]')].map(e => e.value).join() === "`+tc.left+`"`, 5*time.Second),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }
 
 // --- Pattern #5: Reset User Input ---
@@ -3366,17 +3386,8 @@ func TestHighlightOnChange(t *testing.T) {
 		}
 	})
 
-	// UI_Standards is intentionally NOT run for this pattern. The highlight
-	// directive's whole job is to add an inline background-color and
-	// transition for the visual flash, which fires on every render walk that
-	// touches the subtree — including the first paint. Even with the
-	// post-cycle attribute cleanup landed in client v0.8.37
-	// (livetemplate/client#100), the in-flight state during the ~550ms cycle
-	// still has a non-empty `style` attribute that the [style] CSP rule would
-	// flag if UI_Standards happened to sample mid-cycle. The "no inline
-	// styles" rule isn't a meaningful guarantee for a pattern whose entire
-	// premise is inline styling — Visual_Check plus the interaction subtests
-	// below cover the right behavior.
+	// UI_Standards does not run here: the flash writes an inline style for
+	// about 550 ms after each click, and that check allows no inline style.
 
 	t.Run("Increment_Flashes_Both_Highlight_Targets", func(t *testing.T) {
 		// directives.ts sets style.transition for ~550ms per render-touch.
@@ -3388,14 +3399,8 @@ func TestHighlightOnChange(t *testing.T) {
 		// chrome-throttling fix (livetemplate/lvt#314, v0.1.4) the polled
 		// approach reliably lands inside the directive's window.
 		//
-		// Wait for any pending highlight cycle from the initial page render
-		// to clear before clicking. The directive runs FIRE-ON-CHANGE on
-		// every render including the initial one, and the rate-limit guard
-		// (`__lvtHighlighting`) coalesces overlapping triggers — so a click
-		// landing inside the initial cycle gets silently skipped, leaving
-		// the test polling for a transition that never gets set. This is
-		// the documented coalesce behavior in directives.ts:162-164, not a
-		// bug; the test just has to wait it out.
+		// Wait until no flash runs, because an element that flashes ignores
+		// the next one.
 		err := chromedp.Run(ctx,
 			e2etest.WaitFor(`(() => {
 				const els = Array.from(document.querySelectorAll('[lvt-fx\\:highlight]'));

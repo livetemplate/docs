@@ -23,11 +23,11 @@ One form holds a checkbox for every row, and one submit saves them all.
 ```go include="/examples/patterns/state_forms.go" region="bulk-update-state"
 ```
 
-A browser leaves an unchecked box out of the form, and `ctx.GetBool` reads a missing field as false.
+The boxes have one `name`, and the `value` says which row each one is for. `ctx.Bind` puts the values of the ticked boxes in a list. The list is empty if no box has a tick.
 
 ## When to use
 
-- Boolean flags across many rows, where one commit is clearer than a save per row.
+- One yes-or-no value across many rows, where one commit is clearer than a save per row.
 
 ## Next steps
 

@@ -75,3 +75,36 @@ type PreserveInputsState struct {
 }
 
 // <<< region:preserve-inputs-state
+
+// PayOnceState holds the state for the Pay Once pattern (#34).
+// >>> region:pay-once-state
+type PayOnceState struct {
+	Title    string
+	Category string
+	Payments int
+}
+
+// <<< region:pay-once-state
+
+// AutosaveState holds the state for the Autosave pattern (#35).
+// >>> region:autosave-state
+type AutosaveState struct {
+	Title    string
+	Category string
+	Name     string
+	Plan     string
+	InChange string // the fields that the last Change got
+	InSave   string // the fields that the last Save got
+}
+
+// <<< region:autosave-state
+
+// CustomEditorState holds the state for the Custom Editor pattern (#36).
+// >>> region:custom-editor-state
+type CustomEditorState struct {
+	Title    string
+	Category string
+	Note     string `lvt:"persist"`
+}
+
+// <<< region:custom-editor-state

@@ -30,7 +30,7 @@ The controller has a [`Change` method](/reference/controller-pattern#live-input-
 <details class="more">
 <summary>Why Change never writes Input</summary>
 
-Writing `state.Input` on every keystroke would patch the input's `value` while the user types, and the cursor would jump to the end. Set `lvt-debounce="<ms>"` on the input to change the 300ms wait.
+Writing `state.Input` on every keystroke would patch the input's `value` while the user types, and the cursor would jump to the end. Set `lvt-mod:debounce="<ms>"` on the input to change the 300ms wait.
 
 </details>
 

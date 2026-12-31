@@ -295,6 +295,9 @@ func allPatterns() []PatternCategory {
 				{Name: "Reset User Input", Path: "/patterns/forms/reset-input", Description: "Auto-clear forms after submission", Implemented: true, Doc: "/recipes/ui-patterns/forms/form-reset"},
 				{Name: "File Upload", Path: "/patterns/forms/file-upload", Description: "Standard and chunked file uploads", Implemented: true},
 				{Name: "Preserving File Inputs", Path: "/patterns/forms/preserve-inputs", Description: "Retain form values across re-renders", Implemented: true, Doc: "/recipes/ui-patterns/forms/form-reset"},
+				{Name: "Pay Once", Path: "/patterns/forms/pay-once", Description: "A double click on Pay sends one payment", Implemented: true},
+				{Name: "Autosave", Path: "/patterns/forms/autosave", Description: "Which fields go to Change() while the user types", Implemented: true},
+				{Name: "Custom Editor", Path: "/patterns/forms/custom-editor", Description: "An editor of a script, with lvt-ignore", Implemented: true},
 			},
 		},
 		{
@@ -306,6 +309,7 @@ func allPatterns() []PatternCategory {
 				{Name: "Value Select", Path: "/patterns/lists/value-select", Description: "Cascading dependent selects", Implemented: true},
 				{Name: "Sortable List", Path: "/patterns/lists/sortable", Description: "Drag-and-drop reordering with native HTML5 drag events", Implemented: true},
 				{Name: "Large Table", Path: "/patterns/lists/large-table", Description: "10k-row table with filter, sort, append, update, delete, reset (streaming range)", Implemented: true},
+				{Name: "Clickable Row", Path: "/patterns/lists/clickable-row", Description: "A click on the row opens it, and a click on Delete only deletes it", Implemented: true},
 			},
 		},
 		{
