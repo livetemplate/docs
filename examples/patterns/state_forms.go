@@ -91,8 +91,8 @@ type PayOnceState struct {
 type AutosaveState struct {
 	Title    string
 	Category string
-	Name     string
-	Plan     string
+	Name     string `lvt:"persist"`
+	Plan     string `lvt:"persist"`
 	InChange string // the fields that the last Change got
 	InSave   string // the fields that the last Save got
 }

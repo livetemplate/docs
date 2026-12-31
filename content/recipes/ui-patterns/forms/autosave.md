@@ -34,6 +34,8 @@ The form gives each field to the server at a different time:
 ```go include="/examples/patterns/state_forms.go" region="autosave-state"
 ```
 
+`Name` and `Plan` have `lvt:"persist"`, so the saved text is there after a reload. The answer to `Change` does not move the cursor.
+
 `Change` gets one field in each call, so it asks with `ctx.Has` which one it is. `GetString` gives an empty text for the placeholder of a redacted field.
 
 A plain text field with a secret in it does go to `Change`. [Keep secrets out of Change](/reference/controller-pattern#keep-secrets-out-of-change) says how to mark a PIN, a token or a password that the page shows.

@@ -112,6 +112,24 @@ func TestActs(t *testing.T) {
 		tab.WaitText(t, "#in-change", "plan")
 		wantActions(t, tab, "change", "change")
 
+		// A letter in the middle of the text: the answer must not move the cursor.
+		tab.Run(t, "put the cursor after A", chromedp.Focus(`input[name="name"]`, chromedp.ByQuery),
+			chromedp.Evaluate(`document.querySelector('input[name="name"]').setSelectionRange(1, 1)`, nil))
+		tab.Type(t, `input[name="name"]`, "x")
+		tab.WaitFor(t, `document.querySelector('input[name="name"]').getAttribute("value") === "Axnn"`)
+		tab.WaitValue(t, `(i => i.value + i.selectionStart)(document.querySelector('input[name="name"]'))`, "Axnn2")
+		wantActions(t, tab, "change")
+
+		// The attributes come from the server. The browser itself restores only what the user typed.
+		tab.Run(t, "reload", chromedp.Reload())
+		tab.WaitConnected(t)
+		tab.WaitFor(t, `document.querySelector('input[name="name"]').getAttribute("value") === "Axnn"`)
+		tab.WaitFor(t, `!!document.querySelector('option[value="team"][selected]')`)
+		for _, field := range []string{"password", "card", "passport"} {
+			tab.Type(t, `input[name="`+field+`"]`, "secret-"+field)
+		}
+		tab.WS.Clear()
+
 		tab.Click(t, `button[name="save"]`)
 		tab.WaitText(t, "#in-save", "name, plan, password, card")
 		for _, m := range tab.WS.GetSent() {
