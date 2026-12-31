@@ -160,7 +160,9 @@ func logout(w http.ResponseWriter, r *http.Request) {
 
 A sign-out ends the session of the browser. Each open tab of this browser then loads its page again and starts fresh. So the next person at the same computer cannot see or use a page of the last user. The other devices of the user stay signed in.
 
-If the same user signs in again, for example because the login ran out, the open tabs keep their page and the typed text. LiveTemplate asks your [`Authenticator`](/reference/authentication) for the user ID. While it asks, the tab hides for a moment and sends nothing.
+A login that runs out is not a sign-out. The open tabs stay, and your methods run without a user ID.
+
+If the same user signs in again, the open tabs keep their page and the typed text. If a different user signs in, they load again. LiveTemplate asks your [`Authenticator`](/reference/authentication) for the user ID. While it asks, the tab hides for a moment and sends nothing.
 
 | How your app signs users in and out | What ends the session |
 |---|---|

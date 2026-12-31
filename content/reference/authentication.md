@@ -116,7 +116,7 @@ If an HTTP handler of your own signs users in or out, call `livetemplate.EndSess
 - The request must come from the browser of the user, on the host of your pages. If a different site sends a `POST` to your callback, the browser sends no cookie. Redirect to an address of your own first, and call it there.
 - Give each handler behind the login an `Authenticator`. Without one, each visitor is a guest for LiveTemplate, and a guest loses the text in the open tabs at each sign-in.
 - If middleware checks the login, let a `HEAD` request through as a `GET` request. An open tab uses it to ask who is at the browser.
-- If two people share one user ID, they are one person for LiveTemplate.
+- If two people share one user ID, they are one person for LiveTemplate. With two `Authenticator`s, for example for customers and for staff, give each person a different ID in both.
 - `Identify` must give a user the same ID for each request. With a new ID each time, the page loads again and its clicks without a WebSocket get the status 410.
 
 ## The cookies
