@@ -3,6 +3,7 @@ package loginrecipe_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,11 +14,15 @@ import (
 
 // recordCloses runs before the page's own scripts and records the code and
 // reason of every WebSocket close, so the test can read what the server sent.
-const recordCloses = `window.__closes = [];
+// The list also survives a load of the page.
+const recordCloses = `window.__closes = JSON.parse(sessionStorage.getItem('closes') || '[]');
 const Native = window.WebSocket;
 window.WebSocket = function (...args) {
 	const ws = new Native(...args);
-	ws.addEventListener('close', (e) => window.__closes.push({code: e.code, reason: e.reason}));
+	ws.addEventListener('close', (e) => {
+		window.__closes.push({code: e.code, reason: e.reason});
+		sessionStorage.setItem('closes', JSON.stringify(window.__closes));
+	});
 	return ws;
 };
 window.WebSocket.prototype = Native.prototype;
@@ -92,8 +97,8 @@ func (b *loginBrowser) closes() []wsClose {
 
 // TestLogin_SignOutEverywhere signs alice in on two browsers and bob on a
 // third. Sign out everywhere in alice's first browser closes her second
-// browser with reason "signed out", and that browser shows the login form
-// without a reload and after one. Bob stays signed in.
+// browser with reason "signed out", and that browser loads the login form by
+// itself. It is still signed out after a reload. Bob stays signed in.
 func TestLogin_SignOutEverywhere(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping E2E test in short mode")
@@ -142,14 +147,14 @@ func TestLogin_SignOutEverywhere(t *testing.T) {
 	if err := chromedp.Run(alice2.ctx, chromedp.WaitVisible(`#username`, chromedp.ByQuery)); err != nil {
 		t.Fatalf("alice2 still shows the dashboard: %v", err)
 	}
-	if c := alice2.closes(); len(c) == 0 || c[0].Code != 4000 || c[0].Reason != "signed out" {
-		t.Errorf("alice2 closes = %+v, want first close 4000 %q", c, "signed out")
+	if c := alice2.closes(); !slices.Contains(c, wsClose{4000, "signed out"}) {
+		t.Errorf("alice2 closes = %+v, want 4000 %q", c, "signed out")
 	}
 	if err := chromedp.Run(alice2.ctx, chromedp.Reload(), chromedp.WaitVisible(`#username`, chromedp.ByQuery)); err != nil {
 		t.Fatalf("alice2 is signed in again after a reload: %v", err)
 	}
 
-	if c := bob.closes(); len(c) != 0 {
+	if c := bob.closes(); slices.Contains(c, wsClose{4000, "signed out"}) {
 		t.Errorf("bob's connection was closed: %+v", c)
 	}
 	if err := chromedp.Run(bob.ctx, chromedp.Reload(), chromedp.WaitVisible(`button[name="signOutEverywhere"]`, chromedp.ByQuery)); err != nil {

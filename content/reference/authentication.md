@@ -63,7 +63,7 @@ tmpl := livetemplate.Must(livetemplate.New("app",
 
 - A signed-in user's group is `user:` plus the user ID, so all tabs and devices of the user share one session.
 - A request with no cookie, or with a token that `lookup` rejects, counts as signed out and gets the anonymous group.
-- If `lookup` returns an error that wraps `livetemplate.ErrAuthUnavailable`, the request fails with 401 and an error log. Return it when the session store is down, so that an outage does not show signed-in users the signed-out page. Any other error signs the request out.
+- If `lookup` returns an error that wraps `livetemplate.ErrAuthUnavailable`, the page, a form post and the WebSocket get the status 503, and the log has the error. Return it when the session store is down, so that an outage does not show signed-in users the signed-out page. Any other error signs the request out.
 - `lookup` runs on every HTTP request and WebSocket connect. If it queries a database, cache the result for a short time.
 
 [Login](/recipes/login/#the-signed-in-user) uses it. It needs livetemplate v0.29.0 or later.
@@ -100,11 +100,37 @@ if err := auth.SignOut(ctx); err != nil {
 - Both methods return `ErrNoHTTPContext` on a WebSocket action, as the [cookie methods](#cookie-operations) do.
 - `SignOut` expires the cookie with the same `Path`, `HttpOnly`, `SameSite` and `Secure` values. A browser removes a cookie whose name starts with `__Host-` or `__Secure-` only when the expired cookie has `Secure`.
 
-An app that needs other attributes sets the cookie with `ctx.SetCookie`.
+- `SignOut` ends the session of the browser, so its other tabs load again without the user. `SignIn` does the same for a guest and for a different user. The same user with a new token keeps the tabs.
 
-## The session cookie
+An app that needs other attributes sets the cookie with `ctx.SetCookie`. It then calls `ctx.EndSession()` in the same action.
 
-The handler sets this cookie on a response where the request's cookie does not already hold the group ID. It skips a signed-in request unless the group is an anonymous one, so a user's group never reaches the cookie.
+#### Your own login handler
+
+```go
+func EndSession(w http.ResponseWriter, r *http.Request)
+```
+
+If an HTTP handler of your own signs users in or out, call `livetemplate.EndSession` there. [Sessions](/guides/sessions#when-a-user-signs-out) shows both handlers. LiveTemplate cannot see your login. Without the call, the open tabs keep the page of the last user.
+
+- Call it after you change the login, and answer with a redirect to a page that loads the client. This page tells the other tabs of the browser.
+- The request must come from the browser of the user, on the host of your pages. If a different site sends a `POST` to your callback, the browser sends no cookie. Redirect to an address of your own first, and call it there.
+- `Identify` must give a user the same ID for each request. With a new ID each time, the page loads again and its clicks without a WebSocket get the status 410.
+
+## The cookies
+
+LiveTemplate sets two cookies. `livetemplate-id` holds the group of a guest. `livetemplate-session` holds a random name for the session of the browser, and it gets a new one at each sign-out. A page works only for the session that it came from. Over HTTPS its name is `__Host-livetemplate-session`, so a different subdomain cannot set it.
+
+| Attribute | `livetemplate-session` |
+|---|---|
+| `Path` | `/` |
+| `HttpOnly` | Yes |
+| `SameSite` | `Lax` |
+| `Secure` | On over HTTPS |
+| `Max-Age` | Absent, so the browser drops the cookie when it closes |
+
+Do not put a page into a shared cache, such as a CDN. The page belongs to one browser, and each other browser connects about one second later.
+
+The handler sets the cookie `livetemplate-id` on a response where the request's cookie does not already hold the group ID. It skips a signed-in request unless the group is an anonymous one, so a user's group never reaches the cookie.
 
 | Attribute | Value |
 |---|---|
@@ -204,7 +230,7 @@ If a proxy rewrites `Host`, rule 5 fails for every browser. List the public orig
 
 Rule 3 is the catch. A browser sends `Origin` on every cross-site `POST`, but a script outside a browser can leave it out. The origin check stops another site from using a visitor's browser. It does not authenticate the caller.
 
-These checks cover the `livetemplate-id` cookie. A cookie you set yourself needs its own `SameSite` attribute.
+These checks cover the cookies of LiveTemplate. A cookie you set yourself needs its own `SameSite` attribute.
 
 ## Custom authenticator patterns
 

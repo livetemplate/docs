@@ -135,7 +135,7 @@ The command writes `pages/tasks.tmpl`: a form that adds a task, and a live list 
 
 The app has `/signup`, `/signin`, `/signout`, `/forgot-password` and `/account` for the `users` collection. You write nothing for them. On `/account`, a user verifies their email or changes it. To change a page, add a file with the same name to `pages/`, for example `pages/signin.tmpl`. The same works for the layout, `pages/layout.tmpl`.
 
-PocketBase's rate limits, MFA, auth rule, login alerts and request hooks also apply to these pages. The pages keep PocketBase's token in an `HttpOnly` cookie. A password change ends every session of that account and closes its open pages.
+PocketBase's rate limits, MFA, auth rule, login alerts and request hooks also apply to these pages. The pages keep PocketBase's token in an `HttpOnly` cookie. A password change ends every session of that account and closes its open pages. A sign-out also reaches the other open tabs of the same browser.
 
 The sign-in page shows only the methods that you turn on for `users` in the dashboard:
 

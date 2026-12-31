@@ -162,6 +162,6 @@ Pass these to `livetemplate.NewGorillaUpgrader`, then pass the upgrader to `With
 
 ## Next steps
 
-- [Authentication reference](/reference/authentication): the origin check, the session cookie and authenticators.
+- [Authentication reference](/reference/authentication): the origin check, the cookies and authenticators.
 - [Session reference](/reference/session): store options and connection limits.
 - [Scaling](/guides/scaling): Redis and several instances.

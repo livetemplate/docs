@@ -113,6 +113,8 @@ All browsers of one user share one session group, so they share state.
 
 Logout removes only this browser's token from the store. The user's other browsers stay signed in.
 
+`SignOut` also ends the [session of this browser](/guides/sessions#when-a-user-signs-out). If a second tab shows the dashboard, this tab loads again and shows the login form.
+
 ## Sign out everywhere
 
 ```html include="/examples/login/auth.html" region="buttons"
@@ -123,7 +125,7 @@ Logout removes only this browser's token from the store. The user's other browse
 
 `c.live.Close(livetemplate.UserTopic(username), ...)` ends every page signed in as that user. A page does not have to subscribe to anything for this.
 
-The order matters. A reconnect sends the old cookie, and once the token is gone the authenticator treats that browser as signed out, so its page shows the login form without a reload.
+The order matters. A reconnect sends the old cookie, and once the token is gone the authenticator treats that browser as signed out, so its page loads again and shows the login form.
 
 ## Before production
 

@@ -465,9 +465,12 @@ func WithAuthCookieMaxAge(d time.Duration) CookieAuthOption
 
 func (a *CookieAuthenticator) SignIn(ctx *Context, token string) error
 func (a *CookieAuthenticator) SignOut(ctx *Context) error
+
+func EndSession(w http.ResponseWriter, r *http.Request)
+func (c *Context) EndSession() error
 ```
 
-`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie, and its `SignIn` and `SignOut` set and remove that cookie. [Authentication](/reference/authentication) covers each one and how to write your own.
+`AnonymousAuthenticator` is the default: one group per browser, kept in a cookie. `CookieAuthenticator` reads a token cookie, and its `SignIn` and `SignOut` set and remove that cookie. `EndSession` ends the session of the browser when [your own code signs a user out](/guides/sessions#when-a-user-signs-out). [Authentication](/reference/authentication) covers each one and how to write your own.
 
 ```go
 type SessionStore interface {

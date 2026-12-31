@@ -148,6 +148,55 @@ A group has one saved copy of each field, not one per tab. So after a reload, a 
 
 </details>
 
+## When a user signs out
+
+```go
+func logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: "login", Path: "/", MaxAge: -1})
+	livetemplate.EndSession(w, r)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+```
+
+A sign-out ends the session of the browser. Each open tab of this browser then loads its page again and starts fresh. So the next person at the same computer cannot see or use a page of the last user. The other devices of the user stay signed in.
+
+| How your app signs users in and out | What ends the session |
+|---|---|
+| `CookieAuthenticator` | `SignOut` and `SignIn` do it. You write nothing |
+| A LiveTemplate action of your own | `ctx.EndSession()` |
+| Your own HTTP handler, as above | `livetemplate.EndSession(w, r)` |
+
+If you use the function in a handler, keep this order: first remove the login, also in your database, then end the session, and then redirect to a page of your app. If a tab loads again before the login goes away, it still shows the user.
+
+Call it in your login handler too. The tabs that a guest had open then show the user:
+
+```go
+func login(w http.ResponseWriter, r *http.Request) {
+	// Check the password and create a token first.
+	http.SetCookie(w, &http.Cookie{Name: "login", Value: token, Path: "/", HttpOnly: true})
+	livetemplate.EndSession(w, r)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+```
+
+<details class="more">
+<summary>What goes away with a session</summary>
+
+- Text that somebody typed in an open tab and did not send.
+- The saved fields of the group, if you call `ctx.EndSession()` or `livetemplate.EndSession`. `SignIn` and `SignOut` keep the saved fields of a user.
+- The saved fields of a guest who signs in, because a user has a different group. Keep the cart of a guest in your database, under a cookie of your own.
+
+</details>
+
+<details class="more">
+<summary>Several apps, and several servers</summary>
+
+- Two apps on one host share the session of the browser. A sign-out in one of them loads the open tabs of the other one again. A user with a login there keeps it. On `localhost`, all ports are one host.
+- With a [broadcaster](/guides/scaling), the tabs on all servers close. Without one, the tabs of the browser tell each other when one of them shows a page of the new session.
+- To sign a user out on every device, use `handler.Close`, as [Login](/recipes/login/#sign-out-everywhere) shows.
+
+</details>
+
 ## Session stores
 
 | Store | Where groups live | Use it for |
