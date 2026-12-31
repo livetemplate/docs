@@ -170,7 +170,7 @@ layout: landing
     <a href="/reference/uploads"><span class="link-t">File uploads</span><span class="link-g">progress while the file uploads</span></a>
     <a href="/recipes/login/"><span class="link-t">Login</span><span class="link-g">a login form and sessions</span></a>
     <a href="/reference/session"><span class="link-t">Sessions and state</span><span class="link-g">state for each browser or user</span></a>
-    <a href="/reference/navigate"><span class="link-t">Navigation</span><span class="link-g">change pages without a reload</span></a>
+    <a href="/reference/navigate"><span class="link-t">Navigation</span><span class="link-g">what a click on a link does</span></a>
     <a href="/cli/"><span class="link-t">Scaffolding</span><span class="link-g">generate an app from the command line</span></a>
     <a href="/recipes/pubsub"><span class="link-t">Real-time updates</span><span class="link-g">update all tabs and all users</span></a>
     <a href="/recipes/server-push"><span class="link-t">Loading states</span><span class="link-g">show progress during slow work</span></a>

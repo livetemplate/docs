@@ -54,6 +54,15 @@ If a link with a different address signs the user out, add `rel="nofollow"`:
 w.Header().Add("Clear-Site-Data", `"prefetchCache"`)
 ```
 
+**To count page views on the server**, count this fetch too. If the user opens the fetched page, no second request comes. The fetch has these headers:
+
+```
+Sec-Purpose: prefetch
+Sec-Speculation-Tags: "lvt"
+```
+
+The number is then a little too high, because some users press a link and do not open it.
+
 **A Content Security Policy** stops the early fetch, if your scripts have no nonce. The browser writes this to its console, and loads the page at the click. Add `'inline-speculation-rules'` to `script-src` to permit it.
 
 ## What Mount sees
