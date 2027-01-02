@@ -27,3 +27,4 @@ One concept per page, in the order to read them. Each page uses only what the pa
 
 - [When HTML is not enough](/guides/progressive-complexity): when to add an `lvt-*` attribute, and which one.
 - [Custom attributes](/guides/custom-attributes): your own `lvt-x:*` behaviour.
+- [Static custom attributes](/guides/static-custom-attributes): compile client-only handlers for a static page.

@@ -72,6 +72,12 @@ Importing the package connects a client by itself when the page has a wrapper, a
 | `debug` | `false` | `true` is short for `logLevel: "debug"` |
 | `logger` | built in | your own logger object |
 
+## Compile attributes for static pages
+
+The package also compiles `lvt-x:*` handlers for static pages. The generated JavaScript does not load this browser client or open a server connection.
+
+See [Static custom attributes](/guides/static-custom-attributes) for the manifest, handler modules, and CI check.
+
 ## Check the connection is alive
 
 ```html
@@ -90,6 +96,7 @@ The client sends a ping every 20 seconds and the server answers with a pong.
 
 - [Client attributes](/reference/client-attributes): every `lvt-*` attribute the client reads.
 - [Custom attributes](/guides/custom-attributes): write a handler for an attribute of your own.
+- [Static custom attributes](/guides/static-custom-attributes): compile handlers without the browser client.
 - [Contributing](/contributing/): build and test the client from source.
 
 ## Appendix

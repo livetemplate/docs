@@ -7,6 +7,8 @@ description: "Write your own lvt-x:* attribute in a script tag: a copy button, a
 
 Write an attribute of your own when no built-in `lvt-*` attribute fits. Then build three: a copy button, a star rating that sends an action, and keyboard shortcuts the server can turn off.
 
+For a static page with no server connection, use [Static custom attributes](/guides/static-custom-attributes). That guide compiles handlers into plain JavaScript without loading the browser client.
+
 ## Try it
 
 ```embed-lvt path="/apps/custom-attributes/" upstream="http://localhost:9091" height="420px"
